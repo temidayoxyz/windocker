@@ -1,3 +1,4 @@
+import { weatherCondition } from "../weatherCodes";
 import type { AppEntry, IconPack } from "../types";
 
 export const MAC_ICON_KEYS = [
@@ -467,7 +468,8 @@ export function SfSymbol({ name, size = 15, className = "" }: { name: string; si
 }
 
 export function WeatherGlyph({ code, size = 18 }: { code: number; size?: number }) {
-  if (code === 0) {
+  const { kind } = weatherCondition(code);
+  if (kind === "clear") {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
         <circle cx="12" cy="12" r="5" fill="#ffd60a" />
@@ -475,26 +477,14 @@ export function WeatherGlyph({ code, size = 18 }: { code: number; size?: number 
       </svg>
     );
   }
-  if (code < 3) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-        <circle cx="9" cy="9" r="4" fill="#ffd60a" />
-        <path d="M8 19h9a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 6.6 12.2 3.5 3.5 0 0 0 8 19Z" fill="#e5eef8" />
-      </svg>
-    );
-  }
-  if (code >= 50 && code < 90) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-        <path d="M7 15h10a4 4 0 0 0 .4-7.98A5.5 5.5 0 0 0 6.5 8.5 3.5 3.5 0 0 0 7 15Z" fill="#cbd5e1" />
-        <line x1="9" y1="18" x2="8" y2="21" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
-        <line x1="14" y1="18" x2="13" y2="21" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
-      </svg>
-    );
-  }
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M7 17h10a4 4 0 0 0 .4-7.98A5.5 5.5 0 0 0 6.5 10.5 3.5 3.5 0 0 0 7 17Z" fill="#d1d5db" />
+      {kind === "partly-cloudy" && <circle cx="9" cy="8" r="4" fill="#ffd60a" />}
+      <path d="M7 15h10a4 4 0 0 0 .4-7.98A5.5 5.5 0 0 0 6.5 8.5 3.5 3.5 0 0 0 7 15Z" fill="#cbd5e1" />
+      {kind === "rain" && <path d="M9 18l-1 3m6-3-1 3" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />}
+      {kind === "fog" && <path d="M4 18h16M7 21h10" stroke="#cbd5e1" strokeWidth="1.5" strokeLinecap="round" />}
+      {kind === "snow" && <path d="M8 18v4m-2-2h4m5-3v4m-2-2h4" stroke="#e5eef8" strokeWidth="1.4" strokeLinecap="round" />}
+      {kind === "storm" && <path d="M13 14l-4 5h3l-1 4 5-6h-3z" fill="#ffd60a" />}
     </svg>
   );
 }

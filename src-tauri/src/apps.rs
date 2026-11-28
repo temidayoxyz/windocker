@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use windows::core::{BOOL, Interface, PCWSTR};
+use windows::core::{Interface, BOOL, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
@@ -11,8 +11,8 @@ use windows::Win32::System::Com::{
     STGM_READ,
 };
 use windows::Win32::System::Threading::{
-    AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
-    TerminateProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+    OpenProcess, QueryFullProcessImageNameW, TerminateProcess, PROCESS_NAME_WIN32,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
 };
 use windows::Win32::UI::Shell::{
     IShellLinkW, SHGetFileInfoW, ShellLink, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON,
@@ -20,8 +20,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowRect,
     GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-    PrivateExtractIconsW, SetForegroundWindow, ShowWindow, HICON, SW_MINIMIZE, SW_RESTORE,
-    SW_SHOW,
+    PrivateExtractIconsW, SetForegroundWindow, ShowWindowAsync, HICON, SW_MINIMIZE, SW_RESTORE,
 };
 
 use crate::model::{AppEntry, RunningWindow};
@@ -40,21 +39,35 @@ pub fn load_cached_catalog(dir: &Path) -> Vec<AppEntry> {
 pub fn save_cached_catalog(dir: &Path, apps: &[AppEntry]) {
     let path = dir.join("catalog.json");
     if let Ok(json) = serde_json::to_string(apps) {
-        let _ = std::fs::write(path, json);
+        let _ = crate::config::atomic_write(&path, json.as_bytes());
+    }
+}
+
+struct ComApartment(bool);
+
+impl ComApartment {
+    fn initialize() -> Self {
+        Self(unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok())
+    }
+}
+
+impl Drop for ComApartment {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe { windows::Win32::System::Com::CoUninitialize() };
+        }
     }
 }
 
 pub fn scan_apps() -> Vec<AppEntry> {
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-    }
+    let _com = ComApartment::initialize();
     let mut roots = Vec::new();
     if let Ok(appdata) = std::env::var("APPDATA") {
         roots.push(PathBuf::from(appdata).join("Microsoft\\Windows\\Start Menu\\Programs"));
     }
-    roots.push(PathBuf::from(
-        r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs",
-    ));
+    if let Some(program_data) = std::env::var_os("PROGRAMDATA") {
+        roots.push(PathBuf::from(program_data).join("Microsoft\\Windows\\Start Menu\\Programs"));
+    }
     let mut found = Vec::new();
     for root in roots {
         walk(&root, &mut found);
@@ -62,22 +75,26 @@ pub fn scan_apps() -> Vec<AppEntry> {
     found.push(explorer_entry());
     found.push(settings_entry());
     found.push(taskmgr_entry());
-    found.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-    found.dedup_by(|a, b| a.exe.eq_ignore_ascii_case(&b.exe) && !a.exe.is_empty());
+    found.sort_by_cached_key(|app| app.name.to_lowercase());
+    let mut identities = std::collections::HashSet::new();
+    found.retain(|app| identities.insert(app.id.clone()));
     found
 }
 
 fn walk(dir: &Path, out: &mut Vec<AppEntry>) {
-    if out.len() > 450 {
-        return;
-    }
     let Ok(read) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in read.flatten() {
         let path = entry.path();
-        if path.is_dir() {
-            walk(&path, out);
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            use std::os::windows::fs::MetadataExt;
+            if entry
+                .metadata()
+                .is_ok_and(|metadata| metadata.file_attributes() & 0x400 == 0)
+            {
+                walk(&path, out);
+            }
             continue;
         }
         if path
@@ -104,7 +121,7 @@ fn walk(dir: &Path, out: &mut Vec<AppEntry>) {
 
 fn lnk_app(path: &Path, name: &str) -> Option<AppEntry> {
     let launch = path.to_string_lossy().to_string();
-    let (exe_opt, icon_loc) = resolve_lnk_details(path);
+    let (exe_opt, icon_loc) = resolve_lnk_details(path)?;
     let exe = exe_opt.unwrap_or_default();
     if exe.starts_with(r"\\") {
         return None;
@@ -168,14 +185,17 @@ fn taskmgr_entry() -> AppEntry {
     }
 }
 
-fn resolve_lnk_details(path: &Path) -> (Option<String>, Option<(String, i32)>) {
+type ShellLinkDetails = (Option<String>, Option<(String, i32)>);
+
+fn resolve_lnk_details(path: &Path) -> Option<ShellLinkDetails> {
+    let _com = ComApartment::initialize();
     unsafe {
         let Ok(link) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER)
         else {
-            return (None, None);
+            return None;
         };
         let Ok(persist) = link.cast::<IPersistFile>() else {
-            return (None, None);
+            return None;
         };
         let wide: Vec<u16> = path
             .to_string_lossy()
@@ -183,13 +203,17 @@ fn resolve_lnk_details(path: &Path) -> (Option<String>, Option<(String, i32)>) {
             .chain(std::iter::once(0))
             .collect();
         if persist.Load(PCWSTR(wide.as_ptr()), STGM_READ).is_err() {
-            return (None, None);
+            return None;
         }
         let mut buf = [0u16; 520];
         let exe = if link.GetPath(&mut buf, std::ptr::null_mut(), 0).is_ok() {
             let end = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
             let text = String::from_utf16_lossy(&buf[..end]);
-            if text.is_empty() { None } else { Some(text) }
+            if text.is_empty() {
+                None
+            } else {
+                Some(text)
+            }
         } else {
             None
         };
@@ -198,11 +222,15 @@ fn resolve_lnk_details(path: &Path) -> (Option<String>, Option<(String, i32)>) {
         let icon_loc = if link.GetIconLocation(&mut ibuf, &mut idx).is_ok() {
             let end = ibuf.iter().position(|c| *c == 0).unwrap_or(ibuf.len());
             let text = String::from_utf16_lossy(&ibuf[..end]);
-            if text.is_empty() { None } else { Some((text, idx)) }
+            if text.is_empty() {
+                None
+            } else {
+                Some((text, idx))
+            }
         } else {
             None
         };
-        (exe, icon_loc)
+        Some((exe, icon_loc))
     }
 }
 
@@ -321,8 +349,7 @@ pub fn running_windows() -> Vec<RunningWindow> {
 
 unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let state = &mut *(lparam.0 as *mut EnumState);
-    if !IsWindowVisible(hwnd).as_bool()
-        || IsIconic(hwnd).as_bool() && window_title(hwnd).is_empty()
+    if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() && window_title(hwnd).is_empty()
     {
         return true.into();
     }
@@ -356,7 +383,7 @@ unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
         return true.into();
     }
     let lower = exe.to_lowercase();
-    if lower.ends_with("windocker.exe") || lower.ends_with("applicationframehost.exe") {
+    if pid == std::process::id() || lower.ends_with("applicationframehost.exe") {
         return true.into();
     }
     let name = Path::new(&exe)
@@ -367,6 +394,7 @@ unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let icon = cached_exe_icon(&exe);
     state.windows.push(RunningWindow {
         hwnd: hwnd.0 as i64,
+        pid,
         exe,
         title,
         name,
@@ -387,26 +415,57 @@ fn window_title(hwnd: HWND) -> String {
     }
 }
 
-fn process_path(pid: u32) -> Option<String> {
-    unsafe {
-        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-        let mut buf = [0u16; 520];
-        let mut size = buf.len() as u32;
-        QueryFullProcessImageNameW(
-            handle,
-            PROCESS_NAME_WIN32,
-            windows::core::PWSTR(buf.as_mut_ptr()),
-            &mut size,
-        )
-        .ok()?;
-        let _ = windows::Win32::Foundation::CloseHandle(handle);
-        Some(String::from_utf16_lossy(&buf[..size as usize]))
+struct OwnedProcess(windows::Win32::Foundation::HANDLE);
+
+impl Drop for OwnedProcess {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = windows::Win32::Foundation::CloseHandle(self.0);
+        }
     }
+}
+
+fn process_path_from_handle(handle: &OwnedProcess) -> Option<String> {
+    let mut buf = vec![0u16; 512];
+    loop {
+        let mut size = buf.len() as u32;
+        let result = unsafe {
+            QueryFullProcessImageNameW(
+                handle.0,
+                PROCESS_NAME_WIN32,
+                windows::core::PWSTR(buf.as_mut_ptr()),
+                &mut size,
+            )
+        };
+        match result {
+            Ok(()) => return Some(String::from_utf16_lossy(&buf[..size as usize])),
+            Err(error) if error.code().0 == 0x8007007a_u32 as i32 && buf.len() < 32_768 => {
+                buf.resize(buf.len() * 2, 0);
+            }
+            Err(_) => return None,
+        }
+    }
+}
+
+fn process_path(pid: u32) -> Option<String> {
+    let handle =
+        OwnedProcess(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?);
+    process_path_from_handle(&handle)
+}
+
+pub fn window_process_id(hwnd_value: i64) -> Option<u32> {
+    if hwnd_value == 0 {
+        return None;
+    }
+    let hwnd = HWND(hwnd_value as *mut _);
+    let mut pid = 0;
+    let thread = unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    (thread != 0 && pid != 0).then_some(pid)
 }
 
 pub fn entry_from_dropped(path: &str) -> Result<AppEntry, String> {
     let path = Path::new(path.trim().trim_matches('"'));
-    if !path.exists() {
+    if !path.is_file() {
         return Err("That file is not on this PC.".into());
     }
     let ext = path.extension().and_then(|ext| ext.to_str()).unwrap_or("");
@@ -435,51 +494,51 @@ pub fn entry_from_dropped(path: &str) -> Result<AppEntry, String> {
     Err("Drop an application or a shortcut onto the dock.".into())
 }
 
-pub fn launch(app: &AppEntry) {
-    open_path(&app.launch);
+pub fn launch(app: &AppEntry) -> Result<(), String> {
+    open_path(&app.launch)
 }
 
-pub fn activate(hwnd_value: i64) -> Result<(), String> {
-    let hwnd = HWND(hwnd_value as *mut _);
+fn active_hwnd(hwnd: i64) -> Result<HWND, String> {
+    window_process_id(hwnd)
+        .filter(|pid| *pid != std::process::id())
+        .map(|_| HWND(hwnd as *mut _))
+        .ok_or_else(|| "That window is no longer available.".to_string())
+}
+
+pub fn activate(hwnd_value: i64, toggle: bool) -> Result<(), String> {
+    let hwnd = active_hwnd(hwnd_value)?;
     unsafe {
-        if hwnd.is_invalid() {
-            return Err("That window is gone.".into());
-        }
         let foreground = GetForegroundWindow();
-        if foreground == hwnd && !IsIconic(hwnd).as_bool() {
-            let _ = ShowWindow(hwnd, SW_MINIMIZE);
+        if hwnd == foreground && !IsIconic(hwnd).as_bool() {
+            if toggle {
+                return minimize_window(hwnd_value);
+            }
             return Ok(());
         }
-        if IsIconic(hwnd).as_bool() {
-            let _ = ShowWindow(hwnd, SW_RESTORE);
+        if IsIconic(hwnd).as_bool() && !ShowWindowAsync(hwnd, SW_RESTORE).as_bool() {
+            return Err("Windows could not restore that window.".into());
         }
-        let fore_thread = GetWindowThreadProcessId(foreground, None);
-        let target_thread = GetWindowThreadProcessId(hwnd, None);
-        let current = GetCurrentThreadId();
-        let _ = AttachThreadInput(current, fore_thread, true);
-        let _ = AttachThreadInput(current, target_thread, true);
-        let _ = SetForegroundWindow(hwnd);
-        let _ = ShowWindow(hwnd, SW_SHOW);
-        let _ = BringWindowToTop(hwnd);
-        let _ = AttachThreadInput(current, target_thread, false);
-        let _ = AttachThreadInput(current, fore_thread, false);
+        if !SetForegroundWindow(hwnd).as_bool() {
+            let _ = BringWindowToTop(hwnd);
+            if GetForegroundWindow() != hwnd {
+                return Err("Windows could not bring that window to the foreground.".into());
+            }
+        }
     }
     Ok(())
 }
 
 pub fn minimize_window(hwnd_value: i64) -> Result<(), String> {
-    let hwnd = HWND(hwnd_value as *mut _);
-    unsafe {
-        if hwnd.is_invalid() {
-            return Err("That window is gone.".into());
-        }
-        let _ = ShowWindow(hwnd, SW_MINIMIZE);
+    let hwnd = active_hwnd(hwnd_value)?;
+    if unsafe { ShowWindowAsync(hwnd, SW_MINIMIZE) }.as_bool() {
+        Ok(())
+    } else {
+        Err("Windows could not minimize that window.".into())
     }
-    Ok(())
 }
 
 pub fn close_window(hwnd_value: i64) -> Result<(), String> {
-    let hwnd = HWND(hwnd_value as *mut _);
+    let hwnd = active_hwnd(hwnd_value)?;
     unsafe {
         windows::Win32::UI::WindowsAndMessaging::PostMessageW(
             Some(hwnd),
@@ -487,24 +546,36 @@ pub fn close_window(hwnd_value: i64) -> Result<(), String> {
             windows::Win32::Foundation::WPARAM(0),
             LPARAM(0),
         )
-        .map_err(|e| e.to_string())
+        .map_err(|error| error.to_string())
     }
 }
 
-pub fn end_task(hwnd_value: i64) -> Result<(), String> {
-    let hwnd = HWND(hwnd_value as *mut _);
-    unsafe {
-        let mut pid = 0u32;
-        GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        let path = process_path(pid).unwrap_or_default().to_lowercase();
-        if path.ends_with("explorer.exe") || path.ends_with("windocker.exe") {
-            return Err("Windocker will not end Explorer or itself.".into());
-        }
-        let handle = OpenProcess(PROCESS_TERMINATE, false, pid).map_err(|e| e.to_string())?;
-        TerminateProcess(handle, 1).map_err(|e| e.to_string())?;
-        let _ = windows::Win32::Foundation::CloseHandle(handle);
+pub fn end_task(hwnd_value: i64, expected_pid: u32) -> Result<(), String> {
+    let pid = window_process_id(hwnd_value)
+        .filter(|pid| *pid == expected_pid)
+        .ok_or("That process is no longer available.")?;
+    if pid == std::process::id() {
+        return Err("Windocker will not end itself.".into());
     }
-    Ok(())
+    unsafe {
+        let handle = OwnedProcess(
+            OpenProcess(
+                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE,
+                false,
+                pid,
+            )
+            .map_err(|error| error.to_string())?,
+        );
+        let path =
+            process_path_from_handle(&handle).ok_or("Windows could not identify that process.")?;
+        if exe_key(&path) == "explorer.exe" {
+            return Err("Windocker will not end Windows Explorer.".into());
+        }
+        if window_process_id(hwnd_value) != Some(pid) {
+            return Err("That window is no longer attached to the selected process.".into());
+        }
+        TerminateProcess(handle.0, 1).map_err(|error| error.to_string())
+    }
 }
 
 pub fn foreground_app() -> Option<String> {
@@ -515,6 +586,9 @@ pub fn foreground_app() -> Option<String> {
         }
         let mut pid = 0u32;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == std::process::id() {
+            return None;
+        }
         let path = process_path(pid)?;
         let name = exe_key(&path);
         if name == "windocker.exe" || name == "explorer.exe" || name == "searchhost.exe" {
@@ -550,7 +624,38 @@ mod tests {
     fn scan_apps_returns_entries() {
         let start = std::time::Instant::now();
         let apps = scan_apps();
-        println!("scan_apps found {} apps in {:?}", apps.len(), start.elapsed());
+        println!(
+            "scan_apps found {} apps in {:?}",
+            apps.len(),
+            start.elapsed()
+        );
         assert!(!apps.is_empty());
+    }
+
+    #[test]
+    fn valid_start_menu_shortcut_is_discovered() {
+        let scratch = tempfile::tempdir().unwrap();
+        let _com = ComApartment::initialize();
+        let exe = std::env::current_exe().unwrap();
+        let shortcut = scratch.path().join("Windocker fixture.lnk");
+        let exe_wide: Vec<u16> = exe.to_string_lossy().encode_utf16().chain([0]).collect();
+        let shortcut_wide: Vec<u16> = shortcut
+            .to_string_lossy()
+            .encode_utf16()
+            .chain([0])
+            .collect();
+        unsafe {
+            let link =
+                CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            link.SetPath(PCWSTR(exe_wide.as_ptr())).unwrap();
+            let persist = link.cast::<IPersistFile>().unwrap();
+            persist.Save(PCWSTR(shortcut_wide.as_ptr()), true).unwrap();
+        }
+        std::fs::write(scratch.path().join("Broken.lnk"), "invalid shortcut").unwrap();
+        let mut entries = Vec::new();
+        walk(scratch.path(), &mut entries);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].name, "Windocker fixture");
+        assert!(entries[0].exe.eq_ignore_ascii_case(&exe.to_string_lossy()));
     }
 }

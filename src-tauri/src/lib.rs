@@ -1,6 +1,8 @@
 mod apps;
 mod config;
+mod credentials;
 mod model;
+mod native_wifi;
 mod services;
 mod shell;
 mod system;
@@ -16,8 +18,8 @@ use tauri_plugin_autostart::ManagerExt;
 
 use crate::config::Store;
 use crate::model::{
-    AiProviderStat, AppEntry, CalEvent, Config, CurrencyNow, GithubNow, Patch, RoundRect,
-    Snapshot, WallpaperItem, WeatherNow, Widget,
+    AiProviderStat, AppEntry, CalEvent, Config, CurrencyNow, GithubNow, Patch, RoundRect, Snapshot,
+    WallpaperItem, WeatherNow, Widget,
 };
 use crate::shell::TaskbarMode;
 
@@ -46,7 +48,9 @@ struct Remote {
     ical_url: String,
     wallpaper_path: String,
     wallpaper_thumb: Option<String>,
-    paused_events: HashSet<String>,
+    paused_events: HashMap<(String, i64), i64>,
+    ical_error: Option<String>,
+    deepseek_key: String,
 }
 
 #[derive(Clone)]
@@ -58,6 +62,15 @@ struct Placement {
     scale: f64,
     screen_w: f64,
     screen_h: f64,
+    monitor: isize,
+    bounds: (i32, i32, i32, i32),
+    last_window_bounds: (i32, i32, i32, i32),
+    last_metrics: Option<(f64, f64, f64)>,
+    clipped: bool,
+    panel_open: bool,
+    show_processes: bool,
+    applied_bounds: Option<(i32, i32, i32, i32)>,
+    reveal_until: Option<Instant>,
 }
 
 impl Default for Placement {
@@ -70,6 +83,15 @@ impl Default for Placement {
             scale: 1.0,
             screen_w: 1280.0,
             screen_h: 720.0,
+            monitor: 0,
+            bounds: (0, 0, 1280, 720),
+            last_window_bounds: (0, 0, 1280, 720),
+            last_metrics: None,
+            clipped: false,
+            panel_open: false,
+            show_processes: false,
+            applied_bounds: None,
+            reveal_until: None,
         }
     }
 }
@@ -77,12 +99,15 @@ impl Default for Placement {
 struct Core {
     store: Store,
     catalog: Mutex<Vec<AppEntry>>,
-    preview: Mutex<Option<isize>>,
+    previews: Mutex<HashMap<String, isize>>,
     screen: Mutex<ScreenDay>,
     remote: Mutex<Remote>,
     placements: Mutex<HashMap<String, Placement>>,
     monitor_sig: Mutex<String>,
+    desired_docks: Mutex<HashSet<String>>,
     running: AtomicBool,
+    last_foreground: Mutex<Option<(i64, u32)>>,
+    startup_registration: Mutex<()>,
 }
 
 fn log_line(dir: &std::path::Path, message: &str) {
@@ -99,6 +124,51 @@ fn log_line(dir: &std::path::Path, message: &str) {
         use std::io::Write;
         let _ = file.write_all(line.as_bytes());
     }
+}
+
+fn show_primary_dock(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        if let Some(core) = app.try_state::<Arc<Core>>() {
+            if let Some(placement) = core
+                .placements
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .get_mut("main")
+            {
+                placement.collapsed = false;
+                placement.reveal_until = Some(Instant::now() + Duration::from_secs(3));
+            }
+            place(&core, &window);
+        } else {
+            let _ = window.show();
+        }
+    }
+}
+
+fn reveal_settings(app: &AppHandle) -> Result<(), String> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or("The primary dock is unavailable.")?;
+    if let Some(core) = app.try_state::<Arc<Core>>() {
+        if let Some(placement) = core
+            .placements
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .get_mut("main")
+        {
+            placement.collapsed = false;
+            placement.panel_open = true;
+        }
+        place(&core, &window);
+    }
+    window.show().map_err(|error| error.to_string())?;
+    window.set_focus().map_err(|error| error.to_string())?;
+    core_event(&window, "open-settings", ()).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn open_settings(app: AppHandle) -> Result<(), String> {
+    reveal_settings(&app)
 }
 
 fn now_ms() -> i64 {
@@ -169,7 +239,11 @@ impl ScreenDay {
             "hours": self.hours,
             "apps": self.apps,
         });
-        let _ = std::fs::write(&self.path, value.to_string());
+        if let Err(error) = config::atomic_write(&self.path, value.to_string().as_bytes()) {
+            if let Some(dir) = self.path.parent() {
+                log_line(dir, &format!("Screen time save failed: {error}"));
+            }
+        }
     }
 }
 
@@ -193,49 +267,90 @@ fn hwnd_of(window: &WebviewWindow) -> Option<windows::Win32::Foundation::HWND> {
     Some(windows::Win32::Foundation::HWND(raw.0))
 }
 
-fn monitor_index_for(label: &str) -> Option<usize> {
-    label.strip_prefix("dock-").and_then(|s| s.parse::<usize>().ok())
+fn monitor_interface(name: &str) -> Option<String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Graphics::Gdi::{
+        EnumDisplayDevicesW, DISPLAY_DEVICEW, DISPLAY_DEVICE_ACTIVE,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::EDD_GET_DEVICE_INTERFACE_NAME;
+
+    let adapter: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+    for index in 0.. {
+        let mut device = DISPLAY_DEVICEW {
+            cb: std::mem::size_of::<DISPLAY_DEVICEW>() as u32,
+            ..Default::default()
+        };
+        if !unsafe {
+            EnumDisplayDevicesW(
+                PCWSTR(adapter.as_ptr()),
+                index,
+                &mut device,
+                EDD_GET_DEVICE_INTERFACE_NAME,
+            )
+        }
+        .as_bool()
+        {
+            break;
+        }
+        if device.StateFlags.contains(DISPLAY_DEVICE_ACTIVE) && device.DeviceID[0] != 0 {
+            let length = device
+                .DeviceID
+                .iter()
+                .position(|part| *part == 0)
+                .unwrap_or(device.DeviceID.len());
+            return Some(String::from_utf16_lossy(&device.DeviceID[..length]));
+        }
+    }
+    None
 }
 
-fn monitor_box(
-    window: &WebviewWindow,
-    display_mode: &str,
-) -> Option<(i32, i32, i32, i32, i32, i32, f64)> {
-    let (cx, cy) = shell::cursor_pos();
-    let monitors = window.available_monitors().ok()?;
-    let primary = window.primary_monitor().ok().flatten();
-    let chosen = if let Some(idx) = monitor_index_for(window.label()) {
-        monitors.get(idx)
-    } else if display_mode == "all" {
-        primary.as_ref().or(monitors.first())
-    } else if display_mode == "follow" {
-        monitors.iter().find(|m| {
-            let p = m.position();
-            let s = m.size();
-            cx >= p.x && cy >= p.y && cx < p.x + s.width as i32 && cy < p.y + s.height as i32
-        })
+fn monitor_label(monitor: &tauri::Monitor) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    if let Some(name) = monitor.name() {
+        match monitor_interface(name) {
+            Some(identity) => identity.hash(&mut hash),
+            None => name.hash(&mut hash),
+        }
     } else {
-        None
-    };
-    let monitor = chosen.or(primary.as_ref()).or(monitors.first())?;
-    let pos = monitor.position();
-    let size = monitor.size();
-    let work = monitor.work_area();
-    Some((
-        pos.x,
-        pos.y,
-        size.width as i32,
-        size.height as i32,
-        work.position.x,
-        work.size.height as i32,
-        monitor.scale_factor(),
-    ))
+        let position = monitor.position();
+        (position.x, position.y).hash(&mut hash);
+    }
+    format!("dock-{:016x}", hash.finish())
+}
+
+fn selected_monitor(window: &WebviewWindow, display_mode: &str) -> Option<tauri::Monitor> {
+    if window.label().starts_with("dock-") {
+        return window
+            .available_monitors()
+            .ok()?
+            .into_iter()
+            .find(|monitor| monitor_label(monitor) == window.label());
+    }
+    let primary = window.primary_monitor().ok().flatten();
+    if display_mode != "follow" && primary.is_some() {
+        return primary;
+    }
+    let monitors = window.available_monitors().ok()?;
+    let (x, y) = shell::cursor_pos();
+    let chosen = (display_mode == "follow")
+        .then(|| {
+            monitors.iter().find(|monitor| {
+                let pos = monitor.position();
+                let size = monitor.size();
+                x >= pos.x
+                    && y >= pos.y
+                    && x < pos.x + size.width as i32
+                    && y < pos.y + size.height as i32
+            })
+        })
+        .flatten()
+        .cloned();
+    chosen.or(primary).or_else(|| monitors.into_iter().next())
 }
 
 fn apply_visuals(core: &Core, window: &WebviewWindow) {
-    let Some(hwnd) = hwnd_of(window) else {
-        return;
-    };
+    let Some(hwnd) = hwnd_of(window) else { return };
     let cfg = core.store.snapshot_config();
     let glass = matches!(
         cfg.style.as_str(),
@@ -246,7 +361,6 @@ fn apply_visuals(core: &Core, window: &WebviewWindow) {
     if !cfg.native_blur {
         shell::set_round_regions(hwnd, &[]);
     }
-    shell::apply_taskbar(TaskbarMode::parse(&cfg.taskbar_mode));
 }
 
 fn dock_windows(app: &AppHandle) -> Vec<WebviewWindow> {
@@ -262,27 +376,48 @@ fn compute_monitor_sig(window: &WebviewWindow) -> String {
         return String::new();
     };
     let primary = window.primary_monitor().ok().flatten();
-    monitors
+    let mut signatures: Vec<_> = monitors
         .iter()
-        .map(|m| {
-            let p = m.position();
-            let s = m.size();
-            let is_p = primary
-                .as_ref()
-                .map(|pm| pm.position().x == p.x && pm.position().y == p.y)
-                .unwrap_or(false);
+        .map(|monitor| {
+            let pos = monitor.position();
+            let size = monitor.size();
+            let work = monitor.work_area();
             format!(
-                "{},{}:{}x{}@{}:{}",
-                p.x,
-                p.y,
-                s.width,
-                s.height,
-                (m.scale_factor() * 100.0).round() as i32,
-                if is_p { 1 } else { 0 }
+                "{}:{},{}:{}x{}@{}:{:?}",
+                monitor_label(monitor),
+                pos.x,
+                pos.y,
+                size.width,
+                size.height,
+                (monitor.scale_factor() * 100.0).round() as i32,
+                work
             )
         })
-        .collect::<Vec<_>>()
-        .join("|")
+        .collect();
+    signatures.sort();
+    signatures.push(primary.as_ref().map(monitor_label).unwrap_or_default());
+    signatures.join("|")
+}
+
+fn secondary_labels(
+    all_displays: bool,
+    main: &str,
+    displays: impl IntoIterator<Item = (String, (i32, i32))>,
+) -> HashSet<String> {
+    if !all_displays {
+        return HashSet::new();
+    }
+    let mut displays: Vec<_> = displays.into_iter().collect();
+    displays.sort_unstable();
+    let mut occupied = HashSet::new();
+    if let Some((_, origin)) = displays.iter().find(|(label, _)| label == main) {
+        occupied.insert(*origin);
+    }
+    displays
+        .into_iter()
+        .filter(|(label, origin)| label != main && occupied.insert(*origin))
+        .map(|(label, _)| label)
+        .collect()
 }
 
 fn sync_monitors(app: &AppHandle, core: &Arc<Core>) {
@@ -290,126 +425,265 @@ fn sync_monitors(app: &AppHandle, core: &Arc<Core>) {
     let Some(main_win) = app.get_webview_window("main") else {
         return;
     };
+    let Ok(monitors) = main_win.available_monitors() else {
+        return;
+    };
+    if monitors.is_empty() {
+        return;
+    }
+    let primary = main_win
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| monitors.first().cloned());
+    let primary_label = primary.as_ref().map(monitor_label).unwrap_or_default();
+    let desired = secondary_labels(
+        cfg.first_launch_complete && cfg.display_mode == "all",
+        &primary_label,
+        monitors.iter().map(|monitor| {
+            let position = monitor.position();
+            (monitor_label(monitor), (position.x, position.y))
+        }),
+    );
+    *core
+        .desired_docks
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) = desired.clone();
     let sig = compute_monitor_sig(&main_win);
-    *core.monitor_sig.lock().unwrap_or_else(|e| e.into_inner()) = sig;
-    let monitors = main_win.available_monitors().unwrap_or_default();
-    let want_all = cfg.display_mode == "all" && monitors.len() > 1;
+    *core
+        .monitor_sig
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) = sig;
 
-    for (label, win) in app.webview_windows() {
-        if let Some(idx) = monitor_index_for(&label) {
-            if !want_all || idx >= monitors.len() {
-                let _ = win.hide();
-                let _ = win.close();
-                core.placements
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .remove(&label);
-            }
+    for (label, window) in app.webview_windows() {
+        if label.starts_with("dock-") && !desired.contains(&label) {
+            clear_preview_for(core, &label);
+            let _ = window.hide();
+            let _ = window.close();
+            core.placements
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .remove(&label);
         }
     }
 
-    if want_all {
-        let primary = main_win.primary_monitor().ok().flatten();
-        for (mon_idx, m) in monitors.iter().enumerate() {
-            let is_primary = primary
-                .as_ref()
-                .map(|p| p.position().x == m.position().x && p.position().y == m.position().y)
-                .unwrap_or(false);
-            if is_primary {
-                continue;
-            }
-            let label = format!("dock-{mon_idx}");
-            if app.get_webview_window(&label).is_none() {
-                if let Ok(win) = tauri::WebviewWindowBuilder::new(
-                    app,
-                    &label,
-                    tauri::WebviewUrl::App("index.html".into()),
-                )
-                .title("Windocker")
-                .transparent(true)
-                .decorations(false)
-                .shadow(false)
-                .always_on_top(true)
-                .skip_taskbar(true)
-                .resizable(false)
-                .visible(false)
-                .focused(false)
-                .inner_size(860.0, 96.0)
-                .build()
-                {
-                    let _ = win.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
-                    apply_visuals(core, &win);
-                    place(core, &win);
+    for label in desired {
+        if app.get_webview_window(&label).is_none() {
+            match tauri::WebviewWindowBuilder::new(
+                app,
+                &label,
+                tauri::WebviewUrl::App("index.html".into()),
+            )
+            .title("Windocker")
+            .transparent(true)
+            .decorations(false)
+            .shadow(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .visible(false)
+            .focused(false)
+            .inner_size(860.0, 96.0)
+            .build()
+            {
+                Ok(window) => {
+                    let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+                    apply_visuals(core, &window);
+                    place(core, &window);
+                }
+                Err(error) => {
+                    log_error(core, "could not create secondary dock", &error.to_string())
                 }
             }
         }
     }
 }
 
+fn monitor_metrics(placement: &Placement) -> serde_json::Value {
+    serde_json::json!({
+        "screenCssWidth": placement.screen_w,
+        "screenCssHeight": placement.screen_h,
+        "monitorScale": placement.scale,
+    })
+}
+
+fn dock_rect(
+    work: (i32, i32, i32, i32),
+    css_size: (f64, f64),
+    scale: f64,
+    edge_distance: u32,
+    top_edge: bool,
+) -> (i32, i32, i32, i32) {
+    let (left, top, usable_w, usable_h) = work;
+    let width = ((css_size.0 * scale).round() as i32).clamp(1, usable_w);
+    let height = ((css_size.1 * scale).round() as i32).clamp(1, usable_h);
+    let edge = ((edge_distance as f64 * scale) as i32).min(usable_h - height);
+    let x = left + (usable_w - width) / 2;
+    let y = if top_edge {
+        top + edge
+    } else {
+        top + usable_h - height - edge
+    };
+    (x, y, width, height)
+}
+
 fn place(core: &Core, window: &WebviewWindow) {
     let cfg = core.store.snapshot_config();
-    let Some((mx, my, mw, mh, _wx, work_h, scale)) = monitor_box(window, &cfg.display_mode) else {
+    let Some(monitor) = selected_monitor(window, &cfg.display_mode) else {
         return;
     };
-    let screen_css_w = mw as f64 / scale;
-    let screen_css_h = mh as f64 / scale;
-    let mut placements = core.placements.lock().unwrap_or_else(|e| e.into_inner());
-    let placement = placements.entry(window.label().to_string()).or_default();
+    let pos = monitor.position();
+    let size = monitor.size();
+    let work = monitor.work_area();
+    let (mx, my, mw, mh) = (pos.x, pos.y, size.width as i32, size.height as i32);
+    if mw == 0 || mh == 0 {
+        return;
+    }
+    let scale = monitor.scale_factor();
+    let native_monitor = shell::monitor_handle_at(mx + mw / 2, my + mh / 2);
+    let mut placements = core
+        .placements
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let placement = placements.entry(window.label().to_owned()).or_default();
+    if placement.monitor != native_monitor {
+        placement.collapsed = false;
+        placement.fullscreen = false;
+    }
+    placement.monitor = native_monitor;
     placement.scale = scale;
-    placement.screen_w = screen_css_w;
-    placement.screen_h = screen_css_h;
-    if placement.fullscreen {
-        drop(placements);
+    let system_taskbar_untouched = !cfg.first_launch_complete || cfg.taskbar_mode == "untouched";
+    let (left, top, usable_w, usable_h) = if system_taskbar_untouched {
+        (
+            work.position.x,
+            work.position.y,
+            work.size.width as i32,
+            work.size.height as i32,
+        )
+    } else {
+        (mx, my, mw, mh)
+    };
+    if usable_w <= 0 || usable_h <= 0 {
+        return;
+    }
+    placement.screen_w = usable_w as f64 / scale;
+    placement.screen_h = usable_h as f64 / scale;
+    let top_edge = cfg.edge == "top";
+    let (x, mut y, width, height) = dock_rect(
+        (left, top, usable_w, usable_h),
+        (placement.css_w, placement.css_h),
+        scale,
+        cfg.edge_distance,
+        top_edge,
+    );
+    let bounds = (x, y, x + width, y + height);
+    let working_bottom = top + usable_h;
+    placement.bounds = (left, top, left + usable_w, working_bottom);
+    if cfg.auto_hide && placement.collapsed {
+        if top_edge {
+            y = top
+        } else {
+            y = working_bottom - 4
+        };
+    }
+    let fullscreen = placement.fullscreen;
+    let show_tip = cfg.auto_hide && placement.collapsed && !fullscreen;
+    let reset_clip = placement.clipped && !show_tip;
+    placement.clipped = show_tip;
+    let changed_metrics = (placement.scale, placement.screen_w, placement.screen_h);
+    let metrics = monitor_metrics(placement);
+    let send_metrics = placement.last_metrics != Some(changed_metrics);
+    placement.last_metrics = Some(changed_metrics);
+    placement.last_window_bounds = bounds;
+    let physical_bounds = (x, y, width, height);
+    let move_window = placement.applied_bounds != Some(physical_bounds);
+    placement.applied_bounds = if fullscreen {
+        None
+    } else {
+        Some(physical_bounds)
+    };
+    drop(placements);
+
+    if fullscreen {
+        clear_preview_for(core, window.label());
         let _ = window.hide();
         return;
     }
-    let width = ((placement.css_w * scale).round() as i32).clamp(80, mw);
-    let height = ((placement.css_h * scale).round() as i32).clamp(36, mh);
-    let edge = cfg.edge_distance as f64 * scale;
-    let x = mx + ((mw - width) / 2);
-    let mut y = if cfg.edge == "top" {
-        my + edge as i32
-    } else if cfg.taskbar_mode == "untouched" {
-        let work_bottom = my + work_h;
-        work_bottom - height - edge as i32
-    } else {
-        my + mh - height - edge as i32
-    };
-    if cfg.auto_hide && placement.collapsed {
-        y = if cfg.edge == "top" {
-            my - height + 4
-        } else {
-            my + mh - 4
-        };
-    }
-    drop(placements);
-    // Ensure WebView2 controller is marked visible (ICoreWebView2Controller::put_IsVisible)
-    // before positioning via Win32 SetWindowPos so secondary monitors never render blank.
+    let hwnd = hwnd_of(window);
     if !window.is_visible().unwrap_or(false) {
         let _ = window.show();
     }
-    if let Some(hwnd) = hwnd_of(window) {
-        shell::place_window(hwnd, x, y, width, height);
+    if let Some(hwnd) = hwnd {
+        if show_tip {
+            clear_preview_for(core, window.label());
+            if move_window {
+                shell::set_round_regions(hwnd, &[(0, 0, width, 4, 0)]);
+            }
+            if move_window {
+                shell::place_window(hwnd, x, y, width, height);
+            }
+        } else {
+            if reset_clip {
+                shell::set_round_regions(hwnd, &[]);
+            }
+            if move_window {
+                shell::place_window(hwnd, x, y, width, height);
+            }
+        }
     } else {
         let _ = window.set_size(tauri::PhysicalSize::new(width as u32, height as u32));
         let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
     }
-    let _ = window.emit(
-        "monitor",
-        serde_json::json!({
-            "screenCssWidth": screen_css_w,
-            "screenCssHeight": screen_css_h,
-            "monitorScale": scale,
-        }),
-    );
+    if send_metrics {
+        let _ = core_event(window, "monitor", metrics);
+    }
+}
+
+fn core_event<S: serde::Serialize + Clone>(
+    window: &WebviewWindow,
+    name: &str,
+    data: S,
+) -> tauri::Result<()> {
+    window.emit_to(
+        tauri::EventTarget::webview_window(window.label()),
+        name,
+        data,
+    )
+}
+
+fn log_error(core: &Core, context: &str, message: &str) {
+    if let Some(dir) = core.store.path.parent() {
+        log_line(dir, &format!("{context}: {message}"));
+    }
+}
+
+fn publish(app: &AppHandle, cfg: &Config) {
+    if let Err(error) = app.emit("config", cfg) {
+        eprintln!("Could not publish committed settings: {error}");
+    }
+}
+
+fn update_config(
+    app: &AppHandle,
+    core: &Core,
+    edit: impl FnOnce(&mut Config),
+) -> Result<Config, String> {
+    let cfg = core.store.with_mut(edit)?;
+    publish(app, &cfg);
+    Ok(cfg)
+}
+
+fn apply_taskbar(core: &Core) {
+    let cfg = core.store.snapshot_config();
+    if cfg.first_launch_complete {
+        shell::apply_taskbar(TaskbarMode::parse(&cfg.taskbar_mode));
+    }
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let application = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-            }
+            show_primary_dock(app);
         }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -421,11 +695,13 @@ pub fn run() {
                 .path()
                 .app_config_dir()
                 .unwrap_or_else(|_| std::env::temp_dir().join("Windocker"));
-            let store = Store::open(dir.clone());
-            if store.snapshot_config().weather_query.is_empty() {
+            let store = Store::open(dir.clone()).map_err(std::io::Error::other)?;
+            if !store.path.exists() {
                 let guess = services::default_city_for_timezone();
                 if !guess.is_empty() {
-                    store.with_mut(|cfg| cfg.weather_query = guess);
+                    store
+                        .with_mut(|cfg| cfg.weather_query = guess)
+                        .map_err(std::io::Error::other)?;
                 }
             }
             let screen = ScreenDay::load(&dir);
@@ -434,7 +710,7 @@ pub fn run() {
             let core = Arc::new(Core {
                 store,
                 catalog: Mutex::new(cached_apps),
-                preview: Mutex::new(None),
+                previews: Mutex::new(HashMap::new()),
                 screen: Mutex::new(screen),
                 remote: Mutex::new(Remote {
                     weather: None,
@@ -453,15 +729,18 @@ pub fn run() {
                     ical_url: String::new(),
                     wallpaper_path: String::new(),
                     wallpaper_thumb: None,
-                    paused_events: HashSet::new(),
+                    paused_events: HashMap::new(),
+                    ical_error: None,
+                    deepseek_key: String::new(),
                 }),
-                placements: Mutex::new(HashMap::from([(
-                    "main".to_string(),
-                    Placement::default(),
-                )])),
+                placements: Mutex::new(HashMap::from([("main".to_string(), Placement::default())])),
                 monitor_sig: Mutex::new(String::new()),
+                desired_docks: Mutex::new(HashSet::new()),
                 running: AtomicBool::new(true),
+                last_foreground: Mutex::new(None),
+                startup_registration: Mutex::new(()),
             });
+            app.manage(core.clone());
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
                 apply_visuals(&core, &window);
@@ -475,33 +754,19 @@ pub fn run() {
                 .unwrap_or_else(|| tauri::image::Image::new(&fallback_icon, 16, 16));
             let show =
                 tauri::menu::MenuItem::with_id(app, "show", "Show dock", true, None::<&str>)?;
-            let settings = tauri::menu::MenuItem::with_id(
-                app,
-                "settings",
-                "Settings",
-                true,
-                None::<&str>,
-            )?;
-            let quit = tauri::menu::MenuItem::with_id(
-                app,
-                "quit",
-                "Quit Windocker",
-                true,
-                None::<&str>,
-            )?;
+            let settings =
+                tauri::menu::MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+            let quit =
+                tauri::menu::MenuItem::with_id(app, "quit", "Quit Windocker", true, None::<&str>)?;
             let menu = tauri::menu::Menu::with_items(app, &[&show, &settings, &quit])?;
             let _ = tauri::tray::TrayIconBuilder::new()
                 .icon(tray_icon)
                 .tooltip("Windocker")
                 .menu(&menu)
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                        }
-                    }
+                    "show" => show_primary_dock(app),
                     "settings" => {
-                        let _ = app.emit("open-settings", ());
+                        let _ = reveal_settings(app);
                     }
                     "quit" => {
                         for win in dock_windows(app) {
@@ -510,42 +775,107 @@ pub fn run() {
                         if let Some(state) = app.try_state::<Arc<Core>>() {
                             state.running.store(false, Ordering::SeqCst);
                         }
-                        std::thread::spawn(|| shell::restore_taskbar());
                         app.exit(0);
                     }
                     _ => {}
                 })
                 .build(app)?;
             if core.store.snapshot_config().launch_at_startup {
-                let _ = app.autolaunch().enable();
+                if let Err(error) = app.autolaunch().enable() {
+                    log_error(&core, "startup registration", &error.to_string());
+                }
             }
             let scan_handle = app.handle().clone();
             let scan_core = core.clone();
             let scan_dir = dir.clone();
+
             std::thread::spawn(move || {
-                let apps = apps::scan_apps();
-                apps::save_cached_catalog(&scan_dir, &apps);
-                let empty = scan_core.store.snapshot_config().pins.is_empty();
-                if empty {
-                    let pins = apps::suggest_pins(&apps);
-                    scan_core.store.with_mut(|cfg| {
-                        cfg.pins = pins
-                            .into_iter()
-                            .map(|id| model::Pin::App { id })
-                            .collect();
-                    });
-                    let _ = scan_handle.emit("config", scan_core.store.snapshot_config());
+                let found = apps::scan_apps();
+                apps::save_cached_catalog(&scan_dir, &found);
+                let existing = scan_core.store.snapshot_config();
+                let mut recovered = Vec::new();
+                let ids = existing
+                    .pins
+                    .iter()
+                    .filter_map(|pin| match pin {
+                        model::Pin::App { id } => Some(id),
+                        _ => None,
+                    })
+                    .chain(
+                        existing
+                            .groups
+                            .iter()
+                            .flat_map(|group| group.app_ids.iter()),
+                    );
+                for id in ids {
+                    if !found
+                        .iter()
+                        .chain(existing.user_apps.iter())
+                        .any(|app| &app.id == id)
+                        && std::path::Path::new(id).is_absolute()
+                    {
+                        if let Ok(entry) = apps::entry_from_dropped(id) {
+                            recovered.push(entry);
+                        }
+                    }
                 }
-                *scan_core.catalog.lock().unwrap_or_else(|e| e.into_inner()) = apps;
+                if !existing.pins_initialized || !recovered.is_empty() {
+                    match update_config(&scan_handle, &scan_core, |cfg| {
+                        if !cfg.pins_initialized {
+                            if cfg.pins.is_empty() {
+                                cfg.pins = apps::suggest_pins(&found)
+                                    .into_iter()
+                                    .map(|id| model::Pin::App { id })
+                                    .collect();
+                            }
+                            cfg.pins_initialized = true;
+                        }
+                        for entry in recovered {
+                            if !cfg.user_apps.iter().any(|app| app.id == entry.id) {
+                                cfg.user_apps.push(entry);
+                            }
+                        }
+                    }) {
+                        Ok(_) => {}
+                        Err(error) => log_error(&scan_core, "app catalog migration", &error),
+                    }
+                }
+                *scan_core
+                    .catalog
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner()) = found;
                 let _ = scan_handle.emit("catalog", catalog_payload(&scan_core));
             });
+
             let poll_handle = app.handle().clone();
             let poll_core = core.clone();
             std::thread::spawn(move || poll(poll_handle, poll_core));
-            app.manage(core);
+            start_native_snapshots(app.handle().clone(), core.clone());
+            start_remote_workers(&core);
+            apply_taskbar(&core);
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                if window.label() == "main" || window.label().starts_with("dock-") {
+                    let app = window.app_handle().clone();
+                    if let Some(state) = app.try_state::<Arc<Core>>() {
+                        let core = state.inner().clone();
+                        let paths = paths.clone();
+                        let label = window.label().to_owned();
+                        tauri::async_runtime::spawn_blocking(move || {
+                            for path in paths {
+                                if let Err(error) = pin_native_path(&app, &core, &path) {
+                                    if let Some(window) = app.get_webview_window(&label) {
+                                        let _ = core_event(&window, "dock-error", error);
+                                    }
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     api.prevent_close();
@@ -556,15 +886,17 @@ pub fn run() {
                     if let Some(state) = app.try_state::<Arc<Core>>() {
                         state.running.store(false, Ordering::SeqCst);
                     }
-                    std::thread::spawn(|| shell::restore_taskbar());
                     app.exit(0);
                 }
             }
         })
         .invoke_handler(tauri::generate_handler![
             bootstrap,
+            open_settings,
             patch_config,
+            timer_action,
             fit_window,
+            set_panel_activity,
             set_regions,
             add_widget,
             remove_widget,
@@ -572,15 +904,15 @@ pub fn run() {
             set_widget_settings,
             pin_app,
             pin_exe,
-            pin_drop,
             pin_folder,
             unpin_app,
-            reorder_pins,
+            move_pin,
             list_folder,
             quick_preview,
             open_file,
             reveal_in_explorer,
             group_apps,
+            ungroup_apps,
             rename_group,
             launch_app,
             activate_window,
@@ -617,22 +949,59 @@ pub fn run() {
             delete_note,
             add_event,
             delete_event,
-            chime,
             quit,
             preview_window,
             clear_preview
         ])
-        .build(tauri::generate_context!())
-        .expect("Windocker failed to start")
-        .run(|_app, event| {
-            if let tauri::RunEvent::Exit = event {
-                shell::restore_taskbar();
+        .build(tauri::generate_context!());
+    let app = match application {
+        Ok(app) => app,
+        Err(error) => {
+            shell::restore_taskbar();
+            let message: Vec<u16> = format!("Windocker could not start. {error}")
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            unsafe {
+                use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+                MessageBoxW(
+                    None,
+                    windows::core::PCWSTR(message.as_ptr()),
+                    windows::core::w!("Windocker"),
+                    MB_OK | MB_ICONERROR,
+                );
             }
-        });
+            return;
+        }
+    };
+    app.run(|app, event| {
+        if let tauri::RunEvent::Exit = event {
+            if let Some(core) = app.try_state::<Arc<Core>>() {
+                core.running.store(false, Ordering::SeqCst);
+                core.screen
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner())
+                    .save();
+            }
+            shell::restore_taskbar();
+        }
+    });
 }
 
 fn catalog_payload(core: &Core) -> Vec<AppEntry> {
-    core.catalog.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    let mut catalog = core.store.snapshot_config().user_apps.clone();
+    let by_id: HashSet<_> = catalog.iter().map(|entry| entry.id.clone()).collect();
+    let found = core
+        .catalog
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    catalog.extend(
+        found
+            .iter()
+            .filter(|entry| !by_id.contains(&entry.id))
+            .cloned(),
+    );
+    catalog
 }
 
 fn kinds(cfg: &Config) -> Vec<String> {
@@ -643,208 +1012,613 @@ fn has(kinds: &[String], kind: &str) -> bool {
     kinds.iter().any(|item| item == kind)
 }
 
-fn poll(app: AppHandle, core: Arc<Core>) {
-    unsafe {
-        let _ = windows::Win32::System::WinRT::RoInitialize(
-            windows::Win32::System::WinRT::RO_INIT_MULTITHREADED,
-        );
-        let _ = windows::Win32::System::Com::CoInitializeEx(
-            None,
-            windows::Win32::System::Com::COINIT_MULTITHREADED,
-        );
+#[derive(serde::Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+enum TimerAction {
+    TimerStart { minutes: u32 },
+    TimerPause { deadline_ms: i64 },
+    TimerResume,
+    TimerReset,
+    StopwatchStart,
+    StopwatchPause { started_ms: i64 },
+    StopwatchReset,
+    FocusStart,
+    FocusPause { deadline_ms: i64 },
+    FocusSkip { phase: String, round: u32 },
+    FocusReset,
+}
+
+fn next_focus_phase(cfg: &mut Config) {
+    if cfg.pomo_phase == "break" {
+        cfg.pomo_round = cfg.pomo_round % cfg.pomo_total_rounds.max(1) + 1;
+        cfg.pomo_phase = "focus".into();
+    } else {
+        cfg.pomo_phase = "break".into();
     }
-    let mut metrics = system::Metrics::new();
-    let mut audio = shell::Audio::open().ok();
+    cfg.pomo_running = false;
+    cfg.pomo_deadline_ms = None;
+    cfg.pomo_paused_ms = None;
+}
+
+fn apply_timer_action(cfg: &mut Config, action: TimerAction, now: i64) -> Result<(), String> {
+    match action {
+        TimerAction::TimerStart { minutes } => {
+            if !(1..=1440).contains(&minutes) {
+                return Err("Choose a timer between 1 minute and 24 hours.".into());
+            }
+            cfg.timer_deadline_ms = Some(now + i64::from(minutes) * 60_000);
+            cfg.timer_paused_ms = None;
+        }
+        TimerAction::TimerPause { deadline_ms }
+            if cfg.timer_deadline_ms == Some(deadline_ms) && deadline_ms > now =>
+        {
+            cfg.timer_paused_ms = Some(deadline_ms - now);
+            cfg.timer_deadline_ms = None;
+        }
+        TimerAction::TimerResume if cfg.timer_deadline_ms.is_none() => {
+            let remaining = cfg
+                .timer_paused_ms
+                .take()
+                .filter(|ms| *ms > 0)
+                .unwrap_or(60_000);
+            cfg.timer_deadline_ms = Some(now.saturating_add(remaining));
+        }
+        TimerAction::TimerReset => {
+            cfg.timer_deadline_ms = None;
+            cfg.timer_paused_ms = None;
+        }
+        TimerAction::StopwatchStart if cfg.stopwatch_started_ms.is_none() => {
+            cfg.stopwatch_started_ms = Some(now);
+        }
+        TimerAction::StopwatchPause { started_ms }
+            if cfg.stopwatch_started_ms == Some(started_ms) =>
+        {
+            cfg.stopwatch_started_ms = None;
+            cfg.stopwatch_accum_ms = cfg
+                .stopwatch_accum_ms
+                .saturating_add(now.saturating_sub(started_ms).max(0));
+        }
+        TimerAction::StopwatchReset => {
+            cfg.stopwatch_started_ms = None;
+            cfg.stopwatch_accum_ms = 0;
+        }
+        TimerAction::FocusStart if !cfg.pomo_running => {
+            let minutes = if cfg.pomo_phase == "break" {
+                cfg.pomo_break_min
+            } else {
+                cfg.pomo_focus_min
+            };
+            let remaining = cfg
+                .pomo_paused_ms
+                .take()
+                .filter(|ms| *ms > 0)
+                .unwrap_or(i64::from(minutes) * 60_000);
+            cfg.pomo_deadline_ms = Some(now.saturating_add(remaining));
+            cfg.pomo_running = true;
+        }
+        TimerAction::FocusPause { deadline_ms }
+            if cfg.pomo_running
+                && cfg.pomo_deadline_ms == Some(deadline_ms)
+                && deadline_ms > now =>
+        {
+            cfg.pomo_running = false;
+            cfg.pomo_deadline_ms = None;
+            cfg.pomo_paused_ms = Some(deadline_ms - now);
+        }
+        TimerAction::FocusSkip { phase, round }
+            if cfg.pomo_phase == phase && cfg.pomo_round == round =>
+        {
+            next_focus_phase(cfg);
+        }
+        TimerAction::FocusReset => {
+            cfg.pomo_phase = "focus".into();
+            cfg.pomo_round = 1;
+            cfg.pomo_running = false;
+            cfg.pomo_deadline_ms = None;
+            cfg.pomo_paused_ms = None;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn timer_action(
+    app: AppHandle,
+    core: State<Arc<Core>>,
+    action: TimerAction,
+) -> Result<Config, String> {
+    let cfg = core
+        .store
+        .try_with_mut(|cfg| apply_timer_action(cfg, action, now_ms()))?;
+    publish(&app, &cfg);
+    Ok(cfg)
+}
+
+fn advance_timers(cfg: &mut Config, now: i64) -> (bool, bool) {
+    let quick_expired =
+        cfg.timer_paused_ms.is_none() && cfg.timer_deadline_ms.is_some_and(|at| at <= now);
+    if quick_expired {
+        cfg.timer_deadline_ms = None;
+    }
+    let focus_expired = cfg.pomo_running && cfg.pomo_deadline_ms.is_some_and(|at| at <= now);
+    if focus_expired {
+        next_focus_phase(cfg);
+    }
+    (quick_expired, focus_expired)
+}
+
+fn process_timers(app: &AppHandle, core: &Core, cfg: &Config) {
+    let now = now_ms();
+    let quick_due =
+        cfg.timer_paused_ms.is_none() && cfg.timer_deadline_ms.is_some_and(|at| at <= now);
+    let focus_due = cfg.pomo_running && cfg.pomo_deadline_ms.is_some_and(|at| at <= now);
+    if !quick_due && !focus_due {
+        return;
+    }
+    let mut message = None;
+    match core.store.try_with_mut(|updated| {
+        let was_break = updated.pomo_phase == "break";
+        message = match advance_timers(updated, now) {
+            (true, true) => Some("Timer and Focus interval finished."),
+            (true, false) => Some("Timer finished."),
+            (false, true) if was_break => Some("Break finished."),
+            (false, true) => Some("Focus interval finished."),
+            (false, false) => None,
+        };
+        Ok(())
+    }) {
+        Ok(updated) => {
+            if let Some(message) = message {
+                publish(app, &updated);
+                shell::beep();
+                let _ = app.emit("timer-completed", message);
+            }
+        }
+        Err(error) => log_error(core, "could not save completed timers", &error),
+    }
+}
+
+fn record_screen_interval(
+    screen: &mut ScreenDay,
+    remainder: &mut HashMap<String, Duration>,
+    last_foreground: Option<&str>,
+    elapsed: Duration,
+) {
+    if screen.day != today() {
+        screen.roll();
+        remainder.clear();
+        return;
+    }
+    if let Some(name) = last_foreground.filter(|_| elapsed < Duration::from_secs(4)) {
+        let partial = remainder.entry(name.to_owned()).or_default();
+        *partial += elapsed;
+        let seconds = partial.as_secs();
+        if seconds > 0 {
+            screen.add(name, seconds);
+            *partial -= Duration::from_secs(seconds);
+        }
+    }
+}
+
+fn poll(app: AppHandle, core: Arc<Core>) {
     let mut tick: u32 = 0;
-    let mut screen_accum = 0u64;
-    while core.running.load(Ordering::Relaxed) {
+    let mut last_sample = Instant::now();
+    let mut last_save = Instant::now();
+    let mut screen_remainder = HashMap::new();
+    let mut prior_foreground = None;
+    while core.running.load(Ordering::Acquire) {
         tick = tick.wrapping_add(1);
         let cfg = core.store.snapshot_config();
-        let fs_mon = shell::foreground_fullscreen_monitor();
-        let wins = dock_windows(&app);
-        let mut need_place = false;
-        let mut any_visible = false;
-        for win in &wins {
-            let Some(hwnd) = hwnd_of(win) else {
-                continue;
-            };
-            let mut rect = windows::Win32::Foundation::RECT::default();
-            unsafe {
-                let _ = windows::Win32::UI::WindowsAndMessaging::GetWindowRect(hwnd, &mut rect);
-            }
-            let win_mon = shell::monitor_handle_at(
-                (rect.left + rect.right) / 2,
-                (rect.top + rect.bottom) / 2,
-            );
-            let win_fs = fs_mon.map(|m| m == win_mon).unwrap_or(false);
-            if !win_fs {
-                any_visible = true;
-            }
-            let mut placements = core.placements.lock().unwrap_or_else(|e| e.into_inner());
-            let placement = placements.entry(win.label().to_string()).or_default();
-            let was = placement.fullscreen;
-            placement.fullscreen = win_fs;
-            if cfg.auto_hide && !win_fs {
-                let (cx, cy) = shell::cursor_pos();
-                if let Some((mx, my, mw, mh, _, _, _)) = monitor_box(win, &cfg.display_mode) {
-                    let in_x = cx >= mx && cx < mx + mw;
-                    let near_edge = in_x
-                        && if cfg.edge == "top" {
-                            cy >= my && cy <= my + 18
-                        } else {
-                            cy >= my + mh - 18 && cy <= my + mh
-                        };
-                    let over = cx >= rect.left - 8
-                        && cx <= rect.right + 8
-                        && cy >= rect.top - 12
-                        && cy <= rect.bottom + 12;
-                    placement.collapsed = !(near_edge || over);
-                }
-            } else if !cfg.auto_hide {
-                placement.collapsed = false;
-            }
-            if was != placement.fullscreen || cfg.auto_hide || cfg.display_mode == "follow" {
-                need_place = true;
+        let fs_monitor = shell::foreground_fullscreen_monitor();
+        let foreground = shell::foreground_hwnd();
+        if let Some(pid) =
+            apps::window_process_id(foreground).filter(|pid| *pid != std::process::id())
+        {
+            *core
+                .last_foreground
+                .lock()
+                .unwrap_or_else(|error| error.into_inner()) = Some((foreground, pid));
+        }
+        let cursor = shell::cursor_pos();
+        let windows = dock_windows(&app);
+        let mut need_place = cfg.display_mode == "follow";
+        {
+            let mut placements = core
+                .placements
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            for window in &windows {
+                let Some(placement) = placements.get_mut(window.label()) else {
+                    continue;
+                };
+                let fullscreen = fs_monitor.is_some_and(|active| active == placement.monitor);
+                let (left, top, right, bottom) = placement.bounds;
+                let (x, y) = cursor;
+                let (dock_left, dock_top, dock_right, dock_bottom) = placement.last_window_bounds;
+                let over_dock = !placement.collapsed
+                    && x >= dock_left - 8
+                    && x <= dock_right + 8
+                    && y >= dock_top - 8
+                    && y <= dock_bottom + 8;
+                let edge_hit = x >= left
+                    && x < right
+                    && y >= top
+                    && y < bottom
+                    && if cfg.edge == "top" {
+                        y < top + 18
+                    } else {
+                        y >= bottom - 18
+                    };
+                let collapsed = cfg.auto_hide
+                    && cfg.first_launch_complete
+                    && !placement.panel_open
+                    && placement
+                        .reveal_until
+                        .is_none_or(|until| Instant::now() >= until)
+                    && !fullscreen
+                    && !over_dock
+                    && !edge_hit;
+                need_place |=
+                    fullscreen != placement.fullscreen || collapsed != placement.collapsed;
+                placement.fullscreen = fullscreen;
+                placement.collapsed = collapsed;
             }
         }
-        let fullscreen = !any_visible;
-        if tick % 6 == 0 && core.running.load(Ordering::Relaxed) {
-            if let Some(main_win) = app.get_webview_window("main") {
-                let sig = compute_monitor_sig(&main_win);
-                let prev_sig = core
-                    .monitor_sig
+
+        if tick.is_multiple_of(6) {
+            let actual_docks: HashSet<_> = windows
+                .iter()
+                .filter(|window| window.label() != "main")
+                .map(|window| window.label().to_owned())
+                .collect();
+            let pending_reconciliation = actual_docks
+                != *core
+                    .desired_docks
                     .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .clone();
-                if !sig.is_empty() && sig != prev_sig {
-                    let app_sync = app.clone();
-                    let core_sync = core.clone();
-                    let _ = app.run_on_main_thread(move || {
-                        if !core_sync.running.load(Ordering::Relaxed) {
-                            return;
-                        }
-                        sync_monitors(&app_sync, &core_sync);
-                        for win in dock_windows(&app_sync) {
-                            apply_visuals(&core_sync, &win);
-                            place(&core_sync, &win);
-                        }
-                    });
-                }
+                    .unwrap_or_else(|error| error.into_inner());
+            let changed = app.get_webview_window("main").is_some_and(|main| {
+                let current = compute_monitor_sig(&main);
+                !current.is_empty()
+                    && current
+                        != *core
+                            .monitor_sig
+                            .lock()
+                            .unwrap_or_else(|error| error.into_inner())
+            });
+            if changed || pending_reconciliation {
+                let app = app.clone();
+                let worker_app = app.clone();
+                let core = core.clone();
+                let _ = app.run_on_main_thread(move || {
+                    if !core.running.load(Ordering::Acquire) {
+                        return;
+                    }
+                    sync_monitors(&worker_app, &core);
+                    for window in dock_windows(&worker_app) {
+                        apply_visuals(&core, &window);
+                        place(&core, &window);
+                    }
+                });
             }
         }
-        if need_place && core.running.load(Ordering::Relaxed) {
-            let app_place = app.clone();
-            let core_place = core.clone();
+        if need_place {
+            let app = app.clone();
+            let worker_app = app.clone();
+            let core = core.clone();
             let _ = app.run_on_main_thread(move || {
-                if !core_place.running.load(Ordering::Relaxed) {
+                if !core.running.load(Ordering::Acquire) {
                     return;
                 }
-                for win in dock_windows(&app_place) {
-                    place(&core_place, &win);
+                for window in dock_windows(&worker_app) {
+                    place(&core, &window);
                 }
             });
         }
-        if tick % 12 == 0 && !fullscreen {
-            refresh_remote(&core, &cfg);
-            if screen_accum >= 30 {
-                core.screen.lock().unwrap_or_else(|e| e.into_inner()).save();
-                screen_accum = 0;
+        if tick.is_multiple_of(5) {
+            process_timers(&app, &core, &cfg);
+            let elapsed = last_sample.elapsed();
+            last_sample = Instant::now();
+            let foreground = (!idle_too_long()).then(apps::foreground_app).flatten();
+            let mut screen = core
+                .screen
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            record_screen_interval(
+                &mut screen,
+                &mut screen_remainder,
+                prior_foreground.as_deref(),
+                elapsed,
+            );
+            prior_foreground = foreground;
+            if last_save.elapsed() >= Duration::from_secs(30) {
+                screen.save();
+                last_save = Instant::now();
             }
         }
-        if tick % 5 == 0 && !fullscreen {
-            if let Some(name) = apps::foreground_app() {
-                if !idle_too_long() {
-                    core.screen
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .add(&name, 1);
-                    screen_accum += 1;
-                }
-            }
-            if cfg.auto_pause_meeting {
-                check_meeting_auto_pause(&core, &cfg);
-            }
-        }
-        if tick % 8 == 0 && cfg.taskbar_mode == "hidden" {
+        if tick.is_multiple_of(8)
+            && cfg.first_launch_complete
+            && cfg.taskbar_mode == "hidden"
+            && core.running.load(Ordering::Acquire)
+        {
             shell::ensure_taskbar_hidden();
-        }
-        if tick % 5 == 0 && !fullscreen && core.running.load(Ordering::Relaxed) {
-            if audio.is_none() {
-                audio = shell::Audio::open().ok();
-            }
-            let snap = build_snapshot(&core, &mut metrics, &cfg, audio.as_ref());
-            let _ = app.emit("snapshot", snap);
         }
         std::thread::sleep(Duration::from_millis(200));
     }
 }
 
+fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
+    std::thread::spawn(move || {
+        let _apartment = system::WinRtApartment::enter();
+        let mut metrics = system::Metrics::new();
+        while core.running.load(Ordering::Acquire) {
+            let cfg = core.store.snapshot_config();
+            let placements = core
+                .placements
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .clone();
+            if placements.values().any(|placement| !placement.fullscreen) {
+                let audio = shell::Audio::open().ok();
+                let snapshot = build_snapshot(&core, &mut metrics, &cfg, audio.as_ref());
+                let want_brightness = cfg.widgets.iter().any(|widget| widget.kind == "brightness");
+                let mut brightness_by_monitor = HashMap::new();
+                for window in dock_windows(&app) {
+                    let Some(placement) = placements.get(window.label()) else {
+                        continue;
+                    };
+                    if placement.fullscreen {
+                        continue;
+                    }
+                    let mut snapshot = snapshot.clone();
+                    snapshot.screen_css_width = placement.screen_w;
+                    snapshot.screen_css_height = placement.screen_h;
+                    snapshot.monitor_scale = placement.scale;
+                    snapshot.fullscreen = placement.fullscreen;
+                    if want_brightness {
+                        snapshot.brightness = *brightness_by_monitor
+                            .entry(placement.monitor)
+                            .or_insert_with(|| system::brightness(placement.monitor));
+                    }
+                    let _ = core_event(&window, "snapshot", snapshot);
+                }
+            } else {
+                metrics.reset_network_window();
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    });
+}
+
 fn check_meeting_auto_pause(core: &Core, cfg: &Config) {
     let now = now_ms();
-    let mut remote = core.remote.lock().unwrap_or_else(|e| e.into_inner());
-    let trigger_id = cfg
-        .events
-        .iter()
-        .chain(remote.events.iter())
-        .find(|ev| {
-            ev.start_ms <= now
-                && ev.start_ms + 15_000 >= now
-                && !remote.paused_events.contains(&ev.id)
-        })
-        .map(|ev| ev.id.clone());
-    if let Some(id) = trigger_id {
-        remote.paused_events.insert(id);
-        let _ = system::media_command("pause");
+    let mut remote = core
+        .remote
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    remote
+        .paused_events
+        .retain(|_, at| now - *at < 2 * 86_400_000);
+    let remote_events = if remote.ical_url == cfg.ical_url && remote.ical_error.is_none() {
+        remote.events.as_slice()
+    } else {
+        &[]
+    };
+    let events = cfg.events.iter().chain(remote_events);
+    let trigger = events
+        .filter(|ev| !ev.all_day && ev.start_ms <= now && ev.end_ms > now)
+        .map(|ev| ((ev.id.clone(), ev.start_ms), ev.start_ms))
+        .find(|(identity, _)| !remote.paused_events.contains_key(identity));
+    drop(remote);
+    if let Some((identity, _)) = trigger {
+        if system::media_command("pause").is_ok() {
+            core.remote
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .paused_events
+                .insert(identity, now);
+        }
     }
 }
 
-fn refresh_remote(core: &Core, cfg: &Config) {
-    let mut remote = core.remote.lock().unwrap_or_else(|e| e.into_inner());
-    let stale = |stamp: Option<Instant>, secs: u64| {
-        stamp.map(|t| t.elapsed().as_secs() > secs).unwrap_or(true)
+fn start_remote_workers(core: &Arc<Core>) {
+    for service in [
+        "weather",
+        "github",
+        "currency",
+        "calendar",
+        "ai-limits",
+        "wallpaper",
+    ] {
+        let core = core.clone();
+        std::thread::spawn(move || {
+            while core.running.load(Ordering::Acquire) {
+                refresh_remote(&core, service);
+                if service == "calendar" {
+                    let cfg = core.store.snapshot_config();
+                    if cfg.auto_pause_meeting {
+                        check_meeting_auto_pause(&core, &cfg);
+                    }
+                }
+                std::thread::sleep(Duration::from_secs(1));
+            }
+        });
+    }
+}
+
+fn stale(stamp: Option<Instant>, seconds: u64) -> bool {
+    stamp.is_none_or(|at| at.elapsed() >= Duration::from_secs(seconds))
+}
+
+fn refresh_remote(core: &Core, service: &str) {
+    let cfg = core.store.snapshot_config();
+    let active = kinds(&cfg);
+    let lock = || {
+        core.remote
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
     };
-    if (stale(remote.weather_at, 15 * 60) || remote.weather_query != cfg.weather_query)
-        && !cfg.weather_query.is_empty()
-    {
-        remote.weather = Some(services::weather(&cfg.weather_query));
-        remote.weather_at = Some(Instant::now());
-        remote.weather_query = cfg.weather_query.clone();
-    }
-    if stale(remote.github_at, 15 * 60) || remote.github_token != cfg.github_token {
-        remote.github = Some(services::github(&cfg.github_token));
-        remote.github_at = Some(Instant::now());
-        remote.github_token = cfg.github_token.clone();
-    }
-    let currency_key = format!(
-        "{}:{}:{}",
-        cfg.currency_from, cfg.currency_to, cfg.currency_amount
-    );
-    if stale(remote.currency_at, 30 * 60) || remote.currency_key != currency_key {
-        remote.currency = Some(services::currency(
-            &cfg.currency_from,
-            &cfg.currency_to,
-            cfg.currency_amount,
-        ));
-        remote.currency_at = Some(Instant::now());
-        remote.currency_key = currency_key;
-    }
-    if stale(remote.events_at, 15 * 60) || remote.ical_url != cfg.ical_url {
-        remote.events = services::ical(&cfg.ical_url);
-        remote.events_at = Some(Instant::now());
-        remote.ical_url = cfg.ical_url.clone();
-    }
-    let active = kinds(cfg);
-    if has(&active, "ai-limits") && stale(remote.ai_at, 60) {
-        remote.ai_usage = services::ai_usage_stats(&cfg.deepseek_key);
-        remote.ai_at = Some(Instant::now());
-    }
-    if has(&active, "wallpaper") {
-        if let Some(wp) = shell::current_wallpaper_path() {
-            if wp != remote.wallpaper_path {
-                remote.wallpaper_thumb = shell::thumbnail_data_url(&wp, 72);
-                remote.wallpaper_path = wp;
+    match service {
+        "weather"
+            if active
+                .iter()
+                .any(|kind| matches!(kind.as_str(), "today" | "weather" | "weather-details")) =>
+        {
+            let should_fetch = {
+                let remote = lock();
+                remote.weather_query != cfg.weather_query
+                    || stale(
+                        remote.weather_at,
+                        if remote
+                            .weather
+                            .as_ref()
+                            .is_some_and(|weather| weather.error.is_some())
+                        {
+                            30
+                        } else {
+                            900
+                        },
+                    )
+            };
+            if should_fetch {
+                let value = (!cfg.weather_query.trim().is_empty())
+                    .then(|| services::weather(&cfg.weather_query));
+                if core.store.snapshot_config().weather_query == cfg.weather_query {
+                    let mut remote = lock();
+                    let success = value.as_ref().is_none_or(|weather| weather.error.is_none());
+                    if !success {
+                        log_error(core, "weather", "forecast request failed");
+                    }
+                    remote.weather = value;
+                    remote.weather_at = Some(Instant::now());
+                    remote.weather_query = cfg.weather_query.clone();
+                }
             }
         }
+        "github" if has(&active, "github") => {
+            let should_fetch = {
+                let remote = lock();
+                let retry = if remote
+                    .github
+                    .as_ref()
+                    .is_some_and(|value| value.error.is_some())
+                {
+                    60
+                } else {
+                    900
+                };
+                remote.github_token != cfg.github_token || stale(remote.github_at, retry)
+            };
+            if should_fetch {
+                let value = services::github(&cfg.github_token);
+                if core.store.snapshot_config().github_token == cfg.github_token {
+                    let mut remote = lock();
+                    remote.github = Some(value);
+                    remote.github_at = Some(Instant::now());
+                    remote.github_token = cfg.github_token.clone();
+                }
+            }
+        }
+        "currency" if has(&active, "currency") => {
+            let key = format!(
+                "{}:{}",
+                cfg.currency_from.trim().to_uppercase(),
+                cfg.currency_to.trim().to_uppercase()
+            );
+            let should_fetch = {
+                let remote = lock();
+                let retry = if remote
+                    .currency
+                    .as_ref()
+                    .is_some_and(|value| value.error.is_some())
+                {
+                    60
+                } else {
+                    1800
+                };
+                remote.currency_key != key || stale(remote.currency_at, retry)
+            };
+            if should_fetch {
+                let value =
+                    services::currency(&cfg.currency_from, &cfg.currency_to, cfg.currency_amount);
+                let latest = core.store.snapshot_config();
+                if latest
+                    .currency_from
+                    .trim()
+                    .eq_ignore_ascii_case(&value.from)
+                    && latest.currency_to.trim().eq_ignore_ascii_case(&value.to)
+                {
+                    let mut remote = lock();
+                    remote.currency = Some(value);
+                    remote.currency_at = Some(Instant::now());
+                    remote.currency_key = key;
+                }
+            }
+        }
+        "calendar" if has(&active, "calendar") || cfg.auto_pause_meeting => {
+            let should_fetch = {
+                let remote = lock();
+                remote.ical_url != cfg.ical_url
+                    || stale(
+                        remote.events_at,
+                        if remote.ical_error.is_some() { 30 } else { 900 },
+                    )
+            };
+            if should_fetch {
+                let result = services::ical(&cfg.ical_url);
+                if core.store.snapshot_config().ical_url == cfg.ical_url {
+                    let mut remote = lock();
+                    if remote.ical_url != cfg.ical_url {
+                        remote.events.clear();
+                    }
+                    match result {
+                        Ok(events) => {
+                            remote.events = events;
+                            remote.ical_error = None;
+                        }
+                        Err(error) => {
+                            remote.ical_error = Some(error);
+                            log_error(core, "calendar", "feed refresh failed");
+                        }
+                    }
+                    remote.events_at = Some(Instant::now());
+                    remote.ical_url = cfg.ical_url.clone();
+                }
+            }
+        }
+        "ai-limits" if has(&active, "ai-limits") => {
+            let should_fetch = {
+                let remote = lock();
+                remote.deepseek_key != cfg.deepseek_key || stale(remote.ai_at, 60)
+            };
+            if should_fetch {
+                let value = services::ai_usage_stats(&cfg.deepseek_key);
+                if core.store.snapshot_config().deepseek_key == cfg.deepseek_key {
+                    let mut remote = lock();
+                    remote.ai_usage = value;
+                    remote.ai_at = Some(Instant::now());
+                    remote.deepseek_key = cfg.deepseek_key.clone();
+                }
+            }
+        }
+        "wallpaper" if has(&active, "wallpaper") => {
+            let path = shell::current_wallpaper_path().unwrap_or_default();
+            if path != lock().wallpaper_path {
+                let thumb = if path.is_empty() {
+                    None
+                } else {
+                    shell::thumbnail_data_url(&path, 72)
+                };
+                let mut remote = lock();
+                remote.wallpaper_thumb = thumb;
+                remote.wallpaper_path = path;
+            }
+        }
+        _ => {}
     }
 }
 
@@ -855,7 +1629,13 @@ fn build_snapshot(
     audio: Option<&shell::Audio>,
 ) -> Snapshot {
     let active = kinds(cfg);
-    let want_proc = has(&active, "top");
+    let want_proc = has(&active, "top")
+        || core
+            .placements
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .values()
+            .any(|placement| placement.show_processes);
     let (cpu, ram_used, ram_total, down, up, self_cpu, self_mem, top_cpu, top_ram) =
         metrics.refresh(want_proc);
     let (battery_pct, battery_charging, on_ac) = shell::battery();
@@ -867,18 +1647,14 @@ fn build_snapshot(
             audio.device_name().to_string(),
         )
     } else {
-        (0.0, false, false, "Speakers".to_string())
+        (0.0, false, false, "No audio output".to_string())
     };
     let (wifi_on, bluetooth_on) = if has(&active, "quick") {
         system::radios()
     } else {
         (None, None)
     };
-    let brightness = if has(&active, "brightness") {
-        system::brightness()
-    } else {
-        None
-    };
+    let brightness = None;
     let media = if has(&active, "now-playing") {
         system::media()
     } else {
@@ -899,7 +1675,8 @@ fn build_snapshot(
     } else {
         Vec::new()
     };
-    let screen = core.screen.lock().unwrap_or_else(|e| e.into_inner());
+    let mut screen = core.screen.lock().unwrap_or_else(|e| e.into_inner());
+    screen.roll();
     let mut screen_apps: Vec<_> = screen
         .apps
         .iter()
@@ -908,7 +1685,7 @@ fn build_snapshot(
             seconds: *seconds,
         })
         .collect();
-    screen_apps.sort_by(|a, b| b.seconds.cmp(&a.seconds));
+    screen_apps.sort_by_key(|app| std::cmp::Reverse(app.seconds));
     screen_apps.truncate(8);
     let remote = core.remote.lock().unwrap_or_else(|e| e.into_inner());
     let placements = core.placements.lock().unwrap_or_else(|e| e.into_inner());
@@ -926,6 +1703,8 @@ fn build_snapshot(
         volume,
         muted,
         mic_muted,
+        mic_available: audio.is_some_and(shell::Audio::mic_available),
+        audio_available: audio.is_some_and(shell::Audio::output_available),
         audio_device,
         wifi_on,
         bluetooth_on,
@@ -955,11 +1734,40 @@ fn build_snapshot(
         } else {
             Vec::new()
         },
-        weather: remote.weather.clone(),
-        github: remote.github.clone(),
-        currency: remote.currency.clone(),
-        ai_usage: remote.ai_usage.clone(),
-        remote_events: remote.events.clone(),
+        weather: remote
+            .weather
+            .clone()
+            .filter(|_| remote.weather_query == cfg.weather_query),
+        github: remote
+            .github
+            .clone()
+            .filter(|_| remote.github_token == cfg.github_token),
+        currency: remote
+            .currency
+            .clone()
+            .filter(|value| {
+                value.from.eq_ignore_ascii_case(cfg.currency_from.trim())
+                    && value.to.eq_ignore_ascii_case(cfg.currency_to.trim())
+            })
+            .map(|mut value| {
+                value.amount = cfg.currency_amount;
+                value
+            }),
+        ai_usage: remote
+            .ai_usage
+            .iter()
+            .filter(|provider| provider.id != "deepseek" || remote.deepseek_key == cfg.deepseek_key)
+            .cloned()
+            .collect(),
+        remote_events: if remote.ical_url == cfg.ical_url {
+            remote.events.clone()
+        } else {
+            Vec::new()
+        },
+        ical_error: remote
+            .ical_error
+            .clone()
+            .filter(|_| remote.ical_url == cfg.ical_url),
         self_cpu,
         self_mem,
         foreground_hwnd: shell::foreground_hwnd(),
@@ -971,6 +1779,16 @@ fn build_snapshot(
 }
 
 fn find_app(core: &Core, id: &str) -> Option<AppEntry> {
+    if let Some(entry) = core
+        .store
+        .snapshot_config()
+        .user_apps
+        .iter()
+        .find(|entry| entry.id == id)
+        .cloned()
+    {
+        return Some(entry);
+    }
     core.catalog
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -980,32 +1798,122 @@ fn find_app(core: &Core, id: &str) -> Option<AppEntry> {
 }
 
 #[tauri::command]
-fn bootstrap(core: State<Arc<Core>>) -> serde_json::Value {
+fn bootstrap(window: WebviewWindow, core: State<Arc<Core>>) -> serde_json::Value {
     serde_json::json!({
-        "config": core.store.snapshot_config(),
+        "config": core.store.snapshot_config().as_ref(),
         "catalog": catalog_payload(&core),
+        "monitor": core.placements.lock().unwrap_or_else(|error| error.into_inner()).get(window.label()).map(monitor_metrics),
     })
 }
 
 #[tauri::command]
-fn patch_config(app: AppHandle, core: State<Arc<Core>>, patch: Patch) -> Config {
-    let startup = patch.launch_at_startup;
-    let cfg = core.store.apply_patch(patch);
-    if let Some(enabled) = startup {
+fn patch_config(
+    window: WebviewWindow,
+    app: AppHandle,
+    core: State<Arc<Core>>,
+    patch: Patch,
+) -> Result<Config, String> {
+    if window.label() != "main"
+        && (patch.github_token.is_some()
+            || patch.deepseek_key.is_some()
+            || patch.ical_url.is_some())
+    {
+        return Err("Open System Settings on the primary dock to change credentials.".into());
+    }
+    let registration = patch.launch_at_startup.map(|_| {
+        core.startup_registration
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    });
+    let previous = core.store.snapshot_config();
+    let mut revert_registry_to = None;
+    if let Some(enabled) = patch.launch_at_startup {
         let auto = app.autolaunch();
-        if enabled {
-            let _ = auto.enable();
-        } else {
-            let _ = auto.disable();
+        let was_enabled = auto
+            .is_enabled()
+            .map_err(|error| format!("Windows could not read startup registration: {error}"))?;
+        if enabled != was_enabled {
+            if enabled {
+                auto.enable()
+            } else {
+                auto.disable()
+            }
+            .map_err(|error| format!("Windows could not update startup registration: {error}"))?;
+            revert_registry_to = Some(was_enabled);
         }
     }
-    sync_monitors(&app, &core);
-    for win in dock_windows(&app) {
-        apply_visuals(&core, &win);
-        place(&core, &win);
+    let cfg = match core.store.apply_patch(patch) {
+        Ok(cfg) => cfg,
+        Err(error) => {
+            if let Some(was_enabled) = revert_registry_to {
+                let auto = app.autolaunch();
+                let rollback = if was_enabled {
+                    auto.enable()
+                } else {
+                    auto.disable()
+                };
+                if let Err(rollback_error) = rollback {
+                    log_error(
+                        &core,
+                        "could not restore startup registration",
+                        &rollback_error.to_string(),
+                    );
+                }
+            }
+            return Err(error);
+        }
+    };
+    drop(registration);
+    if cfg.first_launch_complete != previous.first_launch_complete
+        || cfg.taskbar_mode != previous.taskbar_mode
+    {
+        apply_taskbar(&core);
     }
-    let _ = app.emit("config", &cfg);
-    cfg
+    if cfg.display_mode != previous.display_mode
+        || cfg.first_launch_complete != previous.first_launch_complete
+    {
+        sync_monitors(&app, &core);
+    }
+    for win in dock_windows(&app) {
+        if cfg.style != previous.style || cfg.native_blur != previous.native_blur {
+            apply_visuals(&core, &win);
+        }
+        if cfg.display_mode != previous.display_mode
+            || cfg.edge != previous.edge
+            || cfg.edge_distance != previous.edge_distance
+            || cfg.taskbar_mode != previous.taskbar_mode
+            || cfg.auto_hide != previous.auto_hide
+            || cfg.first_launch_complete != previous.first_launch_complete
+        {
+            place(&core, &win);
+        }
+    }
+    publish(&app, &cfg);
+    Ok(cfg)
+}
+
+#[tauri::command]
+fn set_panel_activity(
+    window: WebviewWindow,
+    core: State<Arc<Core>>,
+    open: bool,
+    show_processes: bool,
+) {
+    {
+        let mut placements = core
+            .placements
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let placement = placements.entry(window.label().to_owned()).or_default();
+        placement.panel_open = open;
+        placement.show_processes = open && show_processes;
+        if open {
+            placement.collapsed = false;
+        }
+    }
+    if open {
+        place(&core, &window);
+    }
 }
 
 #[tauri::command]
@@ -1038,8 +1946,23 @@ fn set_regions(window: WebviewWindow, core: State<Arc<Core>>, rects: Vec<RoundRe
         .get(window.label())
         .map(|p| p.scale)
         .unwrap_or(1.0);
+    if core
+        .placements
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .get(window.label())
+        .is_some_and(|placement| placement.clipped)
+    {
+        return;
+    }
     let mapped: Vec<(i32, i32, i32, i32, i32)> = rects
         .into_iter()
+        .take(64)
+        .filter(|rect| {
+            [rect.x, rect.y, rect.w, rect.h, rect.r]
+                .iter()
+                .all(|value| value.is_finite() && value.abs() < 8192.0)
+        })
         .map(|r| {
             (
                 (r.x * scale) as i32,
@@ -1054,7 +1977,7 @@ fn set_regions(window: WebviewWindow, core: State<Arc<Core>>, rects: Vec<RoundRe
 }
 
 #[tauri::command]
-fn add_widget(core: State<Arc<Core>>, kind: String) -> Result<Config, String> {
+fn add_widget(app: AppHandle, core: State<Arc<Core>>, kind: String) -> Result<Config, String> {
     let known = [
         "apps",
         "launchpad",
@@ -1099,29 +2022,35 @@ fn add_widget(core: State<Arc<Core>>, kind: String) -> Result<Config, String> {
     if !known.contains(&kind.as_str()) {
         return Err("Unknown widget.".into());
     }
-    Ok(core.store.with_mut(|cfg| {
+    update_config(&app, &core, |cfg| {
         cfg.widgets.push(Widget {
             id: config::new_id("w"),
             kind,
             settings: serde_json::json!({}),
         });
-        cfg.clone()
-    }))
-}
-
-#[tauri::command]
-fn remove_widget(core: State<Arc<Core>>, id: String) -> Config {
-    core.store.with_mut(|cfg| {
-        cfg.widgets.retain(|w| w.id != id);
-        cfg.clone()
     })
 }
 
 #[tauri::command]
-fn reorder_widgets(core: State<Arc<Core>>, ids: Vec<String>) -> Config {
-    core.store.with_mut(|cfg| {
+fn remove_widget(app: AppHandle, core: State<Arc<Core>>, id: String) -> Result<Config, String> {
+    update_config(&app, &core, |cfg| {
+        cfg.widgets.retain(|w| w.id != id);
+    })
+}
+
+#[tauri::command]
+fn reorder_widgets(
+    app: AppHandle,
+    core: State<Arc<Core>>,
+    ids: Vec<String>,
+) -> Result<Config, String> {
+    update_config(&app, &core, |cfg| {
         let mut next = Vec::new();
+        let mut seen = HashSet::new();
         for id in ids {
+            if !seen.insert(id.clone()) {
+                continue;
+            }
             if let Some(index) = cfg.widgets.iter().position(|w| w.id == id) {
                 next.push(cfg.widgets[index].clone());
             }
@@ -1132,161 +2061,204 @@ fn reorder_widgets(core: State<Arc<Core>>, ids: Vec<String>) -> Config {
             }
         }
         cfg.widgets = next;
-        cfg.clone()
     })
 }
 
 #[tauri::command]
 fn set_widget_settings(
+    app: AppHandle,
     core: State<Arc<Core>>,
     id: String,
     settings: serde_json::Value,
-) -> Config {
-    core.store.with_mut(|cfg| {
+) -> Result<Config, String> {
+    update_config(&app, &core, |cfg| {
         if let Some(widget) = cfg.widgets.iter_mut().find(|w| w.id == id) {
             widget.settings = settings;
         }
-        cfg.clone()
     })
 }
 
-#[tauri::command]
-fn pin_drop(core: State<Arc<Core>>, path: String) -> Result<Config, String> {
-    let trimmed = path.trim().trim_matches('"').to_string();
-    let p = std::path::Path::new(&trimmed);
-    if p.is_dir() {
-        let name = p
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("Folder")
-            .to_string();
-        return pin_folder(core, trimmed, Some(name));
+fn pin_native_path(app: &AppHandle, core: &Core, path: &std::path::Path) -> Result<Config, String> {
+    if path.is_dir() {
+        return store_folder_pin(app, core, path.to_path_buf(), None);
     }
-    let entry = apps::entry_from_dropped(&trimmed)?;
-    {
-        let mut catalog = core.catalog.lock().unwrap_or_else(|e| e.into_inner());
-        if !catalog.iter().any(|app| app.id == entry.id) {
-            catalog.push(entry.clone());
+    let raw = path.to_str().ok_or("The app path is not valid Unicode.")?;
+    let entry = apps::entry_from_dropped(raw)?;
+    let cfg = update_config(app, core, |cfg| {
+        cfg.pins_initialized = true;
+        if let Some(saved) = cfg.user_apps.iter_mut().find(|saved| saved.id == entry.id) {
+            *saved = entry.clone();
+        } else {
+            cfg.user_apps.push(entry.clone());
         }
-    }
-    Ok(core.store.with_mut(|cfg| {
-        if !cfg
-            .pins
-            .iter()
-            .any(|pin| matches!(pin, model::Pin::App { id } if id == &entry.id))
-        {
-            cfg.pins.push(model::Pin::App { id: entry.id });
+        if !cfg.pins.iter().any(|pin| pin_id(pin) == entry.id) {
+            cfg.pins.push(model::Pin::App {
+                id: entry.id.clone(),
+            });
         }
-        cfg.clone()
-    }))
+    })?;
+    let _ = app.emit("catalog", catalog_payload(core));
+    Ok(cfg)
 }
 
-#[tauri::command]
-fn pin_folder(
-    core: State<Arc<Core>>,
-    path: String,
+fn store_folder_pin(
+    app: &AppHandle,
+    core: &Core,
+    path: std::path::PathBuf,
     name: Option<String>,
 ) -> Result<Config, String> {
-    let resolved = match path.as_str() {
-        "downloads" | "documents" | "desktop" | "pictures" => {
-            let home = std::env::var("USERPROFILE").map_err(|_| "USERPROFILE not set".to_string())?;
-            let sub = match path.as_str() {
-                "downloads" => "Downloads",
-                "documents" => "Documents",
-                "desktop" => "Desktop",
-                _ => "Pictures",
-            };
-            std::path::PathBuf::from(home)
-                .join(sub)
-                .to_string_lossy()
-                .to_string()
-        }
-        _ => path,
-    };
-    let p = std::path::Path::new(&resolved);
-    if !p.is_dir() {
-        return Err("That folder does not exist.".into());
+    if !path.is_absolute() || !path.is_dir() {
+        return Err("That folder does not exist or cannot be read.".into());
     }
+    let canonical = std::fs::canonicalize(&path).map_err(|_| "That folder cannot be accessed.")?;
+    let id = format!("folder:{}", canonical.to_string_lossy().to_lowercase());
     let label = name.unwrap_or_else(|| {
-        p.file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("Folder")
-            .to_string()
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_else(|| path.to_str().unwrap_or("Folder"))
+            .to_owned()
     });
-    let id = format!("folder:{}", resolved.to_lowercase());
-    Ok(core.store.with_mut(|cfg| {
-        if !cfg.pins.iter().any(|pin| match pin {
-            model::Pin::Folder { id: existing, .. } => existing == &id,
-            _ => false,
-        }) {
+    let path = path.to_string_lossy().into_owned();
+    update_config(app, core, |cfg| {
+        cfg.pins_initialized = true;
+        if !cfg.pins.iter().any(|pin| pin_id(pin) == id) {
             cfg.pins.push(model::Pin::Folder {
                 id,
                 name: label,
-                path: resolved,
+                path,
             });
         }
-        cfg.clone()
-    }))
+    })
 }
 
 #[tauri::command]
-fn pin_exe(core: State<Arc<Core>>, path: String) -> Result<Config, String> {
-    pin_drop(core, path)
+async fn pin_folder(
+    app: AppHandle,
+    core: State<'_, Arc<Core>>,
+    path: String,
+    name: Option<String>,
+) -> Result<Config, String> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = shell::known_folder(&path)?;
+        store_folder_pin(&app, &core, path, name)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn pin_app(core: State<Arc<Core>>, id: String) -> Config {
-    core.store.with_mut(|cfg| {
-        if !cfg
-            .pins
+async fn pin_exe(
+    app: AppHandle,
+    core: State<'_, Arc<Core>>,
+    path: String,
+) -> Result<Config, String> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let running = apps::running_windows();
+        let executable = running
             .iter()
-            .any(|p| matches!(p, model::Pin::App { id: existing } if existing == &id))
-        {
+            .find(|window| window.exe.eq_ignore_ascii_case(&path))
+            .ok_or("That running application is no longer available.")?;
+        pin_native_path(&app, &core, std::path::Path::new(&executable.exe))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+fn pin_app(app: AppHandle, core: State<Arc<Core>>, id: String) -> Result<Config, String> {
+    if find_app(&core, &id).is_none() {
+        return Err("That app is no longer in the catalog.".into());
+    }
+    update_config(&app, &core, |cfg| {
+        cfg.pins_initialized = true;
+        if !cfg.pins.iter().any(|pin| pin_id(pin) == id) {
             cfg.pins.push(model::Pin::App { id });
         }
-        cfg.clone()
     })
 }
 
-#[tauri::command]
-fn unpin_app(core: State<Arc<Core>>, id: String) -> Config {
-    core.store.with_mut(|cfg| {
-        cfg.pins.retain(|p| match p {
-            model::Pin::App { id: existing } => existing != &id,
-            model::Pin::Group { id: existing } => existing != &id,
-            model::Pin::Folder { id: existing, .. } => existing != &id,
-        });
-        cfg.clone()
-    })
+fn pin_id(pin: &model::Pin) -> &str {
+    match pin {
+        model::Pin::App { id } | model::Pin::Group { id } | model::Pin::Folder { id, .. } => id,
+    }
 }
 
 #[tauri::command]
-fn reorder_pins(core: State<Arc<Core>>, ids: Vec<String>) -> Config {
-    core.store.with_mut(|cfg| {
-        let mut next = Vec::new();
-        for id in ids {
-            if let Some(pin) = cfg
-                .pins
-                .iter()
-                .find(|p| match p {
-                    model::Pin::App { id: existing } => existing == &id,
-                    model::Pin::Group { id: existing } => existing == &id,
-                    model::Pin::Folder { id: existing, .. } => existing == &id,
-                })
-                .cloned()
-            {
-                next.push(pin);
-            }
+fn unpin_app(app: AppHandle, core: State<Arc<Core>>, id: String) -> Result<Config, String> {
+    update_config(&app, &core, |cfg| {
+        cfg.pins_initialized = true;
+        cfg.pins.retain(|pin| pin_id(pin) != id);
+        cfg.groups.retain(|group| group.id != id);
+    })
+}
+
+fn move_pin_in(cfg: &mut Config, from: &str, to: &str) -> Result<(), String> {
+    let from = cfg
+        .pins
+        .iter()
+        .position(|pin| pin_id(pin) == from)
+        .ok_or("That pin was removed.")?;
+    let to = cfg
+        .pins
+        .iter()
+        .position(|pin| pin_id(pin) == to)
+        .ok_or("The destination pin was removed.")?;
+    let pin = cfg.pins.remove(from);
+    cfg.pins.insert(to, pin);
+    Ok(())
+}
+
+#[tauri::command]
+fn move_pin(
+    app: AppHandle,
+    core: State<Arc<Core>>,
+    from: String,
+    to: String,
+) -> Result<Config, String> {
+    let cfg = core
+        .store
+        .try_with_mut(|cfg| move_pin_in(cfg, &from, &to))?;
+    publish(&app, &cfg);
+    Ok(cfg)
+}
+
+fn approved_stack_path(core: &Core, requested: &str) -> Result<std::path::PathBuf, String> {
+    resolve_stack_path(&core.store.snapshot_config().pins, requested)
+}
+
+fn resolve_stack_path(pins: &[model::Pin], requested: &str) -> Result<std::path::PathBuf, String> {
+    let path = std::path::Path::new(requested);
+    if !path.is_absolute() {
+        return Err("Select a path from a folder stack.".into());
+    }
+    let resolved =
+        std::fs::canonicalize(path).map_err(|_| "The stack item is missing or inaccessible.")?;
+    let allowed = pins.iter().any(|pin| {
+        if let model::Pin::Folder { path, .. } = pin {
+            std::fs::canonicalize(path).is_ok_and(|root| resolved.starts_with(root))
+        } else {
+            false
         }
-        cfg.pins = next;
-        cfg.clone()
-    })
+    });
+    if allowed {
+        Ok(resolved)
+    } else {
+        Err("That path is outside your pinned folder stacks.".into())
+    }
 }
 
 #[tauri::command]
-async fn list_folder(path: String) -> Result<Vec<model::FolderItem>, String> {
+async fn list_folder(
+    core: State<'_, Arc<Core>>,
+    path: String,
+    offset: Option<usize>,
+    limit: Option<usize>,
+) -> Result<Vec<model::FolderItem>, String> {
+    let core = core.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let dir = std::path::Path::new(&path);
+        let dir = approved_stack_path(&core, &path)?;
         if !dir.is_dir() {
             return Err("Folder not found.".into());
         }
@@ -1332,17 +2304,24 @@ async fn list_folder(path: String) -> Result<Vec<model::FolderItem>, String> {
                 .then(b.modified_ms.cmp(&a.modified_ms))
                 .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
         });
-        items.truncate(72);
-        Ok(items)
+        Ok(items
+            .into_iter()
+            .skip(offset.unwrap_or(0))
+            .take(limit.unwrap_or(72).clamp(1, 100))
+            .collect())
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn quick_preview(path: String) -> Result<model::QuickPreview, String> {
+async fn quick_preview(
+    core: State<'_, Arc<Core>>,
+    path: String,
+) -> Result<model::QuickPreview, String> {
+    let core = core.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let p = std::path::Path::new(&path);
+        let p = approved_stack_path(&core, &path)?;
         if !p.exists() {
             return Err("File not found.".into());
         }
@@ -1351,9 +2330,11 @@ async fn quick_preview(path: String) -> Result<model::QuickPreview, String> {
             .and_then(|s| s.to_str())
             .unwrap_or("File")
             .to_string();
-        let meta = std::fs::metadata(p).map_err(|e| e.to_string())?;
+        let meta = std::fs::metadata(&p).map_err(|e| e.to_string())?;
         if meta.is_dir() {
-            let count = std::fs::read_dir(p).map(|r| r.count()).unwrap_or(0);
+            let count = std::fs::read_dir(&p)
+                .map_err(|_| "Cannot read this folder.")?
+                .count();
             return Ok(model::QuickPreview {
                 name,
                 path,
@@ -1369,14 +2350,18 @@ async fn quick_preview(path: String) -> Result<model::QuickPreview, String> {
             .and_then(|e| e.to_str())
             .unwrap_or("")
             .to_lowercase();
-        if matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp") {
-            let thumb = shell::thumbnail_data_url(&path, 420);
+        if matches!(
+            ext.as_str(),
+            "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp"
+        ) {
+            let thumb = shell::thumbnail_data_url(&p.to_string_lossy(), 420)
+                .ok_or("This image could not be decoded safely.")?;
             return Ok(model::QuickPreview {
                 name,
                 path,
                 kind: "image".into(),
                 size,
-                content: thumb,
+                content: Some(thumb),
                 child_count: None,
             });
         }
@@ -1404,9 +2389,13 @@ async fn quick_preview(path: String) -> Result<model::QuickPreview, String> {
                 | "sh"
                 | "xml"
         ) {
-            if let Ok(bytes) = std::fs::read(p) {
-                let slice = &bytes[..bytes.len().min(6144)];
-                let text = String::from_utf8_lossy(slice).to_string();
+            use std::io::Read as _;
+            let mut sample = Vec::with_capacity(6144);
+            if std::fs::File::open(&p)
+                .and_then(|file| file.take(6144).read_to_end(&mut sample))
+                .is_ok()
+            {
+                let text = String::from_utf8_lossy(&sample).to_string();
                 return Ok(model::QuickPreview {
                     name,
                     path,
@@ -1431,53 +2420,107 @@ async fn quick_preview(path: String) -> Result<model::QuickPreview, String> {
 }
 
 #[tauri::command]
-async fn open_file(path: String) -> Result<(), String> {
+
+async fn open_file(core: State<'_, Arc<Core>>, path: String) -> Result<(), String> {
+    let core = core.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        shell::open_path(&path);
-        Ok(())
+        let checked = approved_stack_path(&core, &path)?;
+        shell::open_path(&checked.to_string_lossy())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn reveal_in_explorer(path: String) -> Result<(), String> {
+async fn reveal_in_explorer(core: State<'_, Arc<Core>>, path: String) -> Result<(), String> {
+    let core = core.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-        let _ = std::process::Command::new("explorer.exe")
-            .arg(format!("/select,{path}"))
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn();
-        Ok(())
+        let checked = approved_stack_path(&core, &path)?;
+        shell::reveal_path(&checked.to_string_lossy())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn group_apps(core: State<Arc<Core>>, first: String, second: String) -> Config {
-    core.store.with_mut(|cfg| {
+fn group_apps(
+    app: AppHandle,
+    core: State<Arc<Core>>,
+    first: String,
+    second: String,
+) -> Result<Config, String> {
+    let cfg = core.store.try_with_mut(|cfg| {
+        if first == second {
+            return Err("Choose two different pinned apps.".into());
+        }
+        let first_index = cfg
+            .pins
+            .iter()
+            .position(|pin| matches!(pin, model::Pin::App { id } if id == &first));
+        let second_index = cfg
+            .pins
+            .iter()
+            .position(|pin| matches!(pin, model::Pin::App { id } if id == &second));
+        let (Some(first_index), Some(second_index)) = (first_index, second_index) else {
+            return Err("One of the selected apps is no longer pinned.".into());
+        };
+        cfg.pins.remove(first_index.max(second_index));
+        cfg.pins.remove(first_index.min(second_index));
         let id = config::new_id("g");
         cfg.groups.push(model::Group {
             id: id.clone(),
             name: "Folder".into(),
-            app_ids: vec![first.clone(), second.clone()],
+            app_ids: vec![first, second],
         });
         cfg.pins
-            .retain(|p| !matches!(p, model::Pin::App { id } if id == &first || id == &second));
-        cfg.pins.push(model::Pin::Group { id });
-        cfg.clone()
-    })
+            .insert(first_index.min(second_index), model::Pin::Group { id });
+        Ok(())
+    })?;
+    publish(&app, &cfg);
+    Ok(cfg)
 }
 
 #[tauri::command]
-fn rename_group(core: State<Arc<Core>>, id: String, name: String) -> Config {
-    core.store.with_mut(|cfg| {
+fn ungroup_apps(app: AppHandle, core: State<Arc<Core>>, id: String) -> Result<Config, String> {
+    let cfg = core.store.try_with_mut(|cfg| {
+        let index = cfg
+            .pins
+            .iter()
+            .position(|pin| matches!(pin, model::Pin::Group { id: group_id } if group_id == &id))
+            .ok_or("That group is no longer pinned.")?;
+        let group_index = cfg
+            .groups
+            .iter()
+            .position(|group| group.id == id)
+            .ok_or("That group could not be found.")?;
+        let group = cfg.groups.remove(group_index);
+        cfg.pins.remove(index);
+        let mut existing: HashSet<String> =
+            cfg.pins.iter().map(|pin| pin_id(pin).to_owned()).collect();
+        let restored = group
+            .app_ids
+            .into_iter()
+            .filter(|id| existing.insert(id.clone()))
+            .map(|id| model::Pin::App { id });
+        cfg.pins.splice(index..index, restored);
+        Ok(())
+    })?;
+    publish(&app, &cfg);
+    Ok(cfg)
+}
+
+#[tauri::command]
+fn rename_group(
+    app: AppHandle,
+    core: State<Arc<Core>>,
+    id: String,
+    name: String,
+) -> Result<Config, String> {
+    let name = required_text(&name, 32, "a group name")?;
+    update_config(&app, &core, |cfg| {
         if let Some(group) = cfg.groups.iter_mut().find(|g| g.id == id) {
-            group.name = name.chars().take(32).collect();
+            group.name = name;
         }
-        cfg.clone()
     })
 }
 
@@ -1488,35 +2531,55 @@ async fn launch_app(core: State<'_, Arc<Core>>, id: String) -> Result<(), String
     };
     tauri::async_runtime::spawn_blocking(move || apps::launch(&app))
         .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn activate_window(hwnd: i64) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || apps::activate(hwnd))
-        .await
         .map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
-async fn minimize_window(hwnd: i64) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || apps::minimize_window(hwnd))
-        .await
-        .map_err(|e| e.to_string())?
+fn verify_window(hwnd: i64, pid: u32) -> Result<(), String> {
+    if apps::window_process_id(hwnd) == Some(pid) && pid != std::process::id() {
+        Ok(())
+    } else {
+        Err("That window is no longer available.".into())
+    }
 }
 
 #[tauri::command]
-async fn close_window(hwnd: i64) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || apps::close_window(hwnd))
-        .await
-        .map_err(|e| e.to_string())?
+async fn activate_window(hwnd: i64, pid: u32, toggle: Option<bool>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        verify_window(hwnd, pid)?;
+        apps::activate(hwnd, toggle.unwrap_or(true))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn end_task(hwnd: i64) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || apps::end_task(hwnd))
-        .await
-        .map_err(|e| e.to_string())?
+async fn minimize_window(hwnd: i64, pid: u32) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        verify_window(hwnd, pid)?;
+        apps::minimize_window(hwnd)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn close_window(hwnd: i64, pid: u32) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        verify_window(hwnd, pid)?;
+        apps::close_window(hwnd)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn end_task(hwnd: i64, pid: u32) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        verify_window(hwnd, pid)?;
+        apps::end_task(hwnd, pid)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -1541,15 +2604,29 @@ fn toggle_mic() -> Result<(), String> {
 }
 
 #[tauri::command]
-fn media(command: String) -> Result<(), String> {
-    system::media_command(&command)
+async fn media(command: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || system::media_command(&command))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn set_brightness(value: u32) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || system::set_brightness(value))
+async fn set_brightness(
+    window: WebviewWindow,
+    core: State<'_, Arc<Core>>,
+    value: u32,
+) -> Result<(), String> {
+    let monitor = core
+        .placements
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .get(window.label())
+        .map(|placement| placement.monitor)
+        .filter(|monitor| *monitor != 0)
+        .ok_or("The dock is not assigned to a display.")?;
+    tauri::async_runtime::spawn_blocking(move || system::set_brightness(monitor, value))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -1561,7 +2638,7 @@ async fn toggle_radio(kind: String) -> Result<(), String> {
     match res {
         Ok(()) => Ok(()),
         Err(err) => {
-            shell::open_url(if kind == "bluetooth" {
+            let _ = shell::open_url(if kind == "bluetooth" {
                 "ms-settings:bluetooth"
             } else {
                 "ms-settings:network-wifi"
@@ -1597,25 +2674,39 @@ async fn search(query: String) -> Result<(), String> {
             return Ok(());
         }
         let path = std::path::Path::new(query);
-        if path.exists() {
-            shell::open_path(query);
+        if path.is_absolute() && path.exists() {
+            shell::open_path(query)
         } else {
-            let encoded = query.replace(' ', "+");
-            shell::open_url(&format!("https://www.google.com/search?q={encoded}"));
+            let mut url =
+                url::Url::parse("https://www.google.com/search").expect("static search URL");
+            url.query_pairs_mut().append_pair("q", query);
+            shell::open_url(url.as_str())
         }
-        Ok(())
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn screenshot(mode: String) -> Result<String, String> {
+async fn screenshot(core: State<'_, Arc<Core>>, mode: String) -> Result<String, String> {
+    let previous = *core
+        .last_foreground
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     tauri::async_runtime::spawn_blocking(move || {
-        let path = if mode == "window" {
-            shell::capture_foreground()?
-        } else {
-            shell::capture_virtual_screen()?
+        let path = match mode.as_str() {
+            "window" => {
+                let current = shell::foreground_hwnd();
+                let candidate = apps::window_process_id(current)
+                    .filter(|pid| *pid != std::process::id())
+                    .map(|pid| (current, pid))
+                    .or(previous)
+                    .ok_or("No window is available for capture.")?;
+                verify_window(candidate.0, candidate.1)?;
+                shell::capture_window(candidate.0)?
+            }
+            "screen" => shell::capture_virtual_screen()?,
+            _ => return Err("Choose screen or window capture.".into()),
         };
         Ok(path.display().to_string())
     })
@@ -1634,18 +2725,18 @@ fn show_desktop() {
 }
 
 #[tauri::command]
-fn lock_screen() {
-    shell::lock_screen();
+fn lock_screen() -> Result<(), String> {
+    shell::lock_screen()
 }
 
 #[tauri::command]
-fn open_task_manager() {
-    shell::open_path("taskmgr.exe");
+fn open_task_manager() -> Result<(), String> {
+    shell::open_path("taskmgr.exe")
 }
 
 #[tauri::command]
-fn open_keyboard() {
-    shell::open_path("osk.exe");
+fn open_keyboard() -> Result<(), String> {
+    shell::open_path("osk.exe")
 }
 
 #[tauri::command]
@@ -1659,8 +2750,11 @@ async fn list_wallpapers() -> Vec<WallpaperItem> {
         shell::list_wallpapers()
             .into_iter()
             .filter_map(|(path, name)| {
-                shell::thumbnail_data_url(&path, 120)
-                    .map(|thumb| WallpaperItem { path, name, thumb })
+                shell::thumbnail_data_url(&path, 120).map(|thumb| WallpaperItem {
+                    path,
+                    name,
+                    thumb,
+                })
             })
             .collect()
     })
@@ -1672,6 +2766,13 @@ async fn list_wallpapers() -> Vec<WallpaperItem> {
 async fn set_wallpaper(core: State<'_, Arc<Core>>, path: String) -> Result<(), String> {
     let p = path.clone();
     let thumb = tauri::async_runtime::spawn_blocking(move || {
+        let resolved = std::fs::canonicalize(&p).map_err(|_| "Wallpaper file was not found.")?;
+        let available = shell::list_wallpapers()
+            .into_iter()
+            .any(|(item, _)| std::fs::canonicalize(item).is_ok_and(|item| item == resolved));
+        if !available {
+            return Err("Choose a wallpaper from the wallpaper gallery.".into());
+        }
         shell::set_wallpaper(&p)?;
         Ok::<Option<String>, String>(shell::thumbnail_data_url(&p, 72))
     })
@@ -1683,92 +2784,111 @@ async fn set_wallpaper(core: State<'_, Arc<Core>>, path: String) -> Result<(), S
     Ok(())
 }
 
+fn required_text(value: &str, max: usize, field: &str) -> Result<String, String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() || trimmed.chars().count() > max {
+        return Err(format!("Enter {field} between 1 and {max} characters."));
+    }
+    Ok(trimmed.to_owned())
+}
+
 #[tauri::command]
-fn add_todo(core: State<Arc<Core>>, text: String) -> Config {
-    core.store.with_mut(|cfg| {
+fn add_todo(app: AppHandle, core: State<Arc<Core>>, text: String) -> Result<Config, String> {
+    let text = required_text(&text, 200, "a reminder")?;
+    update_config(&app, &core, |cfg| {
         cfg.todos.insert(
             0,
             model::Todo {
                 id: config::new_id("t"),
-                text: text.chars().take(200).collect(),
+                text,
                 done: false,
             },
         );
-        cfg.clone()
     })
 }
 
 #[tauri::command]
-fn toggle_todo(core: State<Arc<Core>>, id: String) -> Config {
-    core.store.with_mut(|cfg| {
+fn toggle_todo(app: AppHandle, core: State<Arc<Core>>, id: String) -> Result<Config, String> {
+    update_config(&app, &core, |cfg| {
         if let Some(todo) = cfg.todos.iter_mut().find(|t| t.id == id) {
             todo.done = !todo.done;
         }
-        cfg.clone()
     })
 }
 
 #[tauri::command]
-fn delete_todo(core: State<Arc<Core>>, id: String) -> Config {
-    core.store.with_mut(|cfg| {
+fn delete_todo(app: AppHandle, core: State<Arc<Core>>, id: String) -> Result<Config, String> {
+    update_config(&app, &core, |cfg| {
         cfg.todos.retain(|t| t.id != id);
-        cfg.clone()
     })
 }
 
 #[tauri::command]
-fn save_note(core: State<Arc<Core>>, id: String, text: String) -> Config {
-    core.store.with_mut(|cfg| {
+fn save_note(
+    app: AppHandle,
+    core: State<Arc<Core>>,
+    id: String,
+    text: String,
+) -> Result<Config, String> {
+    if text.chars().count() > 4000 {
+        return Err("Keep notes within 4000 characters.".into());
+    }
+    update_config(&app, &core, |cfg| {
         if let Some(note) = cfg.notes.iter_mut().find(|n| n.id == id) {
-            note.text = text.chars().take(4000).collect();
+            note.text = text;
             note.updated_ms = now_ms();
         } else {
             cfg.notes.insert(
                 0,
                 model::Note {
                     id: config::new_id("n"),
-                    text: text.chars().take(4000).collect(),
+                    text,
                     updated_ms: now_ms(),
                 },
             );
         }
-        cfg.clone()
     })
 }
 
 #[tauri::command]
-fn delete_note(core: State<Arc<Core>>, id: String) -> Config {
-    core.store.with_mut(|cfg| {
+fn delete_note(app: AppHandle, core: State<Arc<Core>>, id: String) -> Result<Config, String> {
+    update_config(&app, &core, |cfg| {
         cfg.notes.retain(|n| n.id != id);
-        cfg.clone()
     })
 }
 
 #[tauri::command]
-fn add_event(core: State<Arc<Core>>, title: String, start_ms: i64, end_ms: i64) -> Config {
-    core.store.with_mut(|cfg| {
+fn add_event(
+    app: AppHandle,
+    core: State<Arc<Core>>,
+    title: String,
+    start_ms: i64,
+    end_ms: i64,
+) -> Result<Config, String> {
+    let title = required_text(&title, 120, "an event title")?;
+    if chrono::DateTime::from_timestamp_millis(start_ms).is_none()
+        || chrono::DateTime::from_timestamp_millis(end_ms).is_none()
+        || end_ms <= start_ms
+    {
+        return Err("Choose a valid event start and end time.".into());
+    }
+    update_config(&app, &core, |cfg| {
         cfg.events.push(CalEvent {
             id: config::new_id("e"),
-            title: title.chars().take(120).collect(),
+            title,
             start_ms,
-            end_ms: end_ms.max(start_ms),
+            end_ms,
             source: "local".into(),
+            all_day: false,
         });
-        cfg.clone()
     })
 }
 
 #[tauri::command]
-fn delete_event(core: State<Arc<Core>>, id: String) -> Config {
-    core.store.with_mut(|cfg| {
+fn delete_event(app: AppHandle, core: State<Arc<Core>>, id: String) -> Result<Config, String> {
+    update_config(&app, &core, |cfg| {
         cfg.events.retain(|e| e.id != id);
-        cfg.clone()
     })
-}
-
-#[tauri::command]
-fn chime() {
-    shell::beep();
 }
 
 #[tauri::command]
@@ -1777,39 +2897,39 @@ fn quit(app: AppHandle, core: State<Arc<Core>>) {
         let _ = win.hide();
     }
     core.running.store(false, Ordering::SeqCst);
-    std::thread::spawn(|| shell::restore_taskbar());
     app.exit(0);
 }
 
 #[tauri::command]
-async fn list_wifi_networks() -> Vec<model::WifiNetwork> {
+async fn list_wifi_networks() -> Result<Vec<model::WifiNetwork>, String> {
     tauri::async_runtime::spawn_blocking(system::list_wifi_networks)
         .await
-        .unwrap_or_default()
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn connect_wifi(ssid: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || system::connect_wifi(&ssid))
+async fn connect_wifi(id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || system::connect_wifi(&id))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn list_bluetooth_devices() -> Vec<model::BluetoothDevice> {
+async fn list_bluetooth_devices() -> Result<Vec<model::BluetoothDevice>, String> {
     tauri::async_runtime::spawn_blocking(system::list_bluetooth_devices)
         .await
-        .unwrap_or_default()
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn open_quick_settings(kind: String) {
-    let uri = if kind == "bluetooth" {
-        "ms-settings:bluetooth"
-    } else {
-        "ms-availablenetworks:"
+fn open_quick_settings(kind: String) -> Result<(), String> {
+    let uri = match kind.as_str() {
+        "bluetooth" => "ms-settings:bluetooth",
+        "wifi" => "ms-availablenetworks:",
+        "display" => "ms-settings:display",
+        _ => return Err("Unknown Windows settings panel.".into()),
     };
-    shell::open_path(uri);
+    shell::open_path(uri)
 }
 
 #[tauri::command]
@@ -1817,11 +2937,19 @@ fn preview_window(
     window: WebviewWindow,
     core: State<Arc<Core>>,
     hwnd: i64,
-    x: f64,
-    y: f64,
-    w: f64,
-    h: f64,
+    pid: u32,
+    bounds: [f64; 4],
 ) -> Result<(), String> {
+    let [x, y, w, h] = bounds;
+    verify_window(hwnd, pid)?;
+    if [x, y, w, h]
+        .iter()
+        .any(|value| !value.is_finite() || value.abs() > 8192.0)
+        || w <= 0.0
+        || h <= 0.0
+    {
+        return Err("That preview is outside the dock.".into());
+    }
     let Some(dest) = hwnd_of(&window) else {
         return Ok(());
     };
@@ -1832,7 +2960,7 @@ fn preview_window(
         .get(window.label())
         .map(|p| p.scale)
         .unwrap_or(1.0);
-    clear_preview_inner(&core);
+    clear_preview_for(&core, window.label());
     let rect = windows::Win32::Foundation::RECT {
         left: (x * scale) as i32,
         top: (y * scale) as i32,
@@ -1841,22 +2969,222 @@ fn preview_window(
     };
     let thumb =
         shell::register_preview(dest, windows::Win32::Foundation::HWND(hwnd as *mut _), rect)?;
-    *core.preview.lock().unwrap_or_else(|e| e.into_inner()) = Some(thumb);
+    core.previews
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(window.label().to_owned(), thumb);
     Ok(())
 }
 
-fn clear_preview_inner(core: &Core) {
-    if let Some(value) = core
-        .preview
+fn clear_preview_for(core: &Core, label: &str) {
+    if let Some(thumb) = core
+        .previews
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .take()
+        .unwrap_or_else(|error| error.into_inner())
+        .remove(label)
     {
-        shell::clear_preview(value);
+        shell::clear_preview(thumb);
     }
 }
 
 #[tauri::command]
-fn clear_preview(core: State<Arc<Core>>) {
-    clear_preview_inner(&core);
+fn clear_preview(window: WebviewWindow, core: State<Arc<Core>>) {
+    clear_preview_for(&core, window.label());
+}
+
+#[cfg(test)]
+mod regression_tests {
+    use super::*;
+
+    #[test]
+    fn secondary_windows_follow_the_primary_by_identity() {
+        let names = [
+            ("dock-a".to_owned(), (-1600, 0)),
+            ("dock-b".to_owned(), (0, 0)),
+            ("dock-c".to_owned(), (1536, 0)),
+        ];
+        assert_eq!(
+            secondary_labels(true, "dock-b", names.clone()),
+            HashSet::from(["dock-a".into(), "dock-c".into()])
+        );
+        assert_eq!(
+            secondary_labels(true, "dock-a", names.clone()),
+            HashSet::from(["dock-b".into(), "dock-c".into()])
+        );
+        assert!(secondary_labels(false, "dock-b", names).is_empty());
+        assert!(secondary_labels(true, "dock-b", [("dock-b".to_owned(), (0, 0))]).is_empty());
+    }
+
+    #[test]
+    fn mirrored_display_targets_share_a_single_dock() {
+        let mirrored = [
+            ("dock-mirror".to_owned(), (0, 0)),
+            ("dock-primary".to_owned(), (0, 0)),
+            ("dock-extended".to_owned(), (1536, 0)),
+            ("dock-extended-mirror".to_owned(), (1536, 0)),
+        ];
+        assert_eq!(
+            secondary_labels(true, "dock-primary", mirrored),
+            HashSet::from(["dock-extended".to_owned()])
+        );
+    }
+
+    #[test]
+    fn dock_geometry_respects_work_area_origin_and_per_monitor_dpi() {
+        let work = (-1600, 52, 1600, 848);
+        assert_eq!(
+            dock_rect(work, (400.0, 100.0), 1.5, 8, true),
+            (-1100, 64, 600, 150)
+        );
+        assert_eq!(
+            dock_rect(work, (400.0, 100.0), 1.5, 8, false),
+            (-1100, 738, 600, 150)
+        );
+        assert_eq!(
+            dock_rect(work, (4000.0, 800.0), 1.5, 8, true),
+            (-1600, 52, 1600, 848)
+        );
+    }
+
+    #[test]
+    fn moving_a_pin_keeps_a_pin_added_by_another_window() {
+        let mut cfg = Config {
+            pins: ["a", "b", "new"]
+                .into_iter()
+                .map(|id| model::Pin::App { id: id.into() })
+                .collect(),
+            ..Config::default()
+        };
+        move_pin_in(&mut cfg, "a", "b").unwrap();
+        assert_eq!(
+            cfg.pins.iter().map(pin_id).collect::<Vec<_>>(),
+            ["b", "a", "new"]
+        );
+        assert!(move_pin_in(&mut cfg, "a", "missing").is_err());
+        assert_eq!(
+            cfg.pins.iter().map(pin_id).collect::<Vec<_>>(),
+            ["b", "a", "new"]
+        );
+    }
+
+    #[test]
+    fn timer_completion_advances_each_due_timer_only_once() {
+        let mut cfg = Config {
+            timer_deadline_ms: Some(100),
+            pomo_running: true,
+            pomo_deadline_ms: Some(100),
+            pomo_phase: "break".into(),
+            pomo_round: 4,
+            ..Config::default()
+        };
+        assert_eq!(advance_timers(&mut cfg, 99), (false, false));
+        assert_eq!(advance_timers(&mut cfg, 100), (true, true));
+        assert_eq!(cfg.pomo_phase, "focus");
+        assert_eq!(cfg.pomo_round, 1);
+        assert_eq!(cfg.timer_deadline_ms, None);
+        assert_eq!(cfg.pomo_deadline_ms, None);
+        assert_eq!(advance_timers(&mut cfg, 100), (false, false));
+    }
+
+    #[test]
+    fn stopwatch_and_focus_actions_ignore_duplicate_or_stale_pause_requests() {
+        let mut config = Config::default();
+        apply_timer_action(&mut config, TimerAction::StopwatchStart, 100).unwrap();
+        apply_timer_action(&mut config, TimerAction::StopwatchStart, 200).unwrap();
+        apply_timer_action(
+            &mut config,
+            TimerAction::StopwatchPause { started_ms: 100 },
+            400,
+        )
+        .unwrap();
+        apply_timer_action(
+            &mut config,
+            TimerAction::StopwatchPause { started_ms: 100 },
+            500,
+        )
+        .unwrap();
+        assert_eq!(config.stopwatch_accum_ms, 300);
+
+        apply_timer_action(&mut config, TimerAction::FocusStart, 1_000).unwrap();
+        let deadline = config.pomo_deadline_ms.unwrap();
+        apply_timer_action(
+            &mut config,
+            TimerAction::FocusPause {
+                deadline_ms: deadline,
+            },
+            2_000,
+        )
+        .unwrap();
+        let remaining = config.pomo_paused_ms.unwrap();
+        apply_timer_action(&mut config, TimerAction::FocusStart, 50_000).unwrap();
+        assert_eq!(config.pomo_deadline_ms, Some(50_000 + remaining));
+        apply_timer_action(
+            &mut config,
+            TimerAction::FocusPause {
+                deadline_ms: deadline,
+            },
+            51_000,
+        )
+        .unwrap();
+        assert!(config.pomo_running);
+        assert_eq!(
+            advance_timers(&mut config, 50_000 + remaining),
+            (false, true)
+        );
+        assert_eq!(config.pomo_phase, "break");
+    }
+
+    #[test]
+    fn screen_time_accumulates_partial_seconds_across_app_switches() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut screen = ScreenDay::load(temp.path());
+        let mut remainder = HashMap::new();
+        record_screen_interval(
+            &mut screen,
+            &mut remainder,
+            Some("editor"),
+            Duration::from_millis(600),
+        );
+        record_screen_interval(
+            &mut screen,
+            &mut remainder,
+            Some("browser"),
+            Duration::from_millis(500),
+        );
+        record_screen_interval(
+            &mut screen,
+            &mut remainder,
+            Some("editor"),
+            Duration::from_millis(500),
+        );
+        record_screen_interval(
+            &mut screen,
+            &mut remainder,
+            Some("editor"),
+            Duration::from_secs(20),
+        );
+        assert_eq!(screen.apps.get("editor"), Some(&1));
+        assert_eq!(screen.total, 1);
+        assert_eq!(remainder.get("browser"), Some(&Duration::from_millis(500)));
+    }
+
+    #[test]
+    fn stack_access_stays_inside_approved_roots() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("stack");
+        std::fs::create_dir(&root).unwrap();
+        std::fs::write(root.join("inside.txt"), "inside").unwrap();
+        std::fs::write(dir.path().join("outside.txt"), "outside").unwrap();
+        let pins = [model::Pin::Folder {
+            id: "fixture".into(),
+            name: "Stack".into(),
+            path: root.to_string_lossy().into_owned(),
+        }];
+        assert!(resolve_stack_path(&pins, &root.join("inside.txt").to_string_lossy()).is_ok());
+        assert!(resolve_stack_path(
+            &pins,
+            &root.join("..").join("outside.txt").to_string_lossy()
+        )
+        .is_err());
+    }
 }

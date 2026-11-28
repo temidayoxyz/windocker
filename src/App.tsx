@@ -3,8 +3,9 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LaunchpadModal, Picker, Settings, Welcome, WidgetCard } from "./components/Panels";
-import { Tile, remain, type MenuItem } from "./components/Widgets";
+import { Tile, type MenuItem } from "./components/Widgets";
 import { SfSymbol } from "./icons/MacIcons";
+import { acceptsConfigRevision } from "./configRevision";
 import type { AppEntry, Config, RunningWindow, Snapshot } from "./types";
 
 const emptySnap = (): Snapshot => ({
@@ -20,6 +21,8 @@ const emptySnap = (): Snapshot => ({
   volume: 0,
   muted: false,
   micMuted: false,
+  micAvailable: false,
+  audioAvailable: false,
   audioDevice: "Speakers",
   wifiOn: null,
   bluetoothOn: null,
@@ -43,6 +46,7 @@ const emptySnap = (): Snapshot => ({
   currency: null,
   aiUsage: [],
   remoteEvents: [],
+  icalError: null,
   selfCpu: 0,
   selfMem: 0,
   foregroundHwnd: 0,
@@ -64,6 +68,8 @@ function pillColor(style: string) {
 
 export default function App() {
   const [config, setConfig] = useState<Config | null>(null);
+  const [startupError, setStartupError] = useState<string | null>(null);
+  const [startupAttempt, setStartupAttempt] = useState(0);
   const [catalog, setCatalog] = useState<AppEntry[]>([]);
   const [snap, setSnap] = useState<Snapshot>(emptySnap);
   const [monMetrics, setMonMetrics] = useState<{ screenCssWidth: number; screenCssHeight: number; monitorScale: number } | null>(null);
@@ -75,9 +81,7 @@ export default function App() {
   const [category, setCategory] = useState("All");
   const stageRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
-  const netRef = useRef<number[]>(Array(24).fill(0));
-  const chimed = useRef<number | null>(null);
-  const dragPin = useRef<string | null>(null);
+  const [netHistory, setNetHistory] = useState(() => Array<number>(24).fill(0));
   const showPrevTimer = useRef<number | null>(null);
   const hidePrevTimer = useRef<number | null>(null);
 
@@ -126,13 +130,20 @@ export default function App() {
     }, 140);
   };
 
-  const fail = (error: unknown) => setToast(error instanceof Error ? error.message : String(error));
-  const call = async (cmd: string, args?: Record<string, unknown>) => {
+  const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
+  const fail = (error: unknown) => setToast(errorMessage(error));
+  const acceptConfig = (incoming: Config) => {
+    setConfig((current) => acceptsConfigRevision(current?.revision, incoming.revision ?? 0) ? incoming : current);
+  };
+
+  const call = async (cmd: string, args?: Record<string, unknown>): Promise<boolean> => {
     try {
       const next = await invoke<Config | void>(cmd, args);
-      if (next && typeof next === "object" && "widgets" in next) setConfig(next);
+      if (next && typeof next === "object" && "widgets" in next) acceptConfig(next);
+      return true;
     } catch (error) {
       fail(error);
+      return false;
     }
   };
 
@@ -141,33 +152,57 @@ export default function App() {
     const un: Array<() => void> = [];
     const curWin = getCurrentWebviewWindow();
     const isMain = curWin.label === "main";
-    invoke<{ config: Config; catalog: AppEntry[] }>("bootstrap")
+    const register = async (listener: Promise<() => void>) => {
+      const off = await listener;
+      if (stop) off();
+      else un.push(off);
+    };
+    type MonitorMetrics = { screenCssWidth: number; screenCssHeight: number; monitorScale: number };
+    let catalogReceived = false;
+    setStartupError(null);
+    const subscriptions = [
+      register(curWin.listen<Snapshot>("snapshot", ({ payload }) => {
+        if (!stop) setSnap(payload);
+      })),
+      register(curWin.listen<MonitorMetrics>("monitor", ({ payload }) => {
+        if (!stop) setMonMetrics(payload);
+      })),
+      register(listen<AppEntry[]>("catalog", ({ payload }) => {
+        if (stop) return;
+        catalogReceived = true;
+        setCatalog(payload);
+      })),
+      register(listen<Config>("config", ({ payload }) => {
+        if (!stop) acceptConfig(payload);
+      })),
+      register(listen<string>("timer-completed", ({ payload }) => {
+        if (!stop) setToast(payload);
+      })),
+      register(curWin.listen<string>("dock-error", ({ payload }) => {
+        if (!stop) fail(payload);
+      })),
+    ];
+    if (isMain) subscriptions.push(register(curWin.listen("open-settings", () => {
+      if (!stop) setPanel("settings");
+    })));
+    Promise.all(subscriptions)
+      .then(() => invoke<{ config: Config; catalog: AppEntry[]; monitor?: MonitorMetrics }>("bootstrap"))
       .then((boot) => {
         if (stop) return;
-        setConfig(boot.config);
-        setCatalog(boot.catalog);
+        acceptConfig(boot.config);
+        if (!catalogReceived) setCatalog(boot.catalog);
+        if (boot.monitor) setMonMetrics((current) => current ?? boot.monitor ?? null);
         if (isMain && !boot.config.firstLaunchComplete) setPanel("welcome");
       })
-      .catch(fail);
-    listen<Snapshot>("snapshot", (e) => setSnap(e.payload)).then((f) => un.push(f));
-    curWin.listen<{ screenCssWidth: number; screenCssHeight: number; monitorScale: number }>("monitor", (e) => {
-      setMonMetrics(e.payload);
-    }).then((f) => un.push(f));
-    listen<AppEntry[]>("catalog", (e) => setCatalog(e.payload)).then((f) => un.push(f));
-    listen<Config>("config", (e) => setConfig(e.payload)).then((f) => un.push(f));
-    if (isMain) {
-      listen("open-settings", () => setPanel("settings")).then((f) => un.push(f));
-    }
-    listen<{ paths?: string[] }>("tauri://drag-drop", (event) => {
-      for (const path of event.payload.paths ?? []) {
-        invoke<Config>("pin_drop", { path }).then(setConfig).catch(fail);
-      }
-    }).then((f) => un.push(f));
+      .catch((error: unknown) => {
+        if (!stop) setStartupError(errorMessage(error));
+      });
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setMenu(null);
-        setPanel(null);
+        setPanel((current) => current === "welcome" ? current : null);
+        closePreviewNow();
       }
     };
     const onBlur = () => setMenu(null);
@@ -179,16 +214,38 @@ export default function App() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("blur", onBlur);
       un.forEach((f) => f());
+      clearPreviewTimers();
     };
-  }, []);
+  }, [startupAttempt]);
+
+  useEffect(() => {
+    if (panel) closePreviewNow();
+  }, [panel]);
+
+  useEffect(() => {
+    setPreview((current) => {
+      if (!current) return null;
+      const open = current.windows.flatMap((prior) => {
+        const match = snap.running.find((window) => window.hwnd === prior.hwnd && window.pid === prior.pid);
+        return match ? [match] : [];
+      });
+      if (!open.length) return null;
+      if (open.length === current.windows.length && open.every((window, index) => window.title === current.windows[index].title)) {
+        return current;
+      }
+      return { title: current.title, windows: open };
+    });
+  }, [snap.running]);
 
   useEffect(() => {
     const el = stageRef.current;
-    if (!el || !config) return;
+    if (!el) return;
     let frame = 0;
     let lastW = 0;
     let lastH = 0;
     const send = () => {
+      const pill = pillRef.current;
+      if (pill) pill.dataset.overflow = String(pill.scrollWidth > pill.clientWidth + 2);
       const r = el.getBoundingClientRect();
       const kids = Array.from(el.children).reduce(
         (sum, child) => sum + Math.max(child.getBoundingClientRect().height, child.scrollHeight),
@@ -201,7 +258,7 @@ export default function App() {
         lastH = height;
         invoke("fit_window", { width, height }).catch(() => undefined);
       }
-      if (config.nativeBlur && pillRef.current) {
+      if (config?.nativeBlur && pillRef.current) {
         const rects: { x: number; y: number; w: number; h: number; r: number }[] = [];
         for (const node of Array.from(el.children)) {
           const rect = node.getBoundingClientRect();
@@ -218,8 +275,11 @@ export default function App() {
     });
     ro.observe(el);
     send();
-    return () => ro.disconnect();
-  }, [config?.style, config?.layout, config?.edge, config?.widgets.length, config?.pins.length, config?.nativeBlur, panel, menu, preview]);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [config?.style, config?.layout, config?.edge, config?.widgets.length, config?.pins.length, snap.running.length, config?.nativeBlur, monMetrics?.monitorScale, startupError, panel, menu, preview]);
 
   useEffect(() => {
     if (!toast) return;
@@ -228,44 +288,34 @@ export default function App() {
   }, [toast]);
 
   useEffect(() => {
-    if (!config) return;
-    const left = remain(config.timerDeadlineMs, null, snap.nowMs);
-    if (config.timerDeadlineMs && config.timerPausedMs == null && left === 0 && chimed.current !== config.timerDeadlineMs) {
-      chimed.current = config.timerDeadlineMs;
-      invoke("chime").catch(() => undefined);
-      call("patch_config", { patch: { timerDeadlineMs: null } });
-    }
-    const pomoLeft = remain(config.pomoDeadlineMs, null, snap.nowMs);
-    if (config.pomoRunning && config.pomoDeadlineMs && pomoLeft === 0 && chimed.current !== config.pomoDeadlineMs) {
-      chimed.current = config.pomoDeadlineMs;
-      invoke("chime").catch(() => undefined);
-      const next = config.pomoPhase === "focus" ? "break" : "focus";
-      const m = next === "focus" ? config.pomoFocusMin : config.pomoBreakMin;
-      const nextRound = config.pomoPhase === "break" ? (config.pomoRound % config.pomoTotalRounds) + 1 : config.pomoRound;
-      call("patch_config", {
-        patch: { pomoPhase: next, pomoRound: nextRound, pomoDeadlineMs: snap.nowMs + m * 60000, pomoRunning: false },
-      });
-    }
-  }, [snap.nowMs, config?.timerDeadlineMs, config?.pomoDeadlineMs, config?.pomoRunning]);
+    setNetHistory((history) => [...history.slice(1), snap.netDown]);
+  }, [snap.nowMs, snap.netDown]);
 
+  const dialogReady = config !== null;
+  const processDetails = config?.widgets.some((widget) => widget.id === panel && widget.kind === "system-rings") ?? false;
   useEffect(() => {
-    netRef.current = [...netRef.current.slice(1), snap.netDown];
-  }, [snap.netDown]);
+    if (dialogReady) void call("set_panel_activity", { open: panel !== null, showProcesses: processDetails });
+  }, [dialogReady, panel, processDetails]);
 
   const apps = useMemo(() => new Map(catalog.map((a) => [a.id, a])), [catalog]);
 
   const movePin = (from: string, to: string) => {
-    if (!config || from === to) return;
-    const ids = config.pins.map((pin) => pin.id);
-    const fromIndex = ids.indexOf(from);
-    const toIndex = ids.indexOf(to);
-    if (fromIndex < 0 || toIndex < 0) return;
-    ids.splice(fromIndex, 1);
-    ids.splice(toIndex, 0, from);
-    call("reorder_pins", { ids });
+    if (from !== to) void call("move_pin", { from, to });
   };
 
-  if (!config) return null;
+  if (!config) {
+    return (
+      <main ref={stageRef} className="startup-status" aria-live="polite">
+        {startupError ? (
+          <>
+            <p>Windocker could not load its settings. {startupError}</p>
+            <button type="button" onClick={() => setStartupAttempt((attempt) => attempt + 1)}>Retry</button>
+            <button type="button" onClick={() => void call("quit")}>Quit</button>
+          </>
+        ) : <p>Loading Windocker…</p>}
+      </main>
+    );
+  }
   const openCard = typeof panel === "string" && !["welcome", "picker", "settings", "launchpad"].includes(panel) ? panel : null;
   const isLight = config.style === "white" || config.style === "ios";
   const vars = {
@@ -274,7 +324,8 @@ export default function App() {
     "--h": `calc(46px * ${config.scale})`,
     "--gap": `${config.spacing}px`,
     "--pad": `${config.padding}px`,
-    "--screen": `${Math.max(640, monMetrics?.screenCssWidth ?? snap.screenCssWidth)}px`,
+    "--screen": `${monMetrics?.screenCssWidth ?? snap.screenCssWidth}px`,
+    "--screen-height": `${monMetrics?.screenCssHeight ?? 768}px`,
     "--text": isLight ? "#16161a" : "#f5f6fa",
     "--muted": isLight ? "rgba(20, 22, 28, 0.56)" : "rgba(240, 244, 252, 0.6)",
     "--pill": pillColor(config.style),
@@ -315,7 +366,7 @@ export default function App() {
         onMenu(event, [
           { label: "Widget Gallery…", run: () => setPanel("picker") },
           { label: "Launchpad…", run: () => setPanel("launchpad") },
-          { label: "System Settings…", run: () => setPanel("settings") },
+          { label: "System Settings…", run: () => call("open_settings") },
           {
             label: config.edge === "bottom" ? "Move Dock to Top" : "Move Dock to Bottom",
             run: () => call("patch_config", { patch: { edge: config.edge === "bottom" ? "top" : "bottom" } }),
@@ -327,9 +378,8 @@ export default function App() {
       {panel === "welcome" && (
         <Welcome
           config={config}
-          onDone={(patch) => {
-            call("patch_config", { patch: { ...patch, firstLaunchComplete: true } });
-            setPanel(null);
+          onDone={async (patch) => {
+            if (await call("patch_config", { patch: { ...patch, firstLaunchComplete: true } })) setPanel(null);
           }}
         />
       )}
@@ -376,21 +426,26 @@ export default function App() {
             }
           }}
           onLeave={onPreviewLeave}
-          onActivate={(hwnd) => {
-            call("activate_window", { hwnd });
+          onActivate={(hwnd, pid) => {
+            call("activate_window", { hwnd, pid, toggle: false });
             closePreviewNow();
           }}
-          onMinimizeWin={(hwnd) => {
-            call("minimize_window", { hwnd });
+          onMinimizeWin={(hwnd, pid) => {
+            call("minimize_window", { hwnd, pid });
             closePreviewNow();
           }}
-          onCloseWin={(hwnd) => {
-            call("close_window", { hwnd });
+          onCloseWin={(hwnd, pid) => {
+            call("close_window", { hwnd, pid });
             closePreviewNow();
           }}
         />
       )}
-      <div className="pill" ref={pillRef}>
+      <div className="pill" ref={pillRef} inert={panel === "welcome"} onWheel={(event) => {
+        const pill = event.currentTarget;
+        if (pill.dataset.overflow !== "true" || event.deltaX !== 0) return;
+        if (event.target instanceof Element && event.target.closest("input, .volume-card")) return;
+        pill.scrollLeft += event.deltaY;
+      }}>
         {config.widgets.map((widget) => (
           <Tile
             key={widget.id}
@@ -398,7 +453,7 @@ export default function App() {
             config={config}
             snap={snap}
             apps={apps}
-            netHistory={netRef.current}
+            netHistory={netHistory}
             onOpen={() => setPanel((cur) => (cur === widget.id ? null : widget.id))}
             onMenu={(event) =>
               onMenu(event, [
@@ -411,7 +466,6 @@ export default function App() {
             }
             onCall={call}
             setPanel={setPanel}
-            dragPin={dragPin}
             movePin={movePin}
             openMenu={onMenu}
             onPreviewHover={onPreviewHover}
@@ -442,7 +496,7 @@ export default function App() {
           ))}
         </div>
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }
@@ -460,35 +514,41 @@ function WindowPreviewPop({
   windows: RunningWindow[];
   onEnter: () => void;
   onLeave: () => void;
-  onActivate: (hwnd: number) => void;
-  onMinimizeWin: (hwnd: number) => void;
-  onCloseWin: (hwnd: number) => void;
+  onActivate: (hwnd: number, pid: number) => void;
+  onMinimizeWin: (hwnd: number, pid: number) => void;
+  onCloseWin: (hwnd: number, pid: number) => void;
 }) {
-  const [idx, setIdx] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
   const boxRef = useRef<HTMLButtonElement>(null);
-  const active = windows[Math.min(idx, windows.length - 1)];
-
-  useEffect(() => {
-    setIdx(0);
-  }, [title]);
+  const active = windows.find((window) => window.hwnd === selected) ?? windows[0];
 
   useEffect(() => {
     const el = boxRef.current;
     if (!el || !active) return;
-    const frame = requestAnimationFrame(() => {
-      const r = el.getBoundingClientRect();
-      if (r.width > 20 && r.height > 20) {
-        invoke("preview_window", {
-          hwnd: active.hwnd,
-          x: r.left,
-          y: r.top,
-          w: r.width,
-          h: r.height,
-        }).catch(() => undefined);
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [active?.hwnd]);
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const r = el.getBoundingClientRect();
+        if (r.width > 20 && r.height > 20) {
+          invoke("preview_window", {
+            hwnd: active.hwnd,
+            pid: active.pid,
+            bounds: [r.left, r.top, r.width, r.height],
+          }).catch(() => undefined);
+        }
+      });
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    window.addEventListener("resize", update);
+    update();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [active?.hwnd, active?.pid]);
 
   if (!active) return null;
 
@@ -497,21 +557,23 @@ function WindowPreviewPop({
       <div className="win-preview-head">
         <span className="tiny-bold truncate">{active.title || title}</span>
         <div className="row-tight">
-          <button className="win-ctrl-btn" onClick={() => onMinimizeWin(active.hwnd)} title="Minimize window">
+          <button className="win-ctrl-btn" onClick={() => onMinimizeWin(active.hwnd, active.pid)} title="Minimize window">
             <SfSymbol name="minimize" size={11} />
           </button>
-          <button className="win-ctrl-btn danger" onClick={() => onCloseWin(active.hwnd)} title="Close window">
+          <button className="win-ctrl-btn danger" onClick={() => onCloseWin(active.hwnd, active.pid)} title="Close window">
             <SfSymbol name="close" size={11} />
           </button>
         </div>
       </div>
       {windows.length > 1 && (
         <div className="win-preview-tabs">
-          {windows.slice(0, 4).map((w, i) => (
+          {windows.map((w, i) => (
             <button
               key={w.hwnd}
-              className={`win-tab ${i === idx ? "on" : ""}`}
-              onClick={() => setIdx(i)}
+              className={`win-tab ${w.hwnd === active.hwnd ? "on" : ""}`}
+              aria-label={w.title || `Window ${i + 1}`}
+              aria-pressed={w.hwnd === active.hwnd}
+              onClick={() => setSelected(w.hwnd)}
             >
               {i + 1}
             </button>
@@ -521,7 +583,7 @@ function WindowPreviewPop({
       <button
         ref={boxRef}
         className="win-preview-box"
-        onClick={() => onActivate(active.hwnd)}
+        onClick={() => onActivate(active.hwnd, active.pid)}
         title="Click to focus window"
       />
     </div>

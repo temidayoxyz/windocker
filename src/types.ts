@@ -60,6 +60,7 @@ export interface CalEvent {
   startMs: number;
   endMs: number;
   source: string;
+  allDay: boolean;
 }
 
 export type DockStyle = "liquid-glass" | "glass" | "ios" | "midnight" | "black" | "white" | "clear";
@@ -68,6 +69,7 @@ export type IconPack = "windocker" | "squircle" | "dark" | "original";
 export interface Config {
   version: number;
   firstLaunchComplete: boolean;
+  revision: number;
   style: DockStyle | string;
   accent: string;
   edge: "top" | "bottom";
@@ -99,9 +101,9 @@ export interface Config {
   notes: Note[];
   events: CalEvent[];
   weatherQuery: string;
-  githubToken: string;
-  icalUrl: string;
-  deepseekKey: string;
+  githubConfigured: boolean;
+  calendarConfigured: boolean;
+  deepseekConfigured: boolean;
   currencyFrom: string;
   currencyTo: string;
   currencyAmount: number;
@@ -111,6 +113,7 @@ export interface Config {
   stopwatchAccumMs: number;
   stopwatchStartedMs: number | null;
   pomoDeadlineMs: number | null;
+  pomoPausedMs: number | null;
   pomoPhase: "focus" | "break";
   pomoRunning: boolean;
   pomoFocusMin: number;
@@ -118,6 +121,8 @@ export interface Config {
   pomoRound: number;
   pomoTotalRounds: number;
 }
+
+export type ConfigPatch = Partial<Config> & { githubToken?: string; icalUrl?: string; deepseekKey?: string };
 
 export interface AppEntry {
   id: string;
@@ -129,6 +134,7 @@ export interface AppEntry {
 
 export interface RunningWindow {
   hwnd: number;
+  pid: number;
   exe: string;
   title: string;
   name: string;
@@ -139,10 +145,8 @@ export interface AiProviderStat {
   id: string;
   name: string;
   primaryLabel: string;
-  primaryPct: number;
   primaryMeta: string;
   secondaryLabel: string;
-  secondaryPct: number;
   secondaryMeta: string;
   model: string;
   detail: string;
@@ -156,6 +160,7 @@ export interface WallpaperItem {
 }
 
 export interface WifiNetwork {
+  id: string;
   ssid: string;
   signal: number;
   security: string;
@@ -182,6 +187,8 @@ export interface Snapshot {
   volume: number;
   muted: boolean;
   micMuted: boolean;
+  micAvailable: boolean;
+  audioAvailable: boolean;
   audioDevice: string;
   wifiOn: boolean | null;
   bluetoothOn: boolean | null;
@@ -219,6 +226,7 @@ export interface Snapshot {
   currency: { from: string; to: string; rate: number; amount: number; error: string | null } | null;
   aiUsage: AiProviderStat[];
   remoteEvents: CalEvent[];
+  icalError: string | null;
   selfCpu: number;
   selfMem: number;
   foregroundHwnd: number;

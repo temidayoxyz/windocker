@@ -1,12 +1,13 @@
-use sysinfo::{Disks, Networks, Pid, ProcessesToUpdate, System};
+use std::time::Instant;
+
+use sysinfo::{Disks, Networks, ProcessRefreshKind, ProcessesToUpdate, System};
 
 use crate::model::{DiskStat, ProcStat};
 
 pub struct Metrics {
     pub sys: System,
     pub networks: Networks,
-    pub prev_rx: u64,
-    pub prev_tx: u64,
+    sampled_at: Instant,
     pub disks: Disks,
 }
 
@@ -16,12 +17,10 @@ impl Metrics {
         sys.refresh_memory();
         sys.refresh_cpu_usage();
         let networks = Networks::new_with_refreshed_list();
-        let (prev_rx, prev_tx) = sum_net(&networks);
         Self {
             sys,
             networks,
-            prev_rx,
-            prev_tx,
+            sampled_at: Instant::now(),
             disks: Disks::new_with_refreshed_list(),
         }
     }
@@ -29,23 +28,36 @@ impl Metrics {
     pub fn refresh(
         &mut self,
         want_processes: bool,
-    ) -> (f32, u64, u64, u64, u64, f32, u64, Vec<ProcStat>, Vec<ProcStat>) {
+    ) -> (
+        f32,
+        u64,
+        u64,
+        u64,
+        u64,
+        f32,
+        u64,
+        Vec<ProcStat>,
+        Vec<ProcStat>,
+    ) {
         self.sys.refresh_cpu_usage();
         self.sys.refresh_memory();
         let cpu = self.sys.global_cpu_usage();
         let ram_used = self.sys.used_memory();
         let ram_total = self.sys.total_memory();
         self.networks.refresh(true);
+        let now = Instant::now();
+        let elapsed = now.duration_since(self.sampled_at).as_secs_f64();
+        self.sampled_at = now;
         let (rx, tx) = sum_net(&self.networks);
-        let down = rx.saturating_sub(self.prev_rx);
-        let up = tx.saturating_sub(self.prev_tx);
-        self.prev_rx = rx;
-        self.prev_tx = tx;
+        let down = bytes_per_second(rx, elapsed);
+        let up = bytes_per_second(tx, elapsed);
+        let info = ProcessRefreshKind::nothing().with_cpu().with_memory();
         if want_processes {
-            self.sys.refresh_processes(ProcessesToUpdate::All, true);
+            self.sys
+                .refresh_processes_specifics(ProcessesToUpdate::All, true, info);
         } else if let Ok(pid) = sysinfo::get_current_pid() {
             self.sys
-                .refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
+                .refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, info);
         }
         let (self_cpu, self_mem) = self_usage(&self.sys);
         let (top_cpu, top_ram) = if want_processes {
@@ -56,6 +68,11 @@ impl Metrics {
         (
             cpu, ram_used, ram_total, down, up, self_cpu, self_mem, top_cpu, top_ram,
         )
+    }
+
+    pub fn reset_network_window(&mut self) {
+        self.networks.refresh(true);
+        self.sampled_at = Instant::now();
     }
 
     pub fn disk_stats(&mut self) -> Vec<DiskStat> {
@@ -76,11 +93,19 @@ impl Metrics {
 fn sum_net(networks: &Networks) -> (u64, u64) {
     let mut rx = 0u64;
     let mut tx = 0u64;
-    for (_, data) in networks.iter() {
+    for data in networks.list().values() {
         rx += data.received();
         tx += data.transmitted();
     }
     (rx, tx)
+}
+
+fn bytes_per_second(bytes: u64, elapsed: f64) -> u64 {
+    if elapsed > 0.0 {
+        (bytes as f64 / elapsed).round() as u64
+    } else {
+        0
+    }
 }
 
 fn self_usage(sys: &System) -> (f32, u64) {
@@ -109,7 +134,7 @@ fn top_processes(sys: &System) -> (Vec<ProcStat>, Vec<ProcStat>) {
     let mut by_cpu = rows.clone();
     by_cpu.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     by_cpu.truncate(3);
-    rows.sort_by(|a, b| b.2.cmp(&a.2));
+    rows.sort_by_key(|row| std::cmp::Reverse(row.2));
     rows.truncate(3);
     let cpu = by_cpu
         .into_iter()
@@ -122,11 +147,28 @@ fn top_processes(sys: &System) -> (Vec<ProcStat>, Vec<ProcStat>) {
             value: mem as f32 / (1024.0 * 1024.0),
         })
         .collect();
-    let _ = Pid::from_u32(0);
     (cpu, ram)
 }
 
+pub(crate) struct WinRtApartment(bool);
+
+impl WinRtApartment {
+    pub(crate) fn enter() -> Self {
+        use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
+        Self(unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_ok())
+    }
+}
+
+impl Drop for WinRtApartment {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe { windows::Win32::System::WinRT::RoUninitialize() };
+        }
+    }
+}
+
 pub fn media() -> Option<crate::model::MediaNow> {
+    let _apartment = WinRtApartment::enter();
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSessionManager,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus,
@@ -137,7 +179,11 @@ pub fn media() -> Option<crate::model::MediaNow> {
         .ok()?;
     let session = manager.GetCurrentSession().ok()?;
     let props = session.TryGetMediaPropertiesAsync().ok()?.get().ok()?;
-    let title = props.Title().ok().map(|s| s.to_string()).unwrap_or_default();
+    let title = props
+        .Title()
+        .ok()
+        .map(|s| s.to_string())
+        .unwrap_or_default();
     let artist = props
         .Artist()
         .ok()
@@ -178,6 +224,7 @@ pub fn media() -> Option<crate::model::MediaNow> {
 }
 
 pub fn media_command(command: &str) -> Result<(), String> {
+    let _apartment = WinRtApartment::enter();
     use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
     let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
         .map_err(|e| e.to_string())?
@@ -208,11 +255,15 @@ pub fn media_command(command: &str) -> Result<(), String> {
         }
         _ => return Err("Unknown media command.".into()),
     };
-    op.get().map_err(|e| e.to_string())?;
-    Ok(())
+    if op.get().map_err(|error| error.to_string())? {
+        Ok(())
+    } else {
+        Err("The current player declined that media command.".into())
+    }
 }
 
 pub fn radios() -> (Option<bool>, Option<bool>) {
+    let _apartment = WinRtApartment::enter();
     use windows::Devices::Radios::{Radio, RadioKind, RadioState};
     let Ok(list) = Radio::GetRadiosAsync().and_then(|op| op.get()) else {
         return (None, None);
@@ -226,280 +277,281 @@ pub fn radios() -> (Option<bool>, Option<bool>) {
         };
         let Ok(kind) = radio.Kind() else { continue };
         let on = radio.State().ok().map(|s| s == RadioState::On);
-        if kind == RadioKind::WiFi {
-            wifi = on;
-        } else if kind == RadioKind::Bluetooth {
-            bluetooth = on;
+        if let Some(on) = on {
+            if kind == RadioKind::WiFi {
+                wifi = Some(wifi.unwrap_or(false) || on);
+            } else if kind == RadioKind::Bluetooth {
+                bluetooth = Some(bluetooth.unwrap_or(false) || on);
+            }
         }
     }
     (wifi, bluetooth)
 }
 
 pub fn toggle_radio(kind_name: &str) -> Result<(), String> {
-    use windows::Devices::Radios::{Radio, RadioKind, RadioState};
+    use windows::Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState};
+    let _apartment = WinRtApartment::enter();
+    let wanted = match kind_name {
+        "wifi" => RadioKind::WiFi,
+        "bluetooth" => RadioKind::Bluetooth,
+        _ => return Err("Unknown radio.".into()),
+    };
+    let access = Radio::RequestAccessAsync()
+        .and_then(|operation| operation.get())
+        .map_err(|error| error.to_string())?;
+    if access != RadioAccessStatus::Allowed {
+        return Err(
+            "Windows denied access to the radio. Open Windows settings to change it.".into(),
+        );
+    }
     let list = Radio::GetRadiosAsync()
         .map_err(|e| e.to_string())?
         .get()
         .map_err(|e| e.to_string())?;
-    let wanted = if kind_name == "bluetooth" {
-        RadioKind::Bluetooth
+    let count = list.Size().map_err(|error| error.to_string())?;
+    let radios: Vec<_> = (0..count)
+        .filter_map(|index| list.GetAt(index).ok())
+        .filter(|radio| radio.Kind().is_ok_and(|kind| kind == wanted))
+        .collect();
+    if radios.is_empty() {
+        return Err("That radio is not available. Open Windows settings.".into());
+    }
+    let is_on = radios
+        .iter()
+        .any(|radio| radio.State().is_ok_and(|state| state == RadioState::On));
+    let state = if is_on {
+        RadioState::Off
     } else {
-        RadioKind::WiFi
+        RadioState::On
     };
-    let count = list.Size().unwrap_or(0);
-    for index in 0..count {
-        let radio = list.GetAt(index).map_err(|e| e.to_string())?;
-        if radio.Kind().unwrap_or(RadioKind::Other) != wanted {
-            continue;
+    for radio in radios {
+        let result = radio
+            .SetStateAsync(state)
+            .and_then(|operation| operation.get())
+            .map_err(|error| error.to_string())?;
+        if result != RadioAccessStatus::Allowed {
+            return Err("Windows declined the radio change. Open Windows settings.".into());
         }
-        let on = radio.State().unwrap_or(RadioState::Off) == RadioState::On;
-        let next = if on { RadioState::Off } else { RadioState::On };
-        radio
-            .SetStateAsync(next)
-            .map_err(|e| e.to_string())?
-            .get()
-            .map_err(|e| e.to_string())?;
-        return Ok(());
     }
-    Err("That radio is not available. Opening Windows settings instead.".into())
+    Ok(())
 }
 
-pub fn brightness() -> Option<u32> {
-    use windows::Win32::Devices::Display::{
-        DestroyPhysicalMonitors, GetMonitorBrightness, GetNumberOfPhysicalMonitorsFromHMONITOR,
-        GetPhysicalMonitorsFromHMONITOR, PHYSICAL_MONITOR,
-    };
-    use windows::Win32::Foundation::POINT;
-    use windows::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTOPRIMARY};
-    unsafe {
-        let monitor = MonitorFromPoint(POINT { x: 100, y: 100 }, MONITOR_DEFAULTTOPRIMARY);
-        let mut count = 0u32;
-        if GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, &mut count).is_err() || count == 0 {
-            return None;
-        }
-        let mut physical = vec![PHYSICAL_MONITOR::default(); count as usize];
-        if GetPhysicalMonitorsFromHMONITOR(monitor, &mut physical).is_err() {
-            return None;
-        }
-        let mut min = 0u32;
-        let mut current = 0u32;
-        let mut max = 0u32;
-        let ok = GetMonitorBrightness(
-            physical[0].hPhysicalMonitor,
-            &mut min,
-            &mut current,
-            &mut max,
-        ) != 0;
-        let _ = DestroyPhysicalMonitors(&physical);
-        if !ok || max <= min {
-            return None;
-        }
-        Some(((current - min) as f32 / (max - min) as f32 * 100.0).round() as u32)
-    }
-}
+struct PhysicalMonitors(Vec<windows::Win32::Devices::Display::PHYSICAL_MONITOR>);
 
-pub fn set_brightness(percent: u32) -> Result<(), String> {
-    use windows::Win32::Devices::Display::{
-        DestroyPhysicalMonitors, GetMonitorBrightness, GetNumberOfPhysicalMonitorsFromHMONITOR,
-        GetPhysicalMonitorsFromHMONITOR, SetMonitorBrightness, PHYSICAL_MONITOR,
-    };
-    use windows::Win32::Foundation::POINT;
-    use windows::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTOPRIMARY};
-    unsafe {
-        let monitor = MonitorFromPoint(POINT { x: 100, y: 100 }, MONITOR_DEFAULTTOPRIMARY);
-        let mut count = 0u32;
-        GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, &mut count)
-            .map_err(|e| e.to_string())?;
-        if count == 0 {
-            return Err("This display does not expose a brightness control.".into());
-        }
-        let mut physical = vec![PHYSICAL_MONITOR::default(); count as usize];
-        GetPhysicalMonitorsFromHMONITOR(monitor, &mut physical).map_err(|e| e.to_string())?;
-        let mut min = 0u32;
-        let mut current = 0u32;
-        let mut max = 0u32;
-        let read = GetMonitorBrightness(
-            physical[0].hPhysicalMonitor,
-            &mut min,
-            &mut current,
-            &mut max,
-        );
-        let result = if read != 0 && max > min {
-            let value = min + ((percent.min(100)) * (max - min) / 100);
-            if SetMonitorBrightness(physical[0].hPhysicalMonitor, value) != 0 {
-                Ok(())
-            } else {
-                Err("Windows rejected the brightness change.".into())
-            }
-        } else {
-            Err("This display does not expose a brightness control.".into())
+impl PhysicalMonitors {
+    fn open(handle: isize) -> Result<Self, String> {
+        use windows::Win32::Devices::Display::{
+            GetNumberOfPhysicalMonitorsFromHMONITOR, GetPhysicalMonitorsFromHMONITOR,
+            PHYSICAL_MONITOR,
         };
-        let _ = DestroyPhysicalMonitors(&physical);
-        result
+        use windows::Win32::Graphics::Gdi::HMONITOR;
+        if handle == 0 {
+            return Err("The display is no longer available.".into());
+        }
+        let monitor = HMONITOR(handle as *mut _);
+        unsafe {
+            let mut count = 0;
+            GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, &mut count)
+                .map_err(|error| error.to_string())?;
+            let mut physical = Self(vec![PHYSICAL_MONITOR::default(); count as usize]);
+            if count > 0 {
+                GetPhysicalMonitorsFromHMONITOR(monitor, &mut physical.0)
+                    .map_err(|error| error.to_string())?;
+            }
+            Ok(physical)
+        }
     }
 }
 
-pub fn list_wifi_networks() -> Vec<crate::model::WifiNetwork> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
+impl Drop for PhysicalMonitors {
+    fn drop(&mut self) {
+        use windows::Win32::Devices::Display::DestroyPhysicalMonitors;
+        if !self.0.is_empty() {
+            let _ = unsafe { DestroyPhysicalMonitors(&self.0) };
+        }
+    }
+}
 
-    let connected_ssid = std::process::Command::new("netsh")
-        .args(["wlan", "show", "interfaces"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .and_then(|text| {
-            text.lines().find_map(|line| {
-                let t = line.trim();
-                if t.starts_with("SSID") && !t.starts_with("SSIDs") {
-                    t.split_once(':').map(|(_, v)| v.trim().to_string())
+fn brightness_range(handle: windows::Win32::Foundation::HANDLE) -> Option<(u32, u32, u32)> {
+    let (mut min, mut current, mut max) = (0, 0, 0);
+    if handle.is_invalid() {
+        return None;
+    }
+    let read = unsafe {
+        windows::Win32::Devices::Display::GetMonitorBrightness(
+            handle,
+            &mut min,
+            &mut current,
+            &mut max,
+        )
+    };
+    (read != 0 && max > min).then_some((min, current.clamp(min, max.max(min)), max))
+}
+
+pub fn brightness(monitor: isize) -> Option<u32> {
+    let displays = PhysicalMonitors::open(monitor).ok()?;
+    let (min, current, max) = displays
+        .0
+        .iter()
+        .find_map(|display| brightness_range(display.hPhysicalMonitor))?;
+    Some((100 * u64::from(current - min) / u64::from(max - min)) as u32)
+}
+
+pub fn set_brightness(monitor: isize, percent: u32) -> Result<(), String> {
+    use windows::Win32::Devices::Display::SetMonitorBrightness;
+    let displays = PhysicalMonitors::open(monitor)?;
+    let mut supported = false;
+    let mut denied = false;
+    for display in &displays.0 {
+        let handle = display.hPhysicalMonitor;
+        if let Some((min, _, max)) = brightness_range(handle) {
+            supported = true;
+            let value =
+                min + ((u64::from(percent.min(100)) * u64::from(max - min) + 50) / 100) as u32;
+            denied |= unsafe { SetMonitorBrightness(handle, value) } == 0;
+        }
+    }
+    if !supported {
+        return Err("This display does not expose a brightness control.".into());
+    }
+    if denied {
+        return Err("A display rejected the brightness change.".into());
+    }
+    Ok(())
+}
+
+pub use crate::native_wifi::{connect as connect_wifi, list as list_wifi_networks};
+
+pub fn list_bluetooth_devices() -> Result<Vec<crate::model::BluetoothDevice>, String> {
+    use windows::Devices::Bluetooth::{
+        BluetoothConnectionStatus, BluetoothDevice, BluetoothLEDevice,
+    };
+    use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationKind};
+
+    let _apartment = WinRtApartment::enter();
+    let selectors = [
+        (
+            BluetoothDevice::GetDeviceSelectorFromPairingState(true),
+            false,
+        ),
+        (
+            BluetoothLEDevice::GetDeviceSelectorFromPairingState(true),
+            false,
+        ),
+        (
+            BluetoothDevice::GetDeviceSelectorFromConnectionStatus(
+                BluetoothConnectionStatus::Connected,
+            ),
+            true,
+        ),
+        (
+            BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(
+                BluetoothConnectionStatus::Connected,
+            ),
+            true,
+        ),
+    ];
+    let mut devices = std::collections::HashMap::<String, crate::model::BluetoothDevice>::new();
+    let mut scanned = false;
+    let mut failure = None;
+    for (selector, connected) in selectors {
+        let entries = match selector
+            .and_then(|selector| {
+                DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(
+                    &selector,
+                    None,
+                    DeviceInformationKind::AssociationEndpoint,
+                )
+            })
+            .and_then(|operation| operation.get())
+        {
+            Ok(entries) => entries,
+            Err(error) => {
+                failure = Some(error);
+                continue;
+            }
+        };
+        scanned = true;
+        for index in 0..entries.Size().unwrap_or(0) {
+            let Ok(device) = entries.GetAt(index) else {
+                continue;
+            };
+            let Ok(id) = device.Id() else { continue };
+            let id = id.to_string();
+            let name = device
+                .Name()
+                .map(|value| value.to_string())
+                .unwrap_or_default();
+            let paired = device
+                .Pairing()
+                .and_then(|pairing| pairing.IsPaired())
+                .unwrap_or(false);
+            let address = bluetooth_address(&id);
+            let device = devices
+                .entry(address.clone().unwrap_or(id))
+                .or_insert_with(|| crate::model::BluetoothDevice {
+                    name: if name.is_empty() {
+                        "Bluetooth device".into()
+                    } else {
+                        name
+                    },
+                    address: address.unwrap_or_default(),
+                    connected: false,
+                    paired: false,
+                });
+            device.connected |= connected;
+            device.paired |= paired;
+        }
+    }
+    if !scanned {
+        return Err(failure
+            .map(|error| format!("Bluetooth devices could not be listed: {error}"))
+            .unwrap_or_else(|| "Bluetooth devices could not be listed.".into()));
+    }
+
+    let mut devices: Vec<_> = devices.into_values().collect();
+    devices.sort_by(|a, b| {
+        b.connected
+            .cmp(&a.connected)
+            .then(a.name.cmp(&b.name))
+            .then(a.address.cmp(&b.address))
+    });
+    Ok(devices)
+}
+
+fn bluetooth_address(id: &str) -> Option<String> {
+    let bytes = id.as_bytes();
+    bytes.windows(17).rev().find_map(|window| {
+        window
+            .iter()
+            .enumerate()
+            .all(|(index, byte)| {
+                if index % 3 == 2 {
+                    *byte == b':'
                 } else {
-                    None
+                    byte.is_ascii_hexdigit()
                 }
             })
-        })
-        .unwrap_or_default();
-
-    let output = std::process::Command::new("netsh")
-        .args(["wlan", "show", "networks", "mode=bssid"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output();
-    let Ok(out) = output else {
-        return Vec::new();
-    };
-    let text = String::from_utf8_lossy(&out.stdout);
-    let mut nets: Vec<crate::model::WifiNetwork> = Vec::new();
-    let mut current_ssid = String::new();
-    let mut current_sec = String::new();
-    let mut current_sig = 0u32;
-
-    let push_cur = |nets: &mut Vec<crate::model::WifiNetwork>,
-                    ssid: &str,
-                    sig: u32,
-                    sec: &str| {
-        if ssid.is_empty() {
-            return;
-        }
-        if let Some(existing) = nets.iter_mut().find(|n| n.ssid == ssid) {
-            if sig > existing.signal {
-                existing.signal = sig;
-            }
-            return;
-        }
-        nets.push(crate::model::WifiNetwork {
-            ssid: ssid.to_string(),
-            signal: sig,
-            security: sec.to_string(),
-            connected: !connected_ssid.is_empty() && ssid == connected_ssid,
-        });
-    };
-
-    for line in text.lines() {
-        let t = line.trim();
-        if t.starts_with("SSID ") {
-            push_cur(&mut nets, &current_ssid, current_sig, &current_sec);
-            current_ssid = t
-                .split_once(':')
-                .map(|(_, v)| v.trim().to_string())
-                .unwrap_or_default();
-            current_sec.clear();
-            current_sig = 0;
-        } else if t.starts_with("Authentication") {
-            current_sec = t
-                .split_once(':')
-                .map(|(_, v)| v.trim().to_string())
-                .unwrap_or_default();
-        } else if t.starts_with("Signal") {
-            if let Some((_, v)) = t.split_once(':') {
-                let num = v.trim().trim_end_matches('%').parse::<u32>().unwrap_or(0);
-                if num > current_sig {
-                    current_sig = num;
-                }
-            }
-        }
-    }
-    push_cur(&mut nets, &current_ssid, current_sig, &current_sec);
-    nets.sort_by(|a, b| b.connected.cmp(&a.connected).then(b.signal.cmp(&a.signal)));
-    nets.truncate(14);
-    nets
+            .then(|| String::from_utf8_lossy(window).to_ascii_uppercase())
+    })
 }
 
-pub fn connect_wifi(ssid: &str) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-    let out = std::process::Command::new("netsh")
-        .args(["wlan", "connect", &format!("name={ssid}")])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        let msg = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        if msg.is_empty() {
-            Err("Could not connect. Open Windows Wi-Fi settings for password entry.".into())
-        } else {
-            Err(msg)
-        }
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-pub fn list_bluetooth_devices() -> Vec<crate::model::BluetoothDevice> {
-    use windows::Win32::Devices::Bluetooth::{
-        BluetoothFindDeviceClose, BluetoothFindFirstDevice, BluetoothFindNextDevice,
-        BLUETOOTH_DEVICE_INFO, BLUETOOTH_DEVICE_SEARCH_PARAMS,
-    };
-    let mut devices = Vec::new();
-    unsafe {
-        let params = BLUETOOTH_DEVICE_SEARCH_PARAMS {
-            dwSize: std::mem::size_of::<BLUETOOTH_DEVICE_SEARCH_PARAMS>() as u32,
-            fReturnAuthenticated: true.into(),
-            fReturnRemembered: true.into(),
-            fReturnUnknown: false.into(),
-            fReturnConnected: true.into(),
-            fIssueInquiry: false.into(),
-            cTimeoutMultiplier: 1,
-            hRadio: windows::Win32::Foundation::HANDLE::default(),
-        };
-        let mut info = BLUETOOTH_DEVICE_INFO {
-            dwSize: std::mem::size_of::<BLUETOOTH_DEVICE_INFO>() as u32,
-            ..Default::default()
-        };
-        let Ok(handle) = BluetoothFindFirstDevice(&params, &mut info) else {
-            return devices;
-        };
-        loop {
-            let end = info
-                .szName
-                .iter()
-                .position(|c| *c == 0)
-                .unwrap_or(info.szName.len());
-            let name = String::from_utf16_lossy(&info.szName[..end]);
-            let addr = info.Address.Anonymous.ullLong;
-            let address = format!(
-                "{:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}",
-                (addr >> 40) & 0xff,
-                (addr >> 32) & 0xff,
-                (addr >> 24) & 0xff,
-                (addr >> 16) & 0xff,
-                (addr >> 8) & 0xff,
-                addr & 0xff
-            );
-            if !name.is_empty() {
-                devices.push(crate::model::BluetoothDevice {
-                    name,
-                    address,
-                    connected: info.fConnected.as_bool(),
-                    paired: info.fAuthenticated.as_bool() || info.fRemembered.as_bool(),
-                });
-            }
-            if BluetoothFindNextDevice(handle, &mut info).is_err() {
-                break;
-            }
-        }
-        let _ = BluetoothFindDeviceClose(handle);
+    #[test]
+    fn rates_use_elapsed_time_and_round_bytes_per_second() {
+        assert_eq!(bytes_per_second(3072, 1.5), 2048);
+        assert_eq!(bytes_per_second(55, 0.0), 0);
     }
-    devices.sort_by(|a, b| b.connected.cmp(&a.connected).then(a.name.cmp(&b.name)));
-    devices
+
+    #[test]
+    fn bluetooth_uses_remote_address_from_device_identity() {
+        assert_eq!(
+            bluetooth_address("BluetoothLE#BluetoothLE11:23:34:45:a5:a6-aa:bb:cc:dd:ee:ff"),
+            Some("AA:BB:CC:DD:EE:FF".into())
+        );
+        assert_eq!(bluetooth_address("unknown"), None);
+    }
 }

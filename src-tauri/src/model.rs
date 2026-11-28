@@ -1,7 +1,7 @@
-use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Widget {
     pub id: String,
@@ -9,15 +9,23 @@ pub struct Widget {
     pub settings: serde_json::Value,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Pin {
-    App { id: String },
-    Group { id: String },
-    Folder { id: String, name: String, path: String },
+    App {
+        id: String,
+    },
+    Group {
+        id: String,
+    },
+    Folder {
+        id: String,
+        name: String,
+        path: String,
+    },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Group {
     pub id: String,
@@ -25,7 +33,7 @@ pub struct Group {
     pub app_ids: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Todo {
     pub id: String,
@@ -33,7 +41,7 @@ pub struct Todo {
     pub done: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
     pub id: String,
@@ -41,7 +49,7 @@ pub struct Note {
     pub updated_ms: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct CalEvent {
     pub id: String,
@@ -49,17 +57,31 @@ pub struct CalEvent {
     pub start_ms: i64,
     pub end_ms: i64,
     pub source: String,
+    #[serde(default)]
+    pub all_day: bool,
 }
 
-fn default_icon_pack() -> String { "windocker".into() }
-fn default_true() -> bool { true }
-fn default_pomo_round() -> u32 { 1 }
-fn default_pomo_total_rounds() -> u32 { 4 }
+fn default_icon_pack() -> String {
+    "windocker".into()
+}
+fn default_true() -> bool {
+    true
+}
+fn default_pomo_round() -> u32 {
+    1
+}
+fn default_pomo_total_rounds() -> u32 {
+    4
+}
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Config {
     pub version: u32,
+    pub revision: u64,
+    pub pins_initialized: bool,
+    #[serde(skip_serializing)]
+    pub user_apps: Vec<AppEntry>,
     pub first_launch_complete: bool,
     pub style: String,
     pub accent: String,
@@ -99,10 +121,15 @@ pub struct Config {
     pub notes: Vec<Note>,
     pub events: Vec<CalEvent>,
     pub weather_query: String,
+    #[serde(skip_serializing)]
     pub github_token: String,
+    #[serde(skip_serializing)]
     pub ical_url: String,
-    #[serde(default)]
+    #[serde(skip_serializing)]
     pub deepseek_key: String,
+    pub github_configured: bool,
+    pub calendar_configured: bool,
+    pub deepseek_configured: bool,
     pub currency_from: String,
     pub currency_to: String,
     pub currency_amount: f64,
@@ -112,6 +139,7 @@ pub struct Config {
     pub stopwatch_accum_ms: i64,
     pub stopwatch_started_ms: Option<i64>,
     pub pomo_deadline_ms: Option<i64>,
+    pub pomo_paused_ms: Option<i64>,
     pub pomo_phase: String,
     pub pomo_running: bool,
     pub pomo_focus_min: u32,
@@ -125,7 +153,10 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            version: 4,
+            version: 5,
+            revision: 0,
+            pins_initialized: false,
+            user_apps: Vec::new(),
             first_launch_complete: false,
             style: "liquid-glass".into(),
             accent: "#0a84ff".into(),
@@ -152,13 +183,41 @@ impl Default for Config {
             auto_pause_meeting: false,
             custom_icons: HashMap::new(),
             widgets: vec![
-                Widget { id: "w-quick".into(), kind: "quick".into(), settings: serde_json::json!({}) },
-                Widget { id: "w-volume".into(), kind: "volume".into(), settings: serde_json::json!({}) },
-                Widget { id: "w-apps".into(), kind: "apps".into(), settings: serde_json::json!({}) },
-                Widget { id: "w-rings".into(), kind: "system-rings".into(), settings: serde_json::json!({}) },
-                Widget { id: "w-battery".into(), kind: "battery".into(), settings: serde_json::json!({ "style": "wave" }) },
-                Widget { id: "w-today".into(), kind: "today".into(), settings: serde_json::json!({}) },
-                Widget { id: "w-trash".into(), kind: "recycle".into(), settings: serde_json::json!({}) },
+                Widget {
+                    id: "w-quick".into(),
+                    kind: "quick".into(),
+                    settings: serde_json::json!({}),
+                },
+                Widget {
+                    id: "w-volume".into(),
+                    kind: "volume".into(),
+                    settings: serde_json::json!({}),
+                },
+                Widget {
+                    id: "w-apps".into(),
+                    kind: "apps".into(),
+                    settings: serde_json::json!({}),
+                },
+                Widget {
+                    id: "w-rings".into(),
+                    kind: "system-rings".into(),
+                    settings: serde_json::json!({}),
+                },
+                Widget {
+                    id: "w-battery".into(),
+                    kind: "battery".into(),
+                    settings: serde_json::json!({ "style": "wave" }),
+                },
+                Widget {
+                    id: "w-today".into(),
+                    kind: "today".into(),
+                    settings: serde_json::json!({}),
+                },
+                Widget {
+                    id: "w-trash".into(),
+                    kind: "recycle".into(),
+                    settings: serde_json::json!({}),
+                },
             ],
             pins: Vec::new(),
             groups: Vec::new(),
@@ -173,15 +232,23 @@ impl Default for Config {
             github_token: String::new(),
             ical_url: String::new(),
             deepseek_key: String::new(),
+            github_configured: false,
+            calendar_configured: false,
+            deepseek_configured: false,
             currency_from: "USD".into(),
             currency_to: "EUR".into(),
             currency_amount: 100.0,
-            world_cities: vec!["America/New_York".into(), "Europe/London".into(), "Asia/Tokyo".into()],
+            world_cities: vec![
+                "America/New_York".into(),
+                "Europe/London".into(),
+                "Asia/Tokyo".into(),
+            ],
             timer_deadline_ms: None,
             timer_paused_ms: None,
             stopwatch_accum_ms: 0,
             stopwatch_started_ms: None,
             pomo_deadline_ms: None,
+            pomo_paused_ms: None,
             pomo_phase: "focus".into(),
             pomo_running: false,
             pomo_focus_min: 25,
@@ -195,6 +262,7 @@ impl Default for Config {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WifiNetwork {
+    pub id: String,
     pub ssid: String,
     pub signal: u32,
     pub security: String,
@@ -232,7 +300,7 @@ pub struct BluetoothDevice {
     pub paired: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AppEntry {
     pub id: String,
@@ -246,6 +314,7 @@ pub struct AppEntry {
 #[serde(rename_all = "camelCase")]
 pub struct RunningWindow {
     pub hwnd: i64,
+    pub pid: u32,
     pub exe: String,
     pub title: String,
     pub name: String,
@@ -339,10 +408,8 @@ pub struct AiProviderStat {
     pub id: String,
     pub name: String,
     pub primary_label: String,
-    pub primary_pct: f32,
     pub primary_meta: String,
     pub secondary_label: String,
-    pub secondary_pct: f32,
     pub secondary_meta: String,
     pub model: String,
     pub detail: String,
@@ -387,6 +454,8 @@ pub struct Snapshot {
     pub volume: f32,
     pub muted: bool,
     pub mic_muted: bool,
+    pub mic_available: bool,
+    pub audio_available: bool,
     pub audio_device: String,
     pub wifi_on: Option<bool>,
     pub bluetooth_on: Option<bool>,
@@ -410,6 +479,7 @@ pub struct Snapshot {
     pub currency: Option<CurrencyNow>,
     pub ai_usage: Vec<AiProviderStat>,
     pub remote_events: Vec<CalEvent>,
+    pub ical_error: Option<String>,
     pub self_cpu: f32,
     pub self_mem: u64,
     pub foreground_hwnd: i64,
@@ -417,6 +487,12 @@ pub struct Snapshot {
     pub screen_css_width: f64,
     pub screen_css_height: f64,
     pub monitor_scale: f64,
+}
+
+fn nullable_patch<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<Option<Option<i64>>, D::Error> {
+    Option::<i64>::deserialize(input).map(Some)
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -455,11 +531,17 @@ pub struct Patch {
     pub currency_amount: Option<f64>,
     pub world_cities: Option<Vec<String>>,
     pub first_launch_complete: Option<bool>,
+    #[serde(default, deserialize_with = "nullable_patch")]
     pub timer_deadline_ms: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "nullable_patch")]
     pub timer_paused_ms: Option<Option<i64>>,
     pub stopwatch_accum_ms: Option<i64>,
+    #[serde(default, deserialize_with = "nullable_patch")]
     pub stopwatch_started_ms: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "nullable_patch")]
     pub pomo_deadline_ms: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "nullable_patch")]
+    pub pomo_paused_ms: Option<Option<i64>>,
     pub pomo_phase: Option<String>,
     pub pomo_running: Option<bool>,
     pub pomo_focus_min: Option<u32>,

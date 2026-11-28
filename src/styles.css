@@ -36,6 +36,7 @@ input, textarea { user-select: text; }
 
 .pill {
   flex: 0 0 auto;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: var(--gap);
@@ -51,6 +52,11 @@ input, textarea { user-select: text; }
     inset 0 -1px 0 rgba(0, 0, 0, 0.16);
   backdrop-filter: blur(26px) saturate(1.45);
 }
+.pill > * { flex-shrink: 0; }
+.pill[data-overflow="true"] { overflow: auto hidden; scrollbar-width: thin; }
+.pill[data-overflow="true"] .app-hit:focus-visible { outline-offset: -2px; }
+.app-hit[data-pin] { touch-action: pan-x; }
+
 .stage[data-style="liquid-glass"] .pill {
   border-radius: 24px;
   box-shadow:
@@ -60,7 +66,7 @@ input, textarea { user-select: text; }
 }
 .stage[data-layout="full"] .pill {
   width: 100%;
-  justify-content: center;
+  justify-content: safe center;
   border-radius: 18px;
 }
 .stage[data-style="clear"] .pill {
@@ -585,6 +591,8 @@ input, textarea { user-select: text; }
 }
 .card {
   width: min(440px, calc(var(--screen, 1000px) - 48px));
+  max-height: calc(var(--screen-height, 768px) - 160px);
+  overflow: auto;
   border-radius: 20px;
   padding: 16px;
   align-self: center;
@@ -671,6 +679,24 @@ textarea { min-height: 110px; resize: none; }
 .tiny-tag { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(127, 127, 127, 0.16); color: var(--muted); }
 
 .settings-body { max-height: 320px; overflow: auto; padding-right: 4px; }
+.settings-body .set-group .set-group { margin: 0; }
+.window-action-row > button { min-width: 0; }
+.window-action-row .row-tight { flex: 0 0 auto; }
+.window-action-row .win-ctrl-btn { width: 26px; height: 26px; justify-content: center; padding: 0; }
+.startup-status {
+  padding: 16px;
+  min-width: 230px;
+  background: #1a1c24;
+  border: 1px solid #454952;
+  border-radius: 14px;
+  color: #f4f7fc;
+}
+.startup-status button { padding: 8px 12px; border-radius: 8px; background: #2660c4; }
+button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent, #82b5ff);
+  outline-offset: 2px;
+}
+button:disabled { cursor: default; opacity: 0.6; }
 .set-group { margin-bottom: 10px; }
 .set-kicker { font-size: 11px; font-weight: 680; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 12.5px; }

@@ -1,7 +1,7 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use windows::core::{BOOL, PCWSTR};
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, POINT, RECT, WIN32_ERROR, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WIN32_ERROR, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DwmRegisterThumbnail, DwmUnregisterThumbnail, DwmUpdateThumbnailProperties,
     DWM_THUMBNAIL_PROPERTIES, DWM_TNP_OPACITY, DWM_TNP_RECTDESTINATION, DWM_TNP_VISIBLE,
@@ -25,22 +25,21 @@ use windows::Win32::System::Registry::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYEVENTF_KEYUP, VK_LWIN};
 use windows::Win32::UI::Shell::{
-    SHEmptyRecycleBinW, SHQueryRecycleBinW, ShellExecuteW, APPBARDATA, SHERB_NOCONFIRMATION,
-    SHERB_NOPROGRESSUI, SHQUERYRBINFO,
+    SHEmptyRecycleBinW, SHQueryRecycleBinW, ShellExecuteW, APPBARDATA, SHERB_NOPROGRESSUI,
+    SHQUERYRBINFO,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowExW, FindWindowW, GetForegroundWindow, GetSystemMetrics, GetWindowLongPtrW,
-    GetWindowRect, IsWindowVisible, SendMessageTimeoutW, SetWindowPos, ShowWindow,
-    SystemParametersInfoW, GWL_STYLE, HWND_BROADCAST, HWND_TOPMOST, MB_OK, SMTO_ABORTIFHUNG,
-    SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SPIF_SENDCHANGE,
-    SPIF_UPDATEINIFILE, SPI_GETSCREENSAVEACTIVE, SPI_SETDESKWALLPAPER, SWP_NOACTIVATE,
-    SWP_SHOWWINDOW, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
-    WM_SETTINGCHANGE, WS_CAPTION,
+    GetWindowRect, IsWindowVisible, SendMessageTimeoutW, SetWindowPos, SystemParametersInfoW,
+    GWL_STYLE, HWND_BROADCAST, HWND_TOPMOST, MB_OK, SMTO_ABORTIFHUNG, SM_CXVIRTUALSCREEN,
+    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE,
+    SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNORMAL, WM_SETTINGCHANGE,
+    WS_CAPTION,
 };
 
-const ABM_SETSTATE: u32 = 0x0000000A;
-const ABS_AUTOHIDE: isize = 0x1;
-const ABS_ALWAYSONTOP: isize = 0x2;
+const ABM_GETSTATE: u32 = 4;
+const ABM_SETSTATE: u32 = 10;
+const ABS_AUTOHIDE: isize = 1;
 const WCA_ACCENT_POLICY: u32 = 19;
 const ACCENT_DISABLED: u32 = 0;
 const ACCENT_ENABLE_ACRYLICBLURBEHIND: u32 = 4;
@@ -81,11 +80,16 @@ impl TaskbarMode {
 }
 
 struct TaskbarBackup {
-    hidden: Vec<isize>,
+    mode: TaskbarMode,
+    appbar_state: Option<isize>,
+    windows: Vec<(isize, bool)>,
 }
 
-static BACKUP: std::sync::Mutex<TaskbarBackup> =
-    std::sync::Mutex::new(TaskbarBackup { hidden: Vec::new() });
+static BACKUP: std::sync::Mutex<TaskbarBackup> = std::sync::Mutex::new(TaskbarBackup {
+    mode: TaskbarMode::Untouched,
+    appbar_state: None,
+    windows: Vec::new(),
+});
 
 fn tray_windows() -> Vec<HWND> {
     let mut out = Vec::new();
@@ -114,45 +118,106 @@ fn tray_windows() -> Vec<HWND> {
     out
 }
 
-unsafe fn set_appbar_state(hwnd: HWND, param: isize) {
-    let mut abd = APPBARDATA {
+fn appbar_state(message: u32, hwnd: HWND, state: isize) -> isize {
+    let mut data = APPBARDATA {
         cbSize: std::mem::size_of::<APPBARDATA>() as u32,
         hWnd: hwnd,
-        uCallbackMessage: 0,
-        uEdge: 0,
-        rc: RECT::default(),
-        lParam: LPARAM(param),
+        lParam: LPARAM(state),
+        ..Default::default()
     };
-    windows::Win32::UI::Shell::SHAppBarMessage(ABM_SETSTATE, &mut abd);
+    unsafe { windows::Win32::UI::Shell::SHAppBarMessage(message, &mut data) as isize }
+}
+
+fn queue_taskbar_visibility(hwnd: HWND, visible: bool) {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_SHOWNA};
+    let _ = unsafe { ShowWindowAsync(hwnd, if visible { SW_SHOWNA } else { SW_HIDE }) };
+}
+
+fn taskbar_visibility(hwnd: HWND, visible: bool) {
+    if unsafe { IsWindowVisible(hwnd) }.as_bool() != visible {
+        queue_taskbar_visibility(hwnd, visible);
+    }
+}
+
+fn restore_tray_windows(trays: &[HWND], saved_windows: &[(isize, bool)]) {
+    let saved: Vec<_> = trays
+        .iter()
+        .filter_map(|hwnd| {
+            saved_windows
+                .iter()
+                .find(|(id, _)| *id == hwnd.0 as isize)
+                .map(|(_, visible)| (*hwnd, *visible))
+        })
+        .collect();
+    if saved.is_empty() {
+        return;
+    }
+    // Explorer may still have a hide request queued during its appbar transition.
+    for (hwnd, visible) in &saved {
+        queue_taskbar_visibility(*hwnd, *visible);
+    }
+    let mut consecutive_matches = 0;
+    for _ in 0..10 {
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        let mut all_restored = true;
+        for (hwnd, visible) in &saved {
+            if unsafe { IsWindowVisible(*hwnd) }.as_bool() != *visible {
+                queue_taskbar_visibility(*hwnd, *visible);
+                all_restored = false;
+            }
+        }
+        consecutive_matches = if all_restored {
+            consecutive_matches + 1
+        } else {
+            0
+        };
+        if consecutive_matches == 2 {
+            return;
+        }
+    }
+}
+
+fn update_taskbar(backup: &mut TaskbarBackup, mode: TaskbarMode) {
+    let trays = tray_windows();
+    let primary = unsafe { FindWindowW(windows::core::w!("Shell_TrayWnd"), None) }.ok();
+    if mode == TaskbarMode::Untouched {
+        if let (Some(hwnd), Some(state)) = (primary, backup.appbar_state.take()) {
+            appbar_state(ABM_SETSTATE, hwnd, state);
+        }
+        restore_tray_windows(&trays, &backup.windows);
+        backup.windows.clear();
+        backup.mode = mode;
+        return;
+    }
+
+    backup
+        .windows
+        .retain(|(saved, _)| trays.iter().any(|hwnd| *saved == hwnd.0 as isize));
+    for hwnd in &trays {
+        let id = hwnd.0 as isize;
+        if !backup.windows.iter().any(|(saved, _)| *saved == id) {
+            backup
+                .windows
+                .push((id, unsafe { IsWindowVisible(*hwnd) }.as_bool()));
+        }
+    }
+    if let Some(hwnd) = primary {
+        let current = appbar_state(ABM_GETSTATE, hwnd, 0);
+        backup.appbar_state.get_or_insert(current);
+        if current & ABS_AUTOHIDE == 0 {
+            appbar_state(ABM_SETSTATE, hwnd, current | ABS_AUTOHIDE);
+        }
+    }
+    for hwnd in trays {
+        taskbar_visibility(hwnd, mode == TaskbarMode::AutoHide);
+    }
+    backup.mode = mode;
 }
 
 pub fn apply_taskbar(mode: TaskbarMode) {
-    let trays = tray_windows();
     let mut backup = BACKUP.lock().unwrap_or_else(|e| e.into_inner());
-    unsafe {
-        match mode {
-            TaskbarMode::Untouched => {
-                for hwnd in &trays {
-                    set_appbar_state(*hwnd, ABS_ALWAYSONTOP);
-                    let _ = ShowWindow(*hwnd, SW_SHOW);
-                }
-                backup.hidden.clear();
-            }
-            TaskbarMode::AutoHide => {
-                for hwnd in &trays {
-                    let _ = ShowWindow(*hwnd, SW_SHOW);
-                    set_appbar_state(*hwnd, ABS_AUTOHIDE);
-                }
-                backup.hidden.clear();
-            }
-            TaskbarMode::Hidden => {
-                for hwnd in &trays {
-                    set_appbar_state(*hwnd, ABS_AUTOHIDE);
-                    let _ = ShowWindow(*hwnd, SW_HIDE);
-                    backup.hidden.push(hwnd.0 as isize);
-                }
-            }
-        }
+    if mode != TaskbarMode::Untouched || backup.mode != TaskbarMode::Untouched {
+        update_taskbar(&mut backup, mode);
     }
 }
 
@@ -161,22 +226,17 @@ pub fn restore_taskbar() {
 }
 
 pub fn ensure_taskbar_hidden() {
-    let trays = tray_windows();
-    unsafe {
-        for hwnd in trays {
-            if IsWindowVisible(hwnd).as_bool() {
-                set_appbar_state(hwnd, ABS_AUTOHIDE);
-                let _ = ShowWindow(hwnd, SW_HIDE);
-            }
-        }
+    let mut backup = BACKUP.lock().unwrap_or_else(|e| e.into_inner());
+    if backup.mode == TaskbarMode::Hidden {
+        update_taskbar(&mut backup, TaskbarMode::Hidden);
     }
 }
 
 pub fn set_acrylic(hwnd: HWND, enabled: bool, dark: bool) {
     unsafe {
-        let Ok(module) =
-            windows::Win32::System::LibraryLoader::LoadLibraryW(windows::core::w!("user32.dll"))
-        else {
+        let Ok(module) = windows::Win32::System::LibraryLoader::GetModuleHandleW(
+            windows::core::w!("user32.dll"),
+        ) else {
             return;
         };
         let Some(symbol) = windows::Win32::System::LibraryLoader::GetProcAddress(
@@ -226,20 +286,31 @@ pub fn set_round_regions(hwnd: HWND, rects: &[(i32, i32, i32, i32, i32)]) {
                 None => rgn,
                 Some(prev) => {
                     let dest = CreateRoundRectRgn(0, 0, 1, 1, 0, 0);
-                    let _ = windows::Win32::Graphics::Gdi::CombineRgn(
-                        Some(dest),
-                        Some(prev),
-                        Some(rgn),
-                        RGN_OR,
-                    );
-                    let _ = DeleteObject(prev.into());
+                    let combined = !dest.is_invalid()
+                        && windows::Win32::Graphics::Gdi::CombineRgn(
+                            Some(dest),
+                            Some(prev),
+                            Some(rgn),
+                            RGN_OR,
+                        )
+                        .0 != windows::Win32::Graphics::Gdi::ERROR;
                     let _ = DeleteObject(rgn.into());
-                    dest
+                    if combined {
+                        let _ = DeleteObject(prev.into());
+                        dest
+                    } else {
+                        if !dest.is_invalid() {
+                            let _ = DeleteObject(dest.into());
+                        }
+                        prev
+                    }
                 }
             });
         }
         if let Some(rgn) = combined {
-            let _ = SetWindowRgn(hwnd, Some(rgn), true);
+            if SetWindowRgn(hwnd, Some(rgn), true) == 0 {
+                let _ = DeleteObject(rgn.into());
+            }
         }
     }
 }
@@ -296,8 +367,11 @@ pub fn foreground_fullscreen_monitor() -> Option<isize> {
         if !windows::Win32::Graphics::Gdi::GetMonitorInfoW(monitor, &mut info).as_bool() {
             return None;
         }
-        let covers = (rect.right - rect.left) >= (info.rcMonitor.right - info.rcMonitor.left) - 4
-            && (rect.bottom - rect.top) >= (info.rcMonitor.bottom - info.rcMonitor.top) - 4;
+        let area = info.rcMonitor;
+        let covers = rect.left <= area.left + 4
+            && rect.top <= area.top + 4
+            && rect.right >= area.right - 4
+            && rect.bottom >= area.bottom - 4;
         if !covers {
             return None;
         }
@@ -365,26 +439,30 @@ pub fn show_desktop() {
     }
 }
 
-pub fn lock_screen() {
-    open_path("rundll32.exe");
-    let wide_verb: Vec<u16> = "open\0".encode_utf16().collect();
-    let wide_file: Vec<u16> = "rundll32.exe\0".encode_utf16().collect();
-    let wide_args: Vec<u16> = "user32.dll,LockWorkStation\0".encode_utf16().collect();
-    unsafe {
-        ShellExecuteW(
-            None,
-            PCWSTR(wide_verb.as_ptr()),
-            PCWSTR(wide_file.as_ptr()),
-            PCWSTR(wide_args.as_ptr()),
-            None,
-            SW_SHOWNORMAL,
-        );
-    }
+pub fn lock_screen() -> Result<(), String> {
+    unsafe { windows::Win32::System::Shutdown::LockWorkStation() }
+        .map_err(|error| format!("Windows could not lock the workstation: {error}"))
 }
 
-pub fn open_path(path: &str) {
-    let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
-    unsafe {
+fn shell_path(path: &str) -> std::borrow::Cow<'_, str> {
+    if path.encode_utf16().count() >= 260 {
+        return path.into();
+    }
+    if let Some(network) = path.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{network}").into();
+    }
+    path.strip_prefix(r"\\?\").unwrap_or(path).into()
+}
+
+pub fn open_path(path: &str) -> Result<(), String> {
+    if path.trim().is_empty() || path.contains('\0') {
+        return Err("A valid application, path, or URL is required.".into());
+    }
+    let wide: Vec<u16> = shell_path(path)
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let outcome = unsafe {
         ShellExecuteW(
             None,
             windows::core::w!("open"),
@@ -392,12 +470,73 @@ pub fn open_path(path: &str) {
             None,
             None,
             SW_SHOWNORMAL,
-        );
+        )
+    };
+    let code = outcome.0 as isize;
+    if code > 32 {
+        Ok(())
+    } else {
+        let reason = match code {
+            2 | 3 => "the file or location could not be found",
+            5 => "access was denied",
+            31 => "no application is associated with this item",
+            _ => "the Windows shell rejected the request",
+        };
+        Err(format!(
+            "Could not open this item because {reason} (error {code})."
+        ))
     }
 }
 
-pub fn open_url(url: &str) {
-    open_path(url);
+pub fn open_url(url: &str) -> Result<(), String> {
+    open_path(url)
+}
+
+pub fn reveal_path(path: &str) -> Result<(), String> {
+    use windows::Win32::System::Com::{
+        CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED,
+    };
+    use windows::Win32::UI::Shell::{SHOpenFolderAndSelectItems, SHParseDisplayName};
+    if path.contains('\0') {
+        return Err("The selected path is invalid.".into());
+    }
+    let wide: Vec<u16> = shell_path(path)
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        let initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+        let mut item = std::ptr::null_mut();
+        let result = SHParseDisplayName(PCWSTR(wide.as_ptr()), None, &mut item, 0, None)
+            .and_then(|_| SHOpenFolderAndSelectItems(item, None, 0));
+        CoTaskMemFree(Some(item.cast()));
+        if initialized {
+            CoUninitialize();
+        }
+        result.map_err(|error| format!("Windows could not reveal the selected item: {error}"))
+    }
+}
+
+pub fn known_folder(name: &str) -> Result<PathBuf, String> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{
+        FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Pictures,
+        SHGetKnownFolderPath, KF_FLAG_DEFAULT,
+    };
+    let id = match name.to_ascii_lowercase().as_str() {
+        "desktop" => FOLDERID_Desktop,
+        "documents" => FOLDERID_Documents,
+        "downloads" => FOLDERID_Downloads,
+        "pictures" => FOLDERID_Pictures,
+        _ => return Err("That Windows folder is unavailable.".into()),
+    };
+    unsafe {
+        let native = SHGetKnownFolderPath(&id, KF_FLAG_DEFAULT, None)
+            .map_err(|error| format!("Windows could not resolve the selected folder: {error}"))?;
+        let result = native.to_string().map(PathBuf::from);
+        CoTaskMemFree(Some(native.0.cast()));
+        result.map_err(|_| "Windows returned an invalid folder path.".into())
+    }
 }
 
 pub fn recycle() -> (u64, u64) {
@@ -407,20 +546,14 @@ pub fn recycle() -> (u64, u64) {
             ..Default::default()
         };
         if SHQueryRecycleBinW(None, &mut info).is_ok() {
-            return (
-                info.i64NumItems.max(0) as u64,
-                info.i64Size.max(0) as u64,
-            );
+            return (info.i64NumItems.max(0) as u64, info.i64Size.max(0) as u64);
         }
     }
     (0, 0)
 }
 
 pub fn empty_recycle() -> Result<(), String> {
-    unsafe {
-        SHEmptyRecycleBinW(None, None, SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI)
-            .map_err(|e| e.to_string())
-    }
+    unsafe { SHEmptyRecycleBinW(None, None, SHERB_NOPROGRESSUI).map_err(|e| e.to_string()) }
 }
 
 fn open_key(write: bool) -> Result<HKEY, String> {
@@ -428,9 +561,7 @@ fn open_key(write: bool) -> Result<HKEY, String> {
         let mut key = HKEY::default();
         reg_ok(RegCreateKeyExW(
             HKEY_CURRENT_USER,
-            windows::core::w!(
-                "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
-            ),
+            windows::core::w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
             None,
             None,
             REG_OPTION_NON_VOLATILE,
@@ -511,9 +642,7 @@ pub fn toasts_enabled() -> Option<bool> {
         let mut key = HKEY::default();
         if RegOpenKeyExW(
             HKEY_CURRENT_USER,
-            windows::core::w!(
-                "Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications"
-            ),
+            windows::core::w!("Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications"),
             None,
             KEY_READ,
             &mut key,
@@ -547,9 +676,7 @@ pub fn set_toasts_enabled(enabled: bool) -> Result<(), String> {
         let mut key = HKEY::default();
         reg_ok(RegCreateKeyExW(
             HKEY_CURRENT_USER,
-            windows::core::w!(
-                "Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications"
-            ),
+            windows::core::w!("Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications"),
             None,
             None,
             REG_OPTION_NON_VOLATILE,
@@ -596,7 +723,7 @@ fn read_reg_string(root: HKEY, subkey: &str, value_name: &str) -> Option<String>
             let _ = RegCloseKey(key);
             return None;
         }
-        let mut buf = vec![0u16; (size as usize + 1) / 2];
+        let mut buf = vec![0u16; (size as usize).div_ceil(2)];
         let ok = RegQueryValueExW(
             key,
             PCWSTR(wide_val.as_ptr()),
@@ -620,11 +747,7 @@ fn read_reg_string(root: HKEY, subkey: &str, value_name: &str) -> Option<String>
 }
 
 pub fn current_wallpaper_path() -> Option<String> {
-    read_reg_string(
-        HKEY_CURRENT_USER,
-        "Control Panel\\Desktop",
-        "WallPaper",
-    )
+    read_reg_string(HKEY_CURRENT_USER, "Control Panel\\Desktop", "WallPaper")
 }
 
 pub fn set_wallpaper(path: &str) -> Result<(), String> {
@@ -644,11 +767,26 @@ pub fn set_wallpaper(path: &str) -> Result<(), String> {
 }
 
 pub fn thumbnail_data_url(path: &str, size: u32) -> Option<String> {
-    let img = image::open(path).ok()?;
+    let file = std::fs::File::open(path).ok()?;
+    if file.metadata().ok()?.len() > 64 * 1024 * 1024 {
+        return None;
+    }
+    let mut reader = image::ImageReader::new(std::io::BufReader::new(file))
+        .with_guessed_format()
+        .ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(8192);
+    limits.max_image_height = Some(8192);
+    limits.max_alloc = Some(128 * 1024 * 1024);
+    reader.limits(limits);
+    let img = reader.decode().ok()?;
     let thumb = img.resize_to_fill(size, size, image::imageops::FilterType::Triangle);
     let mut bytes = Vec::new();
     thumb
-        .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
+        .write_to(
+            &mut std::io::Cursor::new(&mut bytes),
+            image::ImageFormat::Png,
+        )
         .ok()?;
     use base64::Engine;
     Some(format!(
@@ -659,9 +797,10 @@ pub fn thumbnail_data_url(path: &str, size: u32) -> Option<String> {
 
 pub fn list_wallpapers() -> Vec<(String, String)> {
     let mut dirs = Vec::new();
-    dirs.push(PathBuf::from(r"C:\Windows\Web\Wallpaper"));
-    if let Ok(profile) = std::env::var("USERPROFILE") {
-        let pics = PathBuf::from(&profile).join("Pictures");
+    if let Some(windows_dir) = std::env::var_os("SystemRoot") {
+        dirs.push(PathBuf::from(windows_dir).join("Web").join("Wallpaper"));
+    }
+    if let Ok(pics) = known_folder("pictures") {
         dirs.push(pics.join("Wallpapers"));
         dirs.push(pics);
     }
@@ -704,22 +843,19 @@ pub fn list_wallpapers() -> Vec<(String, String)> {
 }
 
 pub struct Audio {
-    render: IAudioEndpointVolume,
+    render: Option<IAudioEndpointVolume>,
     capture: Option<IAudioEndpointVolume>,
     device_name: String,
 }
 
 pub fn with_audio<T>(f: impl FnOnce(&Audio) -> Result<T, String>) -> Result<T, String> {
-    std::thread_local! {
-        static SLOT: std::cell::RefCell<Option<Audio>> = const { std::cell::RefCell::new(None) };
+    use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+    let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+    let result = Audio::open().and_then(|audio| f(&audio));
+    if initialized {
+        unsafe { CoUninitialize() };
     }
-    SLOT.with(|slot| {
-        let mut slot = slot.borrow_mut();
-        if slot.is_none() {
-            *slot = Some(Audio::open()?);
-        }
-        f(slot.as_ref().expect("audio endpoint"))
-    })
+    result
 }
 
 impl Audio {
@@ -730,10 +866,8 @@ impl Audio {
                     .map_err(|e| e.to_string())?;
             let render_dev = enumerator
                 .GetDefaultAudioEndpoint(eRender, eMultimedia)
-                .map_err(|e| e.to_string())?;
-            let device_name = render_dev
-                .GetId()
-                .ok()
+                .ok();
+            let device_name = render_dev.as_ref().and_then(|device| device.GetId().ok())
                 .and_then(|pwstr| {
                     let s = pwstr.to_string().ok();
                     windows::Win32::System::Com::CoTaskMemFree(Some(pwstr.0 as *const _));
@@ -757,10 +891,14 @@ impl Audio {
                         )
                     })
                 })
-                .unwrap_or_else(|| "Speakers".to_string());
-            let render = render_dev
-                .Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None)
-                .map_err(|e| e.to_string())?;
+                .unwrap_or_else(|| {
+                    if render_dev.is_some() { "Speakers".to_string() } else { "No audio output".to_string() }
+                });
+            let render = render_dev.and_then(|device| {
+                device
+                    .Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None)
+                    .ok()
+            });
             let capture = enumerator
                 .GetDefaultAudioEndpoint(eCapture, eMultimedia)
                 .ok()
@@ -773,29 +911,51 @@ impl Audio {
         }
     }
 
+    pub fn output_available(&self) -> bool {
+        self.render.is_some()
+    }
+
+    pub fn mic_available(&self) -> bool {
+        self.capture.is_some()
+    }
+
     pub fn device_name(&self) -> &str {
         &self.device_name
     }
 
     pub fn volume(&self) -> f32 {
-        unsafe { self.render.GetMasterVolumeLevelScalar().unwrap_or(0.0) }
+        unsafe {
+            self.render
+                .as_ref()
+                .and_then(|device| device.GetMasterVolumeLevelScalar().ok())
+                .unwrap_or(0.0)
+        }
     }
 
     pub fn set_volume(&self, value: f32) -> Result<(), String> {
         unsafe {
             self.render
+                .as_ref()
+                .ok_or("No audio output is available.")?
                 .SetMasterVolumeLevelScalar(value.clamp(0.0, 1.0), std::ptr::null())
                 .map_err(|e| e.to_string())
         }
     }
 
     pub fn muted(&self) -> bool {
-        unsafe { self.render.GetMute().map(|b| b.as_bool()).unwrap_or(false) }
+        unsafe {
+            self.render
+                .as_ref()
+                .and_then(|device| device.GetMute().ok())
+                .is_some_and(|muted| muted.as_bool())
+        }
     }
 
     pub fn set_muted(&self, muted: bool) -> Result<(), String> {
         unsafe {
             self.render
+                .as_ref()
+                .ok_or("No audio output is available.")?
                 .SetMute(muted, std::ptr::null())
                 .map_err(|e| e.to_string())
         }
@@ -851,7 +1011,10 @@ pub fn register_preview(dest: HWND, src: HWND, rect: RECT) -> Result<isize, Stri
             fVisible: true.into(),
             fSourceClientAreaOnly: false.into(),
         };
-        DwmUpdateThumbnailProperties(thumb, &props).map_err(|e| e.to_string())?;
+        if let Err(error) = DwmUpdateThumbnailProperties(thumb, &props) {
+            let _ = DwmUnregisterThumbnail(thumb);
+            return Err(error.to_string());
+        }
         Ok(thumb)
     }
 }
@@ -901,7 +1064,7 @@ fn dib_from_dc(
             &mut info,
             DIB_RGB_COLORS,
         );
-        if lines == 0 {
+        if lines != height {
             return None;
         }
         let all_zero_alpha = !force_opaque && pixels.chunks_exact(4).all(|px| px[3] == 0);
@@ -920,93 +1083,121 @@ fn dib_from_dc(
     }
 }
 
-pub fn capture_virtual_screen() -> Result<PathBuf, String> {
+fn capture_bitmap(
+    width: i32,
+    height: i32,
+    draw: impl FnOnce(HDC, HDC) -> bool,
+) -> Result<Vec<u8>, String> {
+    if width <= 0 || height <= 0 || i64::from(width) * i64::from(height) > 64_000_000 {
+        return Err("The selected capture dimensions are unavailable or too large.".into());
+    }
     unsafe {
-        let x = GetSystemMetrics(SM_XVIRTUALSCREEN);
-        let y = GetSystemMetrics(SM_YVIRTUALSCREEN);
-        let w = GetSystemMetrics(SM_CXVIRTUALSCREEN);
-        let h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
-        if w <= 0 || h <= 0 {
-            return Err("The screen size could not be read.".into());
+        let desktop = GetDC(None);
+        if desktop.is_invalid() {
+            return Err("Windows could not provide a screen device context.".into());
         }
-        let hdc = GetDC(None);
-        let mem = CreateCompatibleDC(Some(hdc));
-        let bmp = CreateCompatibleBitmap(hdc, w, h);
-        let old = SelectObject(mem, bmp.into());
-        let ok = BitBlt(mem, 0, 0, w, h, Some(hdc), x, y, SRCCOPY).is_ok();
-        let png = if ok {
-            dib_from_dc(mem, bmp, w, h, true)
-        } else {
+        let memory = CreateCompatibleDC(Some(desktop));
+        if memory.is_invalid() {
+            ReleaseDC(None, desktop);
+            return Err("Windows could not allocate a capture device context.".into());
+        }
+        let bitmap = CreateCompatibleBitmap(desktop, width, height);
+        let output = if bitmap.is_invalid() {
             None
+        } else {
+            let previous = SelectObject(memory, bitmap.into());
+            let drawn = !previous.is_invalid() && draw(memory, desktop);
+            if !previous.is_invalid() {
+                SelectObject(memory, previous);
+            }
+            let output = drawn
+                .then(|| dib_from_dc(memory, bitmap, width, height, true))
+                .flatten();
+            let _ = DeleteObject(bitmap.into());
+            output
         };
-        SelectObject(mem, old);
-        let _ = DeleteObject(bmp.into());
-        let _ = DeleteDC(mem);
-        ReleaseDC(None, hdc);
-        let png = png.ok_or("The screen capture failed.")?;
-        let dir = PathBuf::from(std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into()))
-            .join("Pictures")
-            .join("Windocker");
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let path = dir.join(format!(
-            "screenshot-{}.png",
-            chrono::Local::now().format("%Y%m%d-%H%M%S")
-        ));
-        std::fs::write(&path, png).map_err(|e| e.to_string())?;
-        open_path(&format!("explorer.exe /select,\"{}\"", path.display()));
-        Ok(path)
+        let _ = DeleteDC(memory);
+        ReleaseDC(None, desktop);
+        output.ok_or_else(|| "Windows could not capture the requested image.".into())
     }
 }
 
-pub fn capture_foreground() -> Result<PathBuf, String> {
-    unsafe {
-        let hwnd = GetForegroundWindow();
-        if hwnd.is_invalid() {
-            return Err("No window is in front.".into());
-        }
-        let mut rect = RECT::default();
-        GetWindowRect(hwnd, &mut rect).map_err(|e| e.to_string())?;
-        let w = rect.right - rect.left;
-        let h = rect.bottom - rect.top;
-        if w <= 0 || h <= 0 {
-            return Err("That window has no visible area.".into());
-        }
-        let hdc = GetDC(None);
-        let mem = CreateCompatibleDC(Some(hdc));
-        let bmp = CreateCompatibleBitmap(hdc, w, h);
-        let old = SelectObject(mem, bmp.into());
-        let ok = BitBlt(mem, 0, 0, w, h, Some(hdc), rect.left, rect.top, SRCCOPY).is_ok();
-        let png = if ok {
-            dib_from_dc(mem, bmp, w, h, true)
-        } else {
-            None
-        };
-        SelectObject(mem, old);
-        let _ = DeleteObject(bmp.into());
-        let _ = DeleteDC(mem);
-        ReleaseDC(None, hdc);
-        let png = png.ok_or("The window capture failed.")?;
-        let dir = PathBuf::from(std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into()))
-            .join("Pictures")
-            .join("Windocker");
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let path = dir.join(format!(
-            "window-{}.png",
-            chrono::Local::now().format("%Y%m%d-%H%M%S")
-        ));
-        std::fs::write(&path, png).map_err(|e| e.to_string())?;
-        open_path(&path.display().to_string());
-        Ok(path)
-    }
+fn screenshots_folder() -> Result<PathBuf, String> {
+    let dir = known_folder("pictures")?.join("Windocker");
+    std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    Ok(dir)
+}
+
+fn save_screenshot(dir: &Path, prefix: &str, png: &[u8]) -> Result<PathBuf, String> {
+    let path = dir.join(format!(
+        "{prefix}-{}-{}.png",
+        chrono::Local::now().format("%Y%m%d-%H%M%S"),
+        uuid::Uuid::new_v4()
+    ));
+    crate::config::atomic_write(&path, png).map_err(|error| error.to_string())?;
+    Ok(path)
+}
+
+pub fn capture_virtual_screen() -> Result<PathBuf, String> {
+    use windows::Win32::Graphics::Gdi::CAPTUREBLT;
+    let (x, y, width, height) = unsafe {
+        (
+            GetSystemMetrics(SM_XVIRTUALSCREEN),
+            GetSystemMetrics(SM_YVIRTUALSCREEN),
+            GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            GetSystemMetrics(SM_CYVIRTUALSCREEN),
+        )
+    };
+    let png = capture_bitmap(width, height, |memory, desktop| unsafe {
+        BitBlt(
+            memory,
+            0,
+            0,
+            width,
+            height,
+            Some(desktop),
+            x,
+            y,
+            SRCCOPY | CAPTUREBLT,
+        )
+        .is_ok()
+    })?;
+    let path = save_screenshot(&screenshots_folder()?, "screenshot", &png)?;
+    reveal_path(&path.to_string_lossy())?;
+    Ok(path)
+}
+
+pub fn capture_window(hwnd: i64) -> Result<PathBuf, String> {
+    use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
+    use windows::Win32::UI::WindowsAndMessaging::{IsHungAppWindow, PW_RENDERFULLCONTENT};
+    let hwnd = HWND(hwnd as *mut _);
+    let mut rect = RECT::default();
+    unsafe { GetWindowRect(hwnd, &mut rect) }.map_err(|error| error.to_string())?;
+    let width = rect.right - rect.left;
+    let height = rect.bottom - rect.top;
+    let png = capture_bitmap(width, height, |memory, desktop| unsafe {
+        (!IsHungAppWindow(hwnd).as_bool()
+            && PrintWindow(hwnd, memory, PRINT_WINDOW_FLAGS(PW_RENDERFULLCONTENT)).as_bool())
+            || BitBlt(
+                memory,
+                0,
+                0,
+                width,
+                height,
+                Some(desktop),
+                rect.left,
+                rect.top,
+                SRCCOPY,
+            )
+            .is_ok()
+    })?;
+    let path = save_screenshot(&screenshots_folder()?, "window", &png)?;
+    open_path(&path.to_string_lossy())?;
+    Ok(path)
 }
 
 pub fn open_screenshots_folder() -> Result<(), String> {
-    let dir = PathBuf::from(std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into()))
-        .join("Pictures")
-        .join("Windocker");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    open_path(&dir.display().to_string());
-    Ok(())
+    open_path(&screenshots_folder()?.to_string_lossy())
 }
 
 pub fn icon_png(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<String> {
@@ -1048,17 +1239,30 @@ pub fn icon_png(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<
     }
 }
 
-#[allow(dead_code)]
-pub fn screensaver_active() -> bool {
-    unsafe {
-        let mut active = BOOL(0);
-        let _ = SystemParametersInfoW(
-            SPI_GETSCREENSAVEACTIVE,
-            0,
-            Some(&mut active as *mut _ as *mut _),
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn screenshots_have_distinct_paths_even_when_saved_in_the_same_second() {
+        let folder = tempfile::tempdir().unwrap();
+        let first = save_screenshot(folder.path(), "screenshot", b"first").unwrap();
+        let second = save_screenshot(folder.path(), "screenshot", b"second").unwrap();
+        assert_ne!(first, second);
+        assert_eq!(std::fs::read(first).unwrap(), b"first");
+        assert_eq!(std::fs::read(second).unwrap(), b"second");
+    }
+
+    #[test]
+    fn canonical_windows_paths_are_translated_for_shell_operations() {
+        assert_eq!(
+            shell_path(r"\\?\C:\Users\Sample.txt"),
+            r"C:\Users\Sample.txt"
         );
-        let _ = COLORREF::default();
-        active.as_bool()
+        assert_eq!(
+            shell_path(r"\\?\UNC\server\shared\file.txt"),
+            r"\\server\shared\file.txt"
+        );
+        assert_eq!(shell_path("ms-settings:"), "ms-settings:");
     }
 }

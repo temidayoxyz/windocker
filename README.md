@@ -4,11 +4,11 @@ Windocker is a macOS-inspired dock for Windows 10 and Windows 11. It sits on the
 
 ## Install
 
-Download the installer or the portable program from the [1.1.0 release](https://github.com/temidayoxyz/windocker/releases/tag/v1.1.0). The portable program uses the same settings as an installed copy and needs WebView2, which Windows 11 already has.
+Download the installer or the portable program from the [Windocker releases](https://github.com/temidayoxyz/windocker/releases). The portable program uses the same settings as an installed copy and needs WebView2, which Windows 11 already has.
 
 The installer is a normal Windows setup program. You do not need Rust, Node.js, or any other developer tool.
 
-1. Run `Windocker_1.1.0_x64-setup.exe`.
+1. Run `Windocker_1.4.0_x64-setup.exe`.
 2. Launch Windocker. A short welcome card asks what to do with the Windows taskbar.
 3. Choose **Auto-hide taskbar**, **Hide taskbar**, or **Leave taskbar**, then press **Start**.
 
@@ -39,7 +39,7 @@ Styles:
 - **black** and **white** are solid.
 - **clear** removes the bar so the tiles sit on the desktop.
 
-The dock follows the primary display, or the display under the pointer when Displays is set to follow. It is one dock, not a separate dock on every monitor at the same time.
+Choose Primary for one dock on the main display, Follow Pointer for a dock that moves between displays, or All Monitors for one dock per logical display. Windows Duplicate mode uses one logical desktop.
 
 Auto-hide collapses the window to a thin strip until the pointer reaches that edge.
 
@@ -66,7 +66,7 @@ Calendar can take an `https` iCal link. Screen Time counts the foreground app on
 
 ## Where settings live
 
-Settings, notes, tasks, and tokens are in `%APPDATA%\com.windocker.app\config.json`. A startup and error log is `windocker.log` in that same folder. If the config file cannot be read, Windocker keeps a `config.json.bak` and starts from the defaults.
+Settings, notes, and tasks are in `%APPDATA%\com.windocker.app\config.json`. Startup and runtime errors are recorded in `windocker.log` in that same folder. Settings are written atomically. Windocker can recover the last valid backup and preserves damaged files in a Windows-protected archive. Provider credentials and private calendar URLs are encrypted for the current Windows user.
 
 Quit from the tray icon, the dock menu, or Settings. Quitting puts the taskbar back.
 
@@ -78,7 +78,7 @@ That can happen if Windocker is killed while the taskbar is hidden, before it ca
 powershell -ExecutionPolicy Bypass -File scripts\restore-taskbar.ps1
 ```
 
-That restarts Explorer. Your windows stay open. You can also launch Windocker and set the taskbar to **Leave taskbar**.
+Close Windocker before running the script. It shows the taskbar windows and preserves the Windows auto-hide preference.
 
 ## Updates
 
@@ -86,15 +86,18 @@ There is no update server. Install a newer setup program over this one. Settings
 
 ## Build
 
-You need the MSVC Rust toolchain, Node.js, and the WebView2 runtime.
+Use Windows, a current stable MSVC Rust toolchain, Node.js 22.18 or newer, and the WebView2 runtime. The Windows workflow checks TypeScript, Rust formatting and lint, tests, advisories, and installer packaging.
 
 ```powershell
-npm install
+npm ci
+npm run check
+npm test
+cargo test --manifest-path src-tauri/Cargo.toml --locked
 npm run tauri dev
 npm run tauri build
 ```
 
-The installer is written to `src-tauri\target\release\bundle\nsis\Windocker_1.1.0_x64-setup.exe`. The portable executable is `src-tauri\target\release\Windocker.exe`. Attach both files to the GitHub release instead of committing them.
+The installer is written to `src-tauri\target\release\bundle\nsis\Windocker_1.4.0_x64-setup.exe`. The portable executable is `src-tauri\target\release\Windocker.exe`. Attach both files to the GitHub release instead of committing them.
 
 Release builds use thin LTO, `opt-level = s`, and stripped symbols.
 
@@ -103,7 +106,6 @@ Release builds use thin LTO, `opt-level = s`, and stripped symbols.
 These are left out on purpose, rather than shown as if they worked.
 
 - Live desktop refraction. Glass styles use the Windows acrylic blur.
-- A dock pinned to every monitor at the same time.
 - Full Windows jump lists.
 - A per-app volume mixer.
 - Hosting icons from the system tray inside the dock. Windows does not provide a supported API for that.

@@ -1,5 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { weatherCondition } from "../weatherCodes";
 import {
   LaunchpadIcon,
   MAC_ICON_KEYS,
@@ -39,23 +39,17 @@ export function fileOf(path: string) {
   return path.split(/[/\\]/).pop()?.toLowerCase() ?? path.toLowerCase();
 }
 
-export function winsFor(app: AppEntry, running: RunningWindow[]) {
-  const file = fileOf(app.exe);
-  if (!file) return [];
-  return running.filter((w) => fileOf(w.exe) === file);
+export function executableKey(path: string) {
+  return path.replace(/^\\\\\?\\/, "").replace(/\//g, "\\").toLowerCase();
 }
 
-export function sky(code: number) {
-  if (code < 0) return "Set city";
-  if (code === 0) return "Clear";
-  if (code < 3) return "Fair";
-  if (code < 50) return "Cloudy";
-  if (code < 60) return "Fog";
-  if (code < 70) return "Rain";
-  if (code < 80) return "Snow";
-  if (code < 90) return "Showers";
-  return "Storm";
+export function winsFor(app: AppEntry, running: RunningWindow[]) {
+  const key = executableKey(app.exe);
+  if (!key) return [];
+  return running.filter((window) => key.includes("\\") ? executableKey(window.exe) === key : fileOf(window.exe) === key);
 }
+
+export function sky(code: number) { return weatherCondition(code).label; }
 
 export function remain(deadline: number | null, paused: number | null, now: number) {
   if (paused != null) return paused;
@@ -167,7 +161,6 @@ export function Tile(props: {
   onMenu: (event: React.MouseEvent) => void;
   onCall: (cmd: string, args?: Record<string, unknown>) => void;
   setPanel: (panel: string) => void;
-  dragPin: React.MutableRefObject<string | null>;
   movePin: (from: string, to: string) => void;
   openMenu: (event: React.MouseEvent, items: MenuItem[]) => void;
   onPreviewHover?: (title: string, windows: RunningWindow[]) => void;
@@ -177,10 +170,18 @@ export function Tile(props: {
   const common = { className: `tile ${widget.kind}`, onContextMenu: onMenu, onClick: onOpen };
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [bouncing, setBouncing] = useState<string | null>(null);
+  const bounceTimeout = useRef<number | null>(null);
+  const pinDrag = useRef<{ id: string; pointer: number; x: number; y: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  useEffect(() => () => {
+    if (bounceTimeout.current !== null) window.clearTimeout(bounceTimeout.current);
+  }, []);
 
   const triggerBounce = (id: string) => {
+    if (bounceTimeout.current !== null) window.clearTimeout(bounceTimeout.current);
     setBouncing(id);
-    window.setTimeout(() => setBouncing((cur) => (cur === id ? null : cur)), 650);
+    bounceTimeout.current = window.setTimeout(() => setBouncing(null), 650);
   };
 
   if (widget.kind === "spacer") {
@@ -192,6 +193,7 @@ export function Tile(props: {
       <button
         className="app-hit standalone-icon"
         data-label="Launchpad"
+        aria-label="Launchpad"
         onContextMenu={onMenu}
         onClick={() => setPanel("launchpad")}
       >
@@ -207,14 +209,14 @@ export function Tile(props: {
       config.pins.flatMap((p) => {
         if (p.type !== "app") return [];
         const app = apps.get(p.id);
-        return app?.exe ? [fileOf(app.exe)] : [];
+        return app?.exe ? [executableKey(app.exe)] : [];
       })
     );
     const extraRunning: RunningWindow[] = [];
     if (config.showRunningApps) {
       const seen = new Set<string>();
       for (const w of snap.running) {
-        const key = fileOf(w.exe);
+        const key = executableKey(w.exe);
         if (!key || pinnedExeSet.has(key) || seen.has(key)) continue;
         seen.add(key);
         extraRunning.push(w);
@@ -227,7 +229,7 @@ export function Tile(props: {
       if (seenPinIds.has(p.id)) return false;
       seenPinIds.add(p.id);
       if (p.type === "app") {
-        const exe = fileOf(apps.get(p.id)?.exe || "");
+        const exe = executableKey(apps.get(p.id)?.exe || "");
         if (exe && seenPinExes.has(exe)) return false;
         if (exe) seenPinExes.add(exe);
       }
@@ -235,6 +237,50 @@ export function Tile(props: {
     });
 
     const totalItems = 1 + uniquePins.length + extraRunning.length;
+    const reorderProps = (id: string, index: number) => ({
+      "data-pin": id,
+      "aria-keyshortcuts": "Alt+ArrowLeft Alt+ArrowRight",
+      onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
+        if (event.button !== 0 || !event.isPrimary) return;
+        suppressClick.current = false;
+        pinDrag.current = { id, pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      },
+      onPointerMove: (event: React.PointerEvent<HTMLButtonElement>) => {
+        const drag = pinDrag.current;
+        if (!drag || drag.pointer !== event.pointerId || drag.moved) return;
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 6) {
+          drag.moved = true;
+          props.onPreviewLeave?.();
+        }
+      },
+      onPointerUp: (event: React.PointerEvent<HTMLButtonElement>) => {
+        const drag = pinDrag.current;
+        if (!drag || drag.pointer !== event.pointerId) return;
+        pinDrag.current = null;
+        suppressClick.current = drag.moved;
+        if (!drag.moved) return;
+        const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-pin]");
+        const destination = target?.dataset.pin;
+        if (destination && destination !== drag.id) props.movePin(drag.id, destination);
+      },
+      onLostPointerCapture: () => { pinDrag.current = null; },
+      onDragStart: (event: React.DragEvent) => event.preventDefault(),
+      onClickCapture: (event: React.MouseEvent) => {
+        if (!suppressClick.current) return;
+        suppressClick.current = false;
+        if (event.detail > 0) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      },
+      onKeyDown: (event: React.KeyboardEvent) => {
+        if (!event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        const next = uniquePins[index + (event.key === "ArrowLeft" ? -1 : 1)];
+        if (next) props.movePin(id, next.id);
+      },
+    });
     const magFor = (idx: number): React.CSSProperties => {
       if (!config.magnification || hoverIdx == null) return {};
       const d = Math.abs(idx - hoverIdx);
@@ -253,6 +299,7 @@ export function Tile(props: {
         <button
           className="app-hit"
           data-label={config.showLabels ? "Launchpad" : undefined}
+          aria-label="Launchpad"
           style={magFor(0)}
           onMouseEnter={() => setHoverIdx(0)}
           onClick={() => setPanel("launchpad")}
@@ -261,7 +308,7 @@ export function Tile(props: {
             e.stopPropagation();
             props.openMenu(e, [
               { label: "Open Launchpad", run: () => setPanel("launchpad") },
-              { label: "Open Windows Start", run: () => invoke("open_start") },
+              { label: "Open Windows Start", run: () => onCall("open_start") },
               { label: "Pin Downloads Stack", run: () => onCall("pin_folder", { path: "downloads", name: "Downloads" }) },
               { label: "Pin Documents Stack", run: () => onCall("pin_folder", { path: "documents", name: "Documents" }) },
               { label: "Pin Desktop Stack", run: () => onCall("pin_folder", { path: "desktop", name: "Desktop" }) },
@@ -284,8 +331,10 @@ export function Tile(props: {
               apps={apps}
               onCall={onCall}
               setPanel={setPanel}
-              onDragPin={(id) => { props.dragPin.current = id; }}
-              onDropPin={(id) => { if (props.dragPin.current) props.movePin(props.dragPin.current, id); }}
+              reorder={reorderProps(pin.id, index)}
+              previousPinId={uniquePins[index - 1]?.id}
+              nextPinId={uniquePins[index + 1]?.id}
+              movePin={props.movePin}
               onPinMenu={props.openMenu}
               nextAppId={uniquePins.slice(index + 1).find((item) => item.type === "app")?.id}
               magStyle={magFor(itemIdx)}
@@ -303,13 +352,14 @@ export function Tile(props: {
             {config.dockDivider && <span className="apps-sep" aria-hidden />}
             {extraRunning.map((win, rIdx) => {
               const itemIdx = 1 + uniquePins.length + rIdx;
-              const matches = snap.running.filter((r) => fileOf(r.exe) === fileOf(win.exe));
-              const catalogMatch = [...apps.values()].find((a) => fileOf(a.exe) === fileOf(win.exe));
+              const matches = snap.running.filter((r) => executableKey(r.exe) === executableKey(win.exe));
+              const catalogMatch = [...apps.values()].find((a) => executableKey(a.exe) === executableKey(win.exe));
               return (
                 <button
                   key={win.exe}
                   className={`app-hit ${bouncing === win.exe ? "bounce" : ""}`}
                   data-label={config.showLabels ? (catalogMatch?.name || win.name) : undefined}
+                  aria-label={catalogMatch?.name || win.name}
                   style={magFor(itemIdx)}
                   onMouseEnter={() => {
                     setHoverIdx(itemIdx);
@@ -319,7 +369,7 @@ export function Tile(props: {
                   onAuxClick={(e) => {
                     if (e.button === 1 && matches.length > 0) {
                       e.preventDefault();
-                      onCall("close_window", { hwnd: matches[0].hwnd });
+                      onCall("close_window", { hwnd: matches[0].hwnd, pid: matches[0].pid });
                     }
                   }}
                   onClick={(e) => {
@@ -328,17 +378,17 @@ export function Tile(props: {
                       onCall("launch_app", { id: catalogMatch.id });
                       return;
                     }
-                    if (matches.length <= 1) onCall("activate_window", { hwnd: win.hwnd });
-                    else setPanel(`exe:${fileOf(win.exe)}`);
+                    if (matches.length <= 1) onCall("activate_window", { hwnd: win.hwnd, pid: win.pid });
+                    else setPanel(`exe:${executableKey(win.exe)}`);
                   }}
                   onContextMenu={(e) => {
                     props.openMenu(e, [
                       { label: "Keep in Dock", run: () => onCall("pin_exe", { path: win.exe }) },
                       ...matches.map((m) => ({
                         label: `Close ${m.title || m.name}`,
-                        run: () => onCall("close_window", { hwnd: m.hwnd }),
+                        run: () => onCall("close_window", { hwnd: m.hwnd, pid: m.pid }),
                       })),
-                      { label: "Force Quit", danger: true, run: () => onCall("end_task", { hwnd: win.hwnd }) },
+                      { label: "Force Quit", danger: true, run: () => onCall("end_task", { hwnd: win.hwnd, pid: win.pid }) },
                     ]);
                   }}
                 >
@@ -424,16 +474,16 @@ export function Tile(props: {
         className="tile volume-card"
         onContextMenu={onMenu}
         onWheel={(e) => {
-          e.preventDefault();
+          if (!snap.audioAvailable) return;
           onCall("set_volume", { value: Math.min(1, Math.max(0, snap.volume + (e.deltaY < 0 ? 0.04 : -0.04))) });
         }}
       >
         <div className="vol-top">
-          <button className={`vol-btn ${snap.muted ? "muted-badge" : ""}`} onClick={() => onCall("toggle_mute")} title="Mute / Unmute">
+          <button className={`vol-btn ${snap.muted ? "muted-badge" : ""}`} onClick={() => onCall("toggle_mute")} disabled={!snap.audioAvailable} title="Mute / Unmute">
             <SfSymbol name={snap.muted || pct === 0 ? "volume-mute" : "volume"} size={13} />
           </button>
           <span className="vol-name truncate">{snap.audioDevice || "Speakers"}</span>
-          <span className="vol-pct">{snap.muted ? "Muted" : `${pct}%`}</span>
+          <span className="vol-pct">{!snap.audioAvailable ? "—" : snap.muted ? "Muted" : `${pct}%`}</span>
         </div>
         <input
           aria-label="Volume"
@@ -442,6 +492,7 @@ export function Tile(props: {
           min={0}
           max={1}
           step={0.01}
+          disabled={!snap.audioAvailable}
           value={snap.muted ? 0 : snap.volume}
           style={{ "--pct": `${snap.muted ? 0 : pct}%` } as React.CSSProperties}
           onChange={(e) => onCall("set_volume", { value: Number(e.target.value) })}
@@ -478,9 +529,9 @@ export function Tile(props: {
 
   if (widget.kind === "mic") {
     return (
-      <button className={`tile mic-pill ${snap.micMuted ? "off" : "on"}`} onContextMenu={onMenu} onClick={() => onCall("toggle_mic")}>
-        <SfSymbol name={snap.micMuted ? "mic-off" : "mic"} size={14} />
-        <span className="value-sm">{snap.micMuted ? "Muted" : "Mic On"}</span>
+      <button className={`tile mic-pill ${!snap.micAvailable || snap.micMuted ? "off" : "on"}`} onContextMenu={onMenu} onClick={() => onCall("toggle_mic")} disabled={!snap.micAvailable}>
+        <SfSymbol name={!snap.micAvailable || snap.micMuted ? "mic-off" : "mic"} size={14} />
+        <span className="value-sm">{!snap.micAvailable ? "No Mic" : snap.micMuted ? "Muted" : "Mic On"}</span>
       </button>
     );
   }
@@ -513,10 +564,11 @@ export function Tile(props: {
   }
 
   if (widget.kind === "pomodoro") {
-    const left = config.pomoDeadlineMs
-      ? remain(config.pomoDeadlineMs, config.pomoRunning ? null : remain(config.pomoDeadlineMs, null, snap.nowMs), snap.nowMs)
-      : (config.pomoPhase === "focus" ? config.pomoFocusMin : config.pomoBreakMin) * 60000;
     const isBreak = config.pomoPhase === "break";
+    const phaseLength = (isBreak ? config.pomoBreakMin : config.pomoFocusMin) * 60000;
+    const left = config.pomoRunning
+      ? remain(config.pomoDeadlineMs, null, snap.nowMs)
+      : config.pomoPausedMs ?? phaseLength;
     return (
       <div className={`tile focus-card ${isBreak ? "break" : ""}`} onContextMenu={onMenu}>
         <button className="stack" onClick={onOpen}>
@@ -529,12 +581,7 @@ export function Tile(props: {
           <button
             className="mini-icon-btn"
             title="Skip phase"
-            onClick={() => {
-              const next = isBreak ? "focus" : "break";
-              const m = next === "focus" ? config.pomoFocusMin : config.pomoBreakMin;
-              const nextRound = isBreak ? ((config.pomoRound % config.pomoTotalRounds) + 1) : config.pomoRound;
-              onCall("patch_config", { patch: { pomoPhase: next, pomoRound: nextRound, pomoRunning: false, pomoDeadlineMs: snap.nowMs + m * 60000 } });
-            }}
+            onClick={() => onCall("timer_action", { action: { kind: "focus-skip", phase: config.pomoPhase, round: config.pomoRound } })}
           >
             <SfSymbol name="skip" size={12} />
           </button>
@@ -542,12 +589,10 @@ export function Tile(props: {
             className="focus-play"
             title={config.pomoRunning ? "Pause" : "Start"}
             onClick={() => {
-              if (config.pomoRunning) {
-                onCall("patch_config", { patch: { pomoRunning: false } });
-              } else {
-                const dur = left > 1000 ? left : (isBreak ? config.pomoBreakMin : config.pomoFocusMin) * 60000;
-                onCall("patch_config", { patch: { pomoRunning: true, pomoDeadlineMs: snap.nowMs + dur } });
-              }
+              const action = config.pomoRunning && config.pomoDeadlineMs != null
+                ? { kind: "focus-pause", deadlineMs: config.pomoDeadlineMs }
+                : { kind: "focus-start" };
+              onCall("timer_action", { action });
             }}
           >
             <SfSymbol name={config.pomoRunning ? "pause" : "play"} size={12} />
@@ -560,7 +605,7 @@ export function Tile(props: {
   if (widget.kind === "timer") {
     const left = remain(config.timerDeadlineMs, config.timerPausedMs, snap.nowMs);
     const active = config.timerDeadlineMs != null && config.timerPausedMs == null;
-    const displayMs = left > 0 ? left : 60000;
+    const displayMs = active || config.timerPausedMs != null ? left : 60000;
     return (
       <div className="tile timer-card" onContextMenu={onMenu}>
         <button className="stack" onClick={onOpen}>
@@ -571,11 +616,10 @@ export function Tile(props: {
           className="timer-play"
           title={active ? "Pause" : "Start"}
           onClick={() => {
-            if (active) {
-              onCall("patch_config", { patch: { timerPausedMs: left, timerDeadlineMs: null } });
-            } else {
-              onCall("patch_config", { patch: { timerPausedMs: null, timerDeadlineMs: snap.nowMs + displayMs } });
-            }
+            const action = active
+              ? { kind: "timer-pause", deadlineMs: config.timerDeadlineMs }
+              : { kind: "timer-resume" };
+            onCall("timer_action", { action });
           }}
         >
           <SfSymbol name={active ? "pause" : "play"} size={12} />
@@ -595,11 +639,12 @@ export function Tile(props: {
         </button>
         <button
           className="timer-play"
+          aria-label={running ? "Pause stopwatch" : "Start stopwatch"}
           onClick={() =>
-            onCall("patch_config", {
-              patch: running
-                ? { stopwatchAccumMs: config.stopwatchAccumMs + extra, stopwatchStartedMs: null }
-                : { stopwatchStartedMs: snap.nowMs },
+            onCall("timer_action", {
+              action: config.stopwatchStartedMs != null
+                ? { kind: "stopwatch-pause", startedMs: config.stopwatchStartedMs }
+                : { kind: "stopwatch-start" },
             })
           }
         >
@@ -639,9 +684,9 @@ export function Tile(props: {
           <b>{d.getDate()}</b>
         </span>
         <span className="stack cal-txt">
-          <span className="value-sm truncate">{next?.title || "No upcoming events"}</span>
+          <span className="value-sm truncate">{next?.title || (snap.icalError ? "Calendar unavailable" : "No upcoming events")}</span>
           <span className="tiny truncate">
-            {next ? new Date(next.startMs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Click to plan your day"}
+            {next ? (next.allDay ? "All day" : new Date(next.startMs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })) : "Open Calendar"}
           </span>
         </span>
       </button>
@@ -844,10 +889,10 @@ export function Tile(props: {
     const w = snap.weather;
     return (
       <button {...common} className="tile weather-card">
-        <WeatherGlyph code={w?.code ?? 0} size={20} />
+        <WeatherGlyph code={w && !w.error ? w.code : -1} size={20} />
         <span className="stack">
           <span className="value-sm">{w && !w.error ? `${Math.round(w.tempC)}°` : "—"}</span>
-          <span className="tiny truncate">{w && !w.error ? sky(w.code) : w?.city || "Weather"}</span>
+          <span className="tiny truncate">{w && !w.error ? sky(w.code) : (w?.error ? "Unavailable" : w?.city || "Weather")}</span>
         </span>
       </button>
     );
@@ -914,14 +959,12 @@ export function Tile(props: {
           <div className="ai-bars">
             <div className="ai-row">
               <span className="ai-lbl">{top.primaryLabel}</span>
-              <span className="ai-track"><span style={{ width: `${Math.max(4, top.primaryPct)}%` }} /></span>
               <span className="ai-val">{top.primaryMeta}</span>
             </div>
-            <div className="ai-row">
+            {top.secondaryLabel && <div className="ai-row">
               <span className="ai-lbl">{top.secondaryLabel}</span>
-              <span className="ai-track"><span style={{ width: `${Math.max(4, top.secondaryPct)}%` }} /></span>
               <span className="ai-val">{top.secondaryMeta}</span>
-            </div>
+            </div>}
           </div>
         ) : (
           <span className="stack">
@@ -1026,7 +1069,7 @@ export function Tile(props: {
         </span>
         <span className="stack">
           <span className="kicker">{snap.github?.login || "GitHub"}</span>
-          <span className="value-sm">{snap.github && !snap.github.error ? `${snap.github.total}` : "Connect"}</span>
+          <span className="value-sm">{snap.github && !snap.github.error ? `${snap.github.total}` : config.githubConfigured ? "Unavailable" : "Connect"}</span>
         </span>
       </button>
     );
@@ -1079,8 +1122,10 @@ function PinButton(props: {
   apps: Map<string, AppEntry>;
   onCall: (cmd: string, args?: Record<string, unknown>) => void;
   setPanel: (id: string) => void;
-  onDragPin: (id: string) => void;
-  onDropPin: (id: string) => void;
+  reorder: React.ButtonHTMLAttributes<HTMLButtonElement> & { "data-pin": string };
+  previousPinId?: string;
+  nextPinId?: string;
+  movePin: (from: string, to: string) => void;
   onPinMenu: (event: React.MouseEvent, items: MenuItem[]) => void;
   nextAppId?: string;
   magStyle: React.CSSProperties;
@@ -1091,22 +1136,30 @@ function PinButton(props: {
   onPreviewLeave?: () => void;
 }) {
   const { pin, config, snap, apps, onCall, setPanel } = props;
+  const moveItems: MenuItem[] = [];
+  if (props.previousPinId) {
+    const previous = props.previousPinId;
+    moveItems.push({ label: "Move Left", run: () => props.movePin(pin.id, previous) });
+  }
+  if (props.nextPinId) {
+    const next = props.nextPinId;
+    moveItems.push({ label: "Move Right", run: () => props.movePin(pin.id, next) });
+  }
   if (pin.type === "folder") {
     return (
       <button
         className="app-hit"
         data-label={config.showLabels ? pin.name : undefined}
+        aria-label={pin.name}
         style={props.magStyle}
         onMouseEnter={props.onHover}
-        draggable
-        onDragStart={() => props.onDragPin(pin.id)}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => { event.preventDefault(); props.onDropPin(pin.id); }}
+        {...props.reorder}
         onClick={() => setPanel(`stack:${pin.id}`)}
         onContextMenu={(event) => {
           props.onPinMenu(event, [
             { label: "Open Stack", run: () => setPanel(`stack:${pin.id}`) },
             { label: "Open in Explorer", run: () => onCall("open_file", { path: pin.path }) },
+            ...moveItems,
             { label: "Remove Stack", danger: true, run: () => onCall("unpin_app", { id: pin.id }) },
           ]);
         }}
@@ -1123,12 +1176,17 @@ function PinButton(props: {
       <button
         className="app-hit"
         data-label={config.showLabels ? group?.name || "Folder" : undefined}
+        aria-label={group?.name || "Folder"}
+        onContextMenu={(event) => {
+          props.onPinMenu(event, [
+            { label: "Open Folder", run: () => setPanel(`group:${pin.id}`) },
+            ...moveItems,
+            { label: "Ungroup Apps", run: () => onCall("ungroup_apps", { id: pin.id }) },
+          ]);
+        }}
         style={props.magStyle}
         onMouseEnter={props.onHover}
-        draggable
-        onDragStart={() => props.onDragPin(pin.id)}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => { event.preventDefault(); props.onDropPin(pin.id); }}
+        {...props.reorder}
         onClick={() => setPanel(`group:${pin.id}`)}
       >
         <span className="app">
@@ -1144,6 +1202,7 @@ function PinButton(props: {
     <button
       className={`app-hit ${props.bouncing ? "bounce" : ""}`}
       data-label={config.showLabels ? app?.name || fallbackLabel : undefined}
+      aria-label={app?.name || fallbackLabel}
       style={props.magStyle}
       onMouseEnter={() => {
         props.onHover();
@@ -1155,13 +1214,10 @@ function PinButton(props: {
       onAuxClick={(e) => {
         if (e.button === 1 && windows.length > 0) {
           e.preventDefault();
-          onCall("close_window", { hwnd: windows[0].hwnd });
+          onCall("close_window", { hwnd: windows[0].hwnd, pid: windows[0].pid });
         }
       }}
-      draggable
-      onDragStart={() => props.onDragPin(pin.id)}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => { event.preventDefault(); props.onDropPin(pin.id); }}
+      {...props.reorder}
       onClick={(e) => {
         if (!app) return;
         props.onBounce();
@@ -1170,7 +1226,7 @@ function PinButton(props: {
           return;
         }
         if (windows.length === 0) onCall("launch_app", { id: app.id });
-        else if (windows.length === 1) onCall("activate_window", { hwnd: windows[0].hwnd });
+        else if (windows.length === 1) onCall("activate_window", { hwnd: windows[0].hwnd, pid: windows[0].pid });
         else setPanel(`windows:${app.id}`);
       }}
       onContextMenu={(event) => {
@@ -1179,8 +1235,9 @@ function PinButton(props: {
           { label: windows.length ? "Open New Instance" : "Open", run: () => onCall("launch_app", { id: pin.id }) },
           { label: "Change macOS Icon…", run: () => setPanel(`icon:${pin.id}`) },
           ...(next ? [{ label: "Folder with Next App", run: () => onCall("group_apps", { first: pin.id, second: next }) }] : []),
-          ...windows.map((window) => ({ label: `Close ${window.title || "window"}`, run: () => onCall("close_window", { hwnd: window.hwnd }) })),
-          ...windows.map((window) => ({ label: "Force Quit", danger: true, run: () => onCall("end_task", { hwnd: window.hwnd }) })),
+          ...windows.map((window) => ({ label: `Close ${window.title || "window"}`, run: () => onCall("close_window", { hwnd: window.hwnd, pid: window.pid }) })),
+          ...windows.map((window) => ({ label: "Force Quit", danger: true, run: () => onCall("end_task", { hwnd: window.hwnd, pid: window.pid }) })),
+          ...moveItems,
           { label: "Remove from Dock", danger: true, run: () => onCall("unpin_app", { id: pin.id }) },
         ]);
       }}
