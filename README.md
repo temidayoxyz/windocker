@@ -8,7 +8,7 @@ Download the installer or the portable program from the [Windocker releases](htt
 
 The installer is a normal Windows setup program. You do not need Rust, Node.js, or any other developer tool.
 
-1. Run `Windocker_1.4.0_x64-setup.exe`.
+1. Run `Windocker_1.4.1_x64-setup.exe`.
 2. Launch Windocker. A short welcome card asks what to do with the Windows taskbar.
 3. Choose **Auto-hide taskbar**, **Hide taskbar**, or **Leave taskbar**, then press **Start**.
 
@@ -97,7 +97,7 @@ npm run tauri dev
 npm run tauri build
 ```
 
-The installer is written to `src-tauri\target\release\bundle\nsis\Windocker_1.4.0_x64-setup.exe`. The portable executable is `src-tauri\target\release\Windocker.exe`. Attach both files to the GitHub release instead of committing them.
+The installer is written to `src-tauri\target\release\bundle\nsis\Windocker_1.4.1_x64-setup.exe`. The portable executable is `src-tauri\target\release\Windocker.exe`. Attach both files to the GitHub release instead of committing them.
 
 Release builds use thin LTO, `opt-level = s`, and stripped symbols.
 

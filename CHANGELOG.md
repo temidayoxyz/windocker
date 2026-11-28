@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.4.1
+
+Windocker 1.4.1 improves dock, taskbar, and settings reliability on Windows 10 and Windows 11.
+
+### Fixes
+
+- Restored the original Windows taskbar visibility and auto-hide setting when Windocker exits. Improved dock placement, fullscreen detection, and reconciliation when displays change, including mirrored displays and displays with different scaling.
+- Fixed pointer and keyboard pin reordering. The dock now scrolls horizontally when it runs out of room, and previews close when their source windows disappear.
+- Added Folder Stack pagination, prevented older navigation requests from replacing the current folder, and expanded image preview support.
+- Fixed Timer, Stopwatch, and Focus pause, resume, reset, and completion behavior across dock windows.
+- Improved Windows startup registration, app launching, screenshot saves, default audio and microphone handling, Wi-Fi, Bluetooth, and monitor brightness controls.
+- Improved calendar recurrence and timezone handling, meeting auto-pause, weather forecasts, currency conversion, GitHub contribution streaks, and local AI activity reporting.
+
+### Security and data
+
+- Settings writes now use atomic replacement and recover from the last valid backup if the primary file is damaged. User-added apps and deliberately empty pin lists are preserved across restarts.
+- On first launch, Windocker migrates existing provider credentials and private calendar URLs into storage protected by the current Windows user account. Native command permissions and Folder Stack file access have also been tightened.
+
+### Verification and known limits
+
+The release passed 33 Rust tests, nine frontend tests, strict Clippy, TypeScript checks, and Windows x64 packaging. Installed workflow tests covered taskbar restoration, Windows startup registration, dock overflow, pin reordering, and Folder Stacks.
+
+Physical Duplicate and Extend transitions and live device operations still need verification on suitable hardware. Calendar feeds with unmapped custom timezone definitions or `THISANDFUTURE` recurrence overrides remain unsupported.
+
 ## 1.4.0
 
 Dock Stacks & Finder-lite update:
