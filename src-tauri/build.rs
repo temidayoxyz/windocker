@@ -11,7 +11,6 @@ fn main() {
             "timer_action",
             "fit_window",
             "set_panel_activity",
-            "set_regions",
             "add_widget",
             "remove_widget",
             "reorder_widgets",

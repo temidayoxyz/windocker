@@ -266,7 +266,9 @@ pub fn set_acrylic(hwnd: HWND, enabled: bool, dark: bool) {
     }
 }
 
-pub fn set_round_regions(hwnd: HWND, rects: &[(i32, i32, i32, i32, i32)]) {
+pub type WindowRegion = (i32, i32, i32, i32, i32);
+
+pub fn set_round_regions(hwnd: HWND, rects: &[WindowRegion]) {
     unsafe {
         if rects.is_empty() {
             let _ = SetWindowRgn(hwnd, None, true);

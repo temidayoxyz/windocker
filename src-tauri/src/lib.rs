@@ -70,7 +70,8 @@ struct Placement {
     bounds: (i32, i32, i32, i32),
     last_window_bounds: (i32, i32, i32, i32),
     last_metrics: Option<(f64, f64, f64)>,
-    clipped: bool,
+    regions: Vec<RoundRect>,
+    applied_regions: Option<Vec<shell::WindowRegion>>,
     panel_open: bool,
     show_processes: bool,
     applied_bounds: Option<(i32, i32, i32, i32)>,
@@ -93,7 +94,8 @@ impl Default for Placement {
             bounds: (0, 0, 1280, 720),
             last_window_bounds: (0, 0, 1280, 720),
             last_metrics: None,
-            clipped: false,
+            regions: Vec::new(),
+            applied_regions: None,
             panel_open: false,
             show_processes: false,
             applied_bounds: None,
@@ -349,9 +351,6 @@ fn apply_visuals(core: &Core, window: &WebviewWindow) {
     );
     let dark = !matches!(cfg.style.as_str(), "ios" | "white");
     shell::set_acrylic(hwnd, cfg.native_blur && glass, dark);
-    if !cfg.native_blur {
-        shell::set_round_regions(hwnd, &[]);
-    }
 }
 
 fn dock_windows(app: &AppHandle) -> Vec<WebviewWindow> {
@@ -479,8 +478,6 @@ fn sync_monitors(app: &AppHandle, core: &Arc<Core>) {
             {
                 Ok(window) => {
                     let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
-                    apply_visuals(core, &window);
-                    place(core, &window);
                 }
                 Err(error) => {
                     log_error(core, "could not create secondary dock", &error.to_string())
@@ -584,8 +581,34 @@ fn place(core: &Core, window: &WebviewWindow) {
     }
     let fullscreen = placement.fullscreen;
     let show_tip = cfg.auto_hide && placement.collapsed && !fullscreen;
-    let reset_clip = placement.clipped && !show_tip;
-    placement.clipped = show_tip;
+    let regions = if show_tip {
+        vec![(0, 0, width, 4, 0)]
+    } else if cfg.native_blur {
+        placement
+            .regions
+            .iter()
+            .map(|rect| {
+                let px = |value: f64| (value * scale).round() as i32;
+                let x = px(rect.x);
+                let y = px(rect.y);
+                (
+                    x,
+                    y,
+                    px(rect.x + rect.w) - x,
+                    px(rect.y + rect.h) - y,
+                    px(rect.r),
+                )
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let change_regions = placement.applied_regions.as_deref() != Some(&regions);
+    if !should_show {
+        placement.applied_regions = None;
+    } else if change_regions {
+        placement.applied_regions = Some(regions.clone());
+    }
     let changed_metrics = (placement.scale, placement.screen_w, placement.screen_h);
     let metrics = monitor_metrics(placement);
     let send_metrics = placement.last_metrics != Some(changed_metrics);
@@ -609,21 +632,15 @@ fn place(core: &Core, window: &WebviewWindow) {
         let _ = window.show();
     }
     if let Some(hwnd) = hwnd {
-        if show_tip {
+        if show_tip && change_regions {
             clear_preview_for(core, window.label());
-            if move_window {
-                shell::set_round_regions(hwnd, &[(0, 0, width, 4, 0)]);
-            }
-            if move_window {
-                shell::place_window(hwnd, x, y, width, height);
-            }
-        } else {
-            if reset_clip {
-                shell::set_round_regions(hwnd, &[]);
-            }
-            if move_window {
-                shell::place_window(hwnd, x, y, width, height);
-            }
+            shell::set_round_regions(hwnd, &regions);
+        }
+        if move_window {
+            shell::place_window(hwnd, x, y, width, height);
+        }
+        if !show_tip && change_regions {
+            shell::set_round_regions(hwnd, &regions);
         }
     } else {
         let _ = window.set_size(tauri::PhysicalSize::new(width as u32, height as u32));
@@ -937,7 +954,6 @@ pub fn run() {
             timer_action,
             fit_window,
             set_panel_activity,
-            set_regions,
             add_widget,
             remove_widget,
             reorder_widgets,
@@ -1345,10 +1361,17 @@ fn poll(app: AppHandle, core: Arc<Core>) {
             {
                 // Reconcile on the polling thread so creation cannot block the WebView2 event loop.
                 sync_monitors(&app, &core);
-                for window in dock_windows(&app) {
-                    apply_visuals(&core, &window);
-                    place(&core, &window);
-                }
+                let handle = app.clone();
+                let state = core.clone();
+                let _ = app.run_on_main_thread(move || {
+                    if !state.running.load(Ordering::Acquire) {
+                        return;
+                    }
+                    for window in dock_windows(&handle) {
+                        apply_visuals(&state, &window);
+                        place(&state, &window);
+                    }
+                });
             }
         }
         if need_place {
@@ -1942,6 +1965,7 @@ fn patch_config(
             || cfg.edge_distance != previous.edge_distance
             || cfg.taskbar_mode != previous.taskbar_mode
             || cfg.auto_hide != previous.auto_hide
+            || cfg.native_blur != previous.native_blur
             || cfg.first_launch_complete != previous.first_launch_complete
         {
             place(&core, &win);
@@ -1982,6 +2006,7 @@ fn fit_window(
     width: f64,
     height: f64,
     ready: Option<bool>,
+    regions: Option<Vec<RoundRect>>,
 ) {
     if !width.is_finite() || !height.is_finite() {
         return;
@@ -1996,11 +2021,31 @@ fn fit_window(
         let changed = !placement.display_ready || placement.render_ready != ready;
         let next_w = width.clamp(40.0, 4000.0);
         let next_h = height.clamp(24.0, 1200.0);
+        let new_regions = regions.map(|regions| {
+            regions
+                .into_iter()
+                .take(64)
+                .filter(|rect| {
+                    rect.w > 0.0
+                        && rect.h > 0.0
+                        && rect.r >= 0.0
+                        && [rect.x, rect.y, rect.w, rect.h, rect.r]
+                            .iter()
+                            .all(|value| value.is_finite() && value.abs() < 8192.0)
+                })
+                .collect::<Vec<_>>()
+        });
         if !changed
-            && (next_w - placement.css_w).abs() < 4.0
-            && (next_h - placement.css_h).abs() < 4.0
+            && next_w == placement.css_w
+            && next_h == placement.css_h
+            && new_regions
+                .as_ref()
+                .is_none_or(|areas| *areas == placement.regions)
         {
             return;
+        }
+        if let Some(regions) = new_regions {
+            placement.regions = regions;
         }
         let became_ready = !placement.render_ready && ready;
         placement.display_ready = true;
@@ -2013,50 +2058,6 @@ fn fit_window(
     if became_ready && window.label() == "main" {
         apply_taskbar(&core);
     }
-}
-
-#[tauri::command]
-fn set_regions(window: WebviewWindow, core: State<Arc<Core>>, rects: Vec<RoundRect>) {
-    let Some(hwnd) = hwnd_of(&window) else { return };
-    if !core.store.snapshot_config().native_blur {
-        shell::set_round_regions(hwnd, &[]);
-        return;
-    }
-    let scale = core
-        .placements
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(window.label())
-        .map(|p| p.scale)
-        .unwrap_or(1.0);
-    if core
-        .placements
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .get(window.label())
-        .is_some_and(|placement| placement.clipped)
-    {
-        return;
-    }
-    let mapped: Vec<(i32, i32, i32, i32, i32)> = rects
-        .into_iter()
-        .take(64)
-        .filter(|rect| {
-            [rect.x, rect.y, rect.w, rect.h, rect.r]
-                .iter()
-                .all(|value| value.is_finite() && value.abs() < 8192.0)
-        })
-        .map(|r| {
-            (
-                (r.x * scale) as i32,
-                (r.y * scale) as i32,
-                (r.w * scale) as i32,
-                (r.h * scale) as i32,
-                (r.r * scale) as i32,
-            )
-        })
-        .collect();
-    shell::set_round_regions(hwnd, &mapped);
 }
 
 #[tauri::command]

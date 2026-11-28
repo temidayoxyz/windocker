@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LaunchpadModal, Picker, WidgetCard } from "./components/Panels";
 import { Tile, type MenuItem } from "./components/Widgets";
 import { SfSymbol } from "./icons/MacIcons";
@@ -74,13 +74,15 @@ export default function App() {
   const [snap, setSnap] = useState<Snapshot>(emptySnap);
   const [monMetrics, setMonMetrics] = useState<{ screenCssWidth: number; screenCssHeight: number; monitorScale: number } | null>(null);
   const [panel, setPanel] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const [menu, setMenu] = useState<{ offset: number; items: MenuItem[] } | null>(null);
   const [preview, setPreview] = useState<{ title: string; windows: RunningWindow[] } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [category, setCategory] = useState("All");
   const stageRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const lastLayout = useRef("");
   const [netHistory, setNetHistory] = useState(() => Array<number>(24).fill(0));
   const showPrevTimer = useRef<number | null>(null);
   const hidePrevTimer = useRef<number | null>(null);
@@ -103,7 +105,7 @@ export default function App() {
   };
 
   const onPreviewHover = (title: string, windows: RunningWindow[]) => {
-    if (!config?.previews || panel || windows.length === 0) return;
+    if (!config?.previews || panel || menu || windows.length === 0) return;
     if (hidePrevTimer.current != null) {
       window.clearTimeout(hidePrevTimer.current);
       hidePrevTimer.current = null;
@@ -244,37 +246,28 @@ export default function App() {
     });
   }, [snap.running]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = stageRef.current;
     if (!el || (!config && !startupError)) return;
     let frame = 0;
-    let lastW = 0;
-    let lastH = 0;
     const send = () => {
       const pill = pillRef.current;
       if (pill) pill.dataset.overflow = String(pill.scrollWidth > pill.clientWidth + 2);
       const r = el.getBoundingClientRect();
-      const kids = Array.from(el.children).reduce(
-        (sum, child) => sum + Math.max(child.getBoundingClientRect().height, child.scrollHeight),
-        0
-      );
-      const width = Math.ceil(Math.max(el.scrollWidth, r.width) + 12);
-      const height = Math.ceil(Math.max(el.scrollHeight, r.height, kids + 40));
-      if (Math.abs(width - lastW) >= 4 || Math.abs(height - lastH) >= 4) {
-        lastW = width;
-        lastH = height;
-        invoke("fit_window", { width, height, ready: config !== null }).catch(() => undefined);
-      }
-      if (config?.nativeBlur && pillRef.current) {
-        const rects: { x: number; y: number; w: number; h: number; r: number }[] = [];
-        for (const node of Array.from(el.children)) {
-          const rect = node.getBoundingClientRect();
-          if (rect.width > 4 && rect.height > 4) {
-            rects.push({ x: rect.left, y: rect.top, w: rect.width, h: rect.height, r: 24 });
-          }
-        }
-        invoke("set_regions", { rects }).catch(() => undefined);
-      }
+      const regions = Array.from(el.children).flatMap((node) => {
+        const surface = node.classList.contains("dock-menu-row") ? menuRef.current : node;
+        const rect = surface?.getBoundingClientRect();
+        if (!rect || rect.width <= 4 || rect.height <= 4) return [];
+        const radius = node.classList.contains("dock-menu-row") ? 14 : 24;
+        return [{ x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height), r: radius }];
+      });
+      const layout = { width: Math.ceil(r.width), height: Math.ceil(r.height), ready: config !== null, regions };
+      const key = JSON.stringify(layout);
+      if (key === lastLayout.current) return;
+      lastLayout.current = key;
+      invoke("fit_window", layout).catch(() => {
+        if (lastLayout.current === key) lastLayout.current = "";
+      });
     };
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -286,7 +279,11 @@ export default function App() {
       ro.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [config?.style, config?.layout, config?.edge, config?.widgets.length, config?.pins.length, snap.running.length, config?.nativeBlur, monMetrics?.monitorScale, startupError, panel, menu, preview]);
+  }, [config?.style, config?.layout, config?.edge, config?.widgets.length, config?.pins.length, snap.running.length, monMetrics?.monitorScale, startupError, panel, menu, preview, toast]);
+
+  useLayoutEffect(() => {
+    if (menu) menuRef.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [menu]);
 
   useEffect(() => {
     if (!toast) return;
@@ -299,10 +296,11 @@ export default function App() {
   }, [snap.nowMs, snap.netDown]);
 
   const dialogReady = config !== null;
+  const dockInteractionOpen = panel !== null || menu !== null;
   const processDetails = config?.widgets.some((widget) => widget.id === panel && widget.kind === "system-rings") ?? false;
   useEffect(() => {
-    if (dialogReady) void call("set_panel_activity", { open: panel !== null, showProcesses: processDetails });
-  }, [dialogReady, panel, processDetails]);
+    if (dialogReady) void call("set_panel_activity", { open: dockInteractionOpen, showProcesses: processDetails });
+  }, [dialogReady, dockInteractionOpen, processDetails]);
 
   const apps = useMemo(() => new Map(catalog.map((a) => [a.id, a])), [catalog]);
 
@@ -347,7 +345,18 @@ export default function App() {
   const onMenu = (event: React.MouseEvent, items: MenuItem[]) => {
     event.preventDefault();
     event.stopPropagation();
-    setMenu({ x: event.clientX, y: event.clientY, items });
+    const dock = pillRef.current?.getBoundingClientRect();
+    const anchor = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX || anchor.left + anchor.width / 2;
+    const settings = { label: "Windocker Settings…", run: () => call("open_settings") };
+    const danger = items.findIndex((item) => item.danger);
+    const insertAt = danger === -1 ? items.length : danger;
+    setPanel(null);
+    closePreviewNow();
+    setMenu({
+      offset: dock ? x - dock.left - dock.width / 2 : 0,
+      items: [...items.slice(0, insertAt), settings, ...items.slice(insertAt)],
+    });
   };
 
   const moveWidget = (id: string, delta: number) => {
@@ -374,7 +383,6 @@ export default function App() {
           { label: "Widget Gallery…", run: () => setPanel("picker") },
           { label: "Launchpad…", run: () => setPanel("launchpad") },
           { label: "Spotlight…", run: () => call("show_spotlight") },
-          { label: "Windocker Settings…", run: () => call("open_settings") },
           {
             label: config.edge === "bottom" ? "Move Dock to Top" : "Move Dock to Bottom",
             run: () => call("patch_config", { patch: { edge: config.edge === "bottom" ? "top" : "bottom" } }),
@@ -437,6 +445,31 @@ export default function App() {
           }}
         />
       )}
+      {menu && (
+        <div className="dock-menu-row" style={{ "--dock-menu-offset": `${menu.offset}px` } as React.CSSProperties}>
+          <div className="menu" ref={menuRef} role="menu" aria-label="Dock actions"
+            onMouseDown={(event) => event.stopPropagation()}
+            onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); }}
+            onKeyDown={(event) => {
+              const items = Array.from(event.currentTarget.querySelectorAll("button"));
+              const active = items.indexOf(document.activeElement as HTMLButtonElement);
+              const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+              if (!direction) return;
+              event.preventDefault();
+              items[(active + direction + items.length) % items.length]?.focus();
+            }}
+          >
+            {menu.items.map((item, index) => (
+              <button key={`${item.label}-${index}`} role="menuitem" className={item.danger ? "danger" : ""}
+                onClick={() => {
+                  setMenu(null);
+                  item.run();
+                }}
+              >{item.label}</button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="pill" ref={pillRef} onWheel={(event) => {
         const pill = event.currentTarget;
         if (pill.dataset.overflow !== "true" || event.deltaX !== 0) return;
@@ -463,6 +496,8 @@ export default function App() {
             }
             onCall={call}
             setPanel={setPanel}
+            launchpadOpen={panel === "launchpad"}
+            onToggleLaunchpad={() => setPanel((current) => current === "launchpad" ? null : "launchpad")}
             movePin={movePin}
             openMenu={onMenu}
             onPreviewHover={onPreviewHover}
@@ -470,29 +505,6 @@ export default function App() {
           />
         ))}
       </div>
-      {menu && (
-        <div
-          className="menu"
-          style={{
-            left: Math.min(menu.x, window.innerWidth - 200),
-            top: Math.max(8, Math.min(menu.y, window.innerHeight - menu.items.length * 34 - 16)),
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          {menu.items.map((item, index) => (
-            <button
-              key={`${item.label}-${index}`}
-              className={item.danger ? "danger" : ""}
-              onClick={() => {
-                item.run();
-                setMenu(null);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

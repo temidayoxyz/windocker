@@ -161,6 +161,8 @@ export function Tile(props: {
   onMenu: (event: React.MouseEvent) => void;
   onCall: (cmd: string, args?: Record<string, unknown>) => void;
   setPanel: (panel: string) => void;
+  launchpadOpen: boolean;
+  onToggleLaunchpad: () => void;
   movePin: (from: string, to: string) => void;
   openMenu: (event: React.MouseEvent, items: MenuItem[]) => void;
   onPreviewHover?: (title: string, windows: RunningWindow[]) => void;
@@ -194,8 +196,9 @@ export function Tile(props: {
         className="app-hit standalone-icon"
         data-label="Launchpad"
         aria-label="Launchpad"
+        aria-expanded={props.launchpadOpen}
         onContextMenu={onMenu}
-        onClick={() => setPanel("launchpad")}
+        onClick={props.onToggleLaunchpad}
       >
         <span className="app">
           <LaunchpadIcon pack={config.iconPack} />
@@ -286,8 +289,8 @@ export function Tile(props: {
       const d = Math.abs(idx - hoverIdx);
       if (d > 2) return {};
       const scale = d === 0 ? 1.24 : d === 1 ? 1.12 : 1.04;
-      const lift = d === 0 ? -7 : d === 1 ? -3 : -1;
-      return { transform: `translateY(${lift}px) scale(${scale})`, zIndex: 3 - d };
+      const lift = (d === 0 ? 7 : d === 1 ? 3 : 1) * (config.edge === "top" ? 1 : -1);
+      return { "--dock-icon-scale": scale, "--dock-icon-lift": `${lift}px`, zIndex: 3 - d } as React.CSSProperties;
     };
 
     return (
@@ -300,9 +303,10 @@ export function Tile(props: {
           className="app-hit"
           data-label={config.showLabels ? "Launchpad" : undefined}
           aria-label="Launchpad"
+          aria-expanded={props.launchpadOpen}
           style={magFor(0)}
           onMouseEnter={() => setHoverIdx(0)}
-          onClick={() => setPanel("launchpad")}
+          onClick={props.onToggleLaunchpad}
           onContextMenu={(e) => {
             e.preventDefault();
             e.stopPropagation();

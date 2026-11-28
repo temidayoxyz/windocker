@@ -550,7 +550,7 @@ pub struct Patch {
     pub pomo_total_rounds: Option<u32>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct RoundRect {
     pub x: f64,

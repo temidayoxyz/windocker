@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.1
+
+### Fixed
+
+- The Windows icon now opens Launchpad on the first click and closes it on the next.
+- Right-click menus open inward from the dock and keep the dock in place. Tile and app menus include **Windocker Settings**.
+- Hover magnification keeps icon click targets steady, and Windows restores the rounded acrylic shape when the dock reappears after auto-hide.
+
+### Verification
+
+Installed Windows checks covered menus and Launchpad on both dock edges at 100% and 125% display scaling. The checks also covered hover magnification, acrylic restoration after auto-hide, and opening Settings from a tile menu.
+
 ## 1.5.0
 
 Windocker 1.5 introduces dedicated setup and Settings windows, plus a keyboard launcher for Windows.
