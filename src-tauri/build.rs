@@ -3,6 +3,10 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "bootstrap",
             "open_settings",
+            "auxiliary_ready",
+            "close_auxiliary",
+            "set_dock_paused",
+            "show_spotlight",
             "patch_config",
             "timer_action",
             "fit_window",

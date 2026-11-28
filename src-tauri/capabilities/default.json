@@ -11,6 +11,7 @@
     "core:event:allow-unlisten",
     "allow-bootstrap",
     "allow-open-settings",
+    "allow-show-spotlight",
     "allow-patch-config",
     "allow-timer-action",
     "allow-fit-window",

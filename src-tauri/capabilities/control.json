@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "control",
+  "description": "Windocker setup and settings",
+  "windows": [
+    "control"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-bootstrap",
+    "allow-auxiliary-ready",
+    "allow-close-auxiliary",
+    "allow-patch-config",
+    "allow-set-dock-paused",
+    "allow-show-spotlight",
+    "allow-quit"
+  ]
+}

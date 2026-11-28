@@ -122,6 +122,12 @@ export interface Config {
   pomoTotalRounds: number;
 }
 
+export interface RuntimeState {
+  paused: boolean;
+  shortcut: string | null;
+  version: string;
+}
+
 export type ConfigPatch = Partial<Config> & { githubToken?: string; icalUrl?: string; deepseekKey?: string };
 
 export interface AppEntry {

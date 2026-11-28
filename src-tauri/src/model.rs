@@ -171,7 +171,7 @@ impl Default for Config {
             show_labels: true,
             previews: true,
             lock_dock: false,
-            taskbar_mode: "hidden".into(),
+            taskbar_mode: "untouched".into(),
             display_mode: "all".into(),
             clock_24h: false,
             launch_at_startup: false,

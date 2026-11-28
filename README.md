@@ -4,21 +4,21 @@ Windocker is a macOS-inspired dock for Windows 10 and Windows 11. It sits on the
 
 ## Install
 
-Download the installer or the portable program from the [Windocker releases](https://github.com/temidayoxyz/windocker/releases). The portable program uses the same settings as an installed copy and needs WebView2, which Windows 11 already has.
+Download the installer or the portable program from the [Windocker releases](https://github.com/temidayoxyz/windocker/releases).
 
-The installer is a normal Windows setup program. You do not need Rust, Node.js, or any other developer tool.
+1. Run the Windows setup program from the release.
+2. Launch Windocker and choose how it should work with the Windows taskbar.
+3. Choose whether Windocker should start when you sign in, then select **Start using Windocker** to apply your choices and show the dock.
 
-1. Run `Windocker_1.4.1_x64-setup.exe`.
-2. Launch Windocker. A short welcome card asks what to do with the Windows taskbar.
-3. Choose **Auto-hide taskbar**, **Hide taskbar**, or **Leave taskbar**, then press **Start**.
-
-Windows 11 already includes the WebView2 runtime. On Windows 10, the installer can download it if it is missing.
-
-A portable copy is the release `Windocker.exe` next to the installer output. It still needs WebView2, and it uses the same settings folder as the installed app.
+Windows 11 includes the WebView2 runtime. On Windows 10, the installer can download it if needed. The portable `Windocker.exe` requires WebView2 and shares the installed app’s settings folder.
 
 ## Use the dock
 
 Right-click the bar for Widgets, Settings, moving the dock, and Quit.
+
+Open **Spotlight** from the system tray or press **Ctrl+Alt+Space** to find installed apps, run Windows commands, or calculate. If that shortcut is taken, Windocker tries **Ctrl+Shift+Space**. Settings shows the active shortcut.
+
+Use **Pause dock** from the tray or Settings to hide the dock and restore the taskbar temporarily. Choose **Show dock** to resume it.
 
 - Click a pinned app to launch it. Click it again to switch to it, or to minimize it if it is already in front.
 - If an app has several windows, the click opens the list.
@@ -82,7 +82,7 @@ Close Windocker before running the script. It shows the taskbar windows and pres
 
 ## Updates
 
-There is no update server. Install a newer setup program over this one. Settings stay in your AppData folder.
+There is no update server. Quit Windocker from the tray, then run the newer setup program. Settings stay in your AppData folder.
 
 ## Build
 
@@ -97,7 +97,7 @@ npm run tauri dev
 npm run tauri build
 ```
 
-The installer is written to `src-tauri\target\release\bundle\nsis\Windocker_1.4.1_x64-setup.exe`. The portable executable is `src-tauri\target\release\Windocker.exe`. Attach both files to the GitHub release instead of committing them.
+The installer is written to `src-tauri\target\release\bundle\nsis\Windocker_<version>_x64-setup.exe`. The portable executable is `src-tauri\target\release\Windocker.exe`. Attach both files to the GitHub release instead of committing them.
 
 Release builds use thin LTO, `opt-level = s`, and stripped symbols.
 

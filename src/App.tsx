@@ -2,11 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LaunchpadModal, Picker, Settings, Welcome, WidgetCard } from "./components/Panels";
+import { LaunchpadModal, Picker, WidgetCard } from "./components/Panels";
 import { Tile, type MenuItem } from "./components/Widgets";
 import { SfSymbol } from "./icons/MacIcons";
 import { acceptsConfigRevision } from "./configRevision";
-import type { AppEntry, Config, RunningWindow, Snapshot } from "./types";
+import type { AppEntry, Config, RunningWindow, RuntimeState, Snapshot } from "./types";
 
 const emptySnap = (): Snapshot => ({
   nowMs: Date.now(),
@@ -73,7 +73,7 @@ export default function App() {
   const [catalog, setCatalog] = useState<AppEntry[]>([]);
   const [snap, setSnap] = useState<Snapshot>(emptySnap);
   const [monMetrics, setMonMetrics] = useState<{ screenCssWidth: number; screenCssHeight: number; monitorScale: number } | null>(null);
-  const [panel, setPanel] = useState<"welcome" | "picker" | "settings" | "launchpad" | string | null>(null);
+  const [panel, setPanel] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [preview, setPreview] = useState<{ title: string; windows: RunningWindow[] } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -151,7 +151,6 @@ export default function App() {
     let stop = false;
     const un: Array<() => void> = [];
     const curWin = getCurrentWebviewWindow();
-    const isMain = curWin.label === "main";
     const register = async (listener: Promise<() => void>) => {
       const off = await listener;
       if (stop) off();
@@ -175,6 +174,12 @@ export default function App() {
       register(listen<Config>("config", ({ payload }) => {
         if (!stop) acceptConfig(payload);
       })),
+      register(listen<RuntimeState>("runtime-state", ({ payload }) => {
+        if (stop || !payload.paused) return;
+        setPanel(null);
+        setMenu(null);
+        closePreviewNow();
+      })),
       register(listen<string>("timer-completed", ({ payload }) => {
         if (!stop) setToast(payload);
       })),
@@ -182,26 +187,27 @@ export default function App() {
         if (!stop) fail(payload);
       })),
     ];
-    if (isMain) subscriptions.push(register(curWin.listen("open-settings", () => {
-      if (!stop) setPanel("settings");
-    })));
+    const timeout = window.setTimeout(() => {
+      if (!stop) setStartupError("Windocker took too long to respond. Try again.");
+    }, 8000);
     Promise.all(subscriptions)
       .then(() => invoke<{ config: Config; catalog: AppEntry[]; monitor?: MonitorMetrics }>("bootstrap"))
       .then((boot) => {
         if (stop) return;
+        setStartupError(null);
         acceptConfig(boot.config);
         if (!catalogReceived) setCatalog(boot.catalog);
         if (boot.monitor) setMonMetrics((current) => current ?? boot.monitor ?? null);
-        if (isMain && !boot.config.firstLaunchComplete) setPanel("welcome");
       })
       .catch((error: unknown) => {
         if (!stop) setStartupError(errorMessage(error));
-      });
+      })
+      .finally(() => window.clearTimeout(timeout));
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setMenu(null);
-        setPanel((current) => current === "welcome" ? current : null);
+        setPanel(null);
         closePreviewNow();
       }
     };
@@ -211,6 +217,7 @@ export default function App() {
 
     return () => {
       stop = true;
+      window.clearTimeout(timeout);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("blur", onBlur);
       un.forEach((f) => f());
@@ -239,7 +246,7 @@ export default function App() {
 
   useEffect(() => {
     const el = stageRef.current;
-    if (!el) return;
+    if (!el || (!config && !startupError)) return;
     let frame = 0;
     let lastW = 0;
     let lastH = 0;
@@ -256,7 +263,7 @@ export default function App() {
       if (Math.abs(width - lastW) >= 4 || Math.abs(height - lastH) >= 4) {
         lastW = width;
         lastH = height;
-        invoke("fit_window", { width, height }).catch(() => undefined);
+        invoke("fit_window", { width, height, ready: config !== null }).catch(() => undefined);
       }
       if (config?.nativeBlur && pillRef.current) {
         const rects: { x: number; y: number; w: number; h: number; r: number }[] = [];
@@ -316,7 +323,7 @@ export default function App() {
       </main>
     );
   }
-  const openCard = typeof panel === "string" && !["welcome", "picker", "settings", "launchpad"].includes(panel) ? panel : null;
+  const openCard = typeof panel === "string" && !["picker", "launchpad"].includes(panel) ? panel : null;
   const isLight = config.style === "white" || config.style === "ios";
   const vars = {
     "--accent": config.accent,
@@ -366,7 +373,8 @@ export default function App() {
         onMenu(event, [
           { label: "Widget Gallery…", run: () => setPanel("picker") },
           { label: "Launchpad…", run: () => setPanel("launchpad") },
-          { label: "System Settings…", run: () => call("open_settings") },
+          { label: "Spotlight…", run: () => call("show_spotlight") },
+          { label: "Windocker Settings…", run: () => call("open_settings") },
           {
             label: config.edge === "bottom" ? "Move Dock to Top" : "Move Dock to Bottom",
             run: () => call("patch_config", { patch: { edge: config.edge === "bottom" ? "top" : "bottom" } }),
@@ -375,14 +383,6 @@ export default function App() {
         ])
       }
     >
-      {panel === "welcome" && (
-        <Welcome
-          config={config}
-          onDone={async (patch) => {
-            if (await call("patch_config", { patch: { ...patch, firstLaunchComplete: true } })) setPanel(null);
-          }}
-        />
-      )}
       {panel === "picker" && (
         <Picker
           config={config}
@@ -394,9 +394,6 @@ export default function App() {
           onRemove={(id) => call("remove_widget", { id })}
           onClose={() => setPanel(null)}
         />
-      )}
-      {panel === "settings" && (
-        <Settings config={config} snap={snap} onPatch={(patch) => call("patch_config", { patch })} onClose={() => setPanel(null)} />
       )}
       {panel === "launchpad" && (
         <LaunchpadModal config={config} apps={apps} onCall={call} onClose={() => setPanel(null)} />
@@ -440,7 +437,7 @@ export default function App() {
           }}
         />
       )}
-      <div className="pill" ref={pillRef} inert={panel === "welcome"} onWheel={(event) => {
+      <div className="pill" ref={pillRef} onWheel={(event) => {
         const pill = event.currentTarget;
         if (pill.dataset.overflow !== "true" || event.deltaX !== 0) return;
         if (event.target instanceof Element && event.target.closest("input, .volume-card")) return;

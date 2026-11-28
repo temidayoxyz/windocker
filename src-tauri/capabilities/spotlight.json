@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "spotlight",
+  "description": "Windocker desktop search palette",
+  "windows": [
+    "spotlight"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-bootstrap",
+    "allow-auxiliary-ready",
+    "allow-close-auxiliary",
+    "allow-launch-app",
+    "allow-search",
+    "allow-open-settings",
+    "allow-open-task-manager",
+    "allow-show-desktop"
+  ]
+}

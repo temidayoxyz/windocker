@@ -1,7 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
-import { calculate } from "../calculator";
 import { MAC_ICON_KEYS, MacPackGlyph, SfSymbol, WeatherGlyph } from "../icons/MacIcons";
 import {
   ACCENT_PRESETS,
@@ -13,6 +12,7 @@ import {
   type BluetoothDevice,
   type Config,
   type ConfigPatch,
+  type RuntimeState,
   type FolderItem,
   type QuickPreview,
   type Snapshot,
@@ -36,7 +36,7 @@ function SecretField({ label, configured, onSave }: {
 }) {
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
-  if (getCurrentWindow().label !== "main") {
+  if (!["main", "control"].includes(getCurrentWindow().label)) {
     return <button className="pill-btn" onClick={() => invoke("open_settings").catch(() => undefined)}>Open System Settings to edit {label}</button>;
   }
 
@@ -68,44 +68,6 @@ function SecretField({ label, configured, onSave }: {
         {configured && <button className="ghost danger" type="button" disabled={saving} onClick={() => void save("")}>Remove</button>}
       </div>
     </form>
-  );
-}
-
-export function Welcome({ config, onDone }: { config: Config; onDone: (patch: ConfigPatch) => void }) {
-  const [mode, setMode] = useState(config.taskbarMode);
-  const [pack, setPack] = useState(config.iconPack);
-  return (
-    <section className="card mac-sheet">
-      <div className="sheet-titlebar">
-        <div className="traffic-lights"><span className="tl red" /><span className="tl yellow" /><span className="tl green" /></div>
-        <h2>Welcome to Windocker</h2>
-        <span />
-      </div>
-      <p className="tiny">Transform your Windows desktop into a macOS-inspired dock with native macOS icon packs and live bento widgets. Quitting always restores your Windows taskbar.</p>
-      <div className="set-group">
-        <div className="set-kicker">Windows Taskbar</div>
-        <div className="seg">
-          {(["autohide", "hidden", "untouched"] as const).map((item) => (
-            <button key={item} className={mode === item ? "on" : ""} onClick={() => setMode(item)}>
-              {item === "autohide" ? "Auto-hide" : item === "hidden" ? "Replace & Hide" : "Keep Visible"}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="set-group">
-        <div className="set-kicker">macOS Icon Pack</div>
-        <div className="seg">
-          {ICON_PACKS.map((p) => (
-            <button key={p.id} className={pack === p.id ? "on" : ""} onClick={() => setPack(p.id)}>
-              {p.name}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="actions">
-        <button className="primary" onClick={() => onDone({ taskbarMode: mode, iconPack: pack })}>Start Using Dock</button>
-      </div>
-    </section>
   );
 }
 
@@ -173,39 +135,58 @@ export function Picker(props: {
 
 export function Settings(props: {
   config: Config;
-  snap: Snapshot;
+  runtime: RuntimeState;
   onPatch: SavePatch;
-  onClose: () => void;
+  onCall: Call;
+  error: string | null;
 }) {
-  const { config, snap, onPatch } = props;
+  const { config, runtime, onPatch, onCall, error } = props;
   const [tab, setTab] = useState<"appearance" | "dock" | "icons" | "automation">("appearance");
+  const [changingDock, setChangingDock] = useState(false);
+  const sections = [
+    { id: "appearance", title: "Appearance", icon: "sun", description: "Choose how the dock looks on your desktop." },
+    { id: "dock", title: "Dock & taskbar", icon: "list", description: "Choose where the dock appears and how it works with Windows." },
+    { id: "icons", title: "App icons", icon: "grid", description: "Customize pinned and running apps." },
+    { id: "automation", title: "Integrations", icon: "bolt", description: "Connect optional services and tune automatic actions." },
+  ] as const;
+  const page = sections.find((section) => section.id === tab) ?? sections[0];
+  const activeStyle = STYLE_OPTIONS.find((option) => option.id === config.style)?.swatch ?? "#141b26";
 
   return (
-    <section className="card picker mac-sheet">
-      <div className="panel-head">
-        <div className="row">
-          <div className="traffic-lights"><button className="tl red" onClick={props.onClose} title="Close" /><span className="tl yellow" /><span className="tl green" /></div>
-          <h2>System Settings</h2>
-        </div>
-        <button className="x" aria-label="Close panel" onClick={props.onClose}>×</button>
-      </div>
-
-      <div className="cats">
-        <button className={tab === "appearance" ? "on" : ""} onClick={() => setTab("appearance")}>Appearance</button>
-        <button className={tab === "icons" ? "on" : ""} onClick={() => setTab("icons")}>Icons & Style</button>
-        <button className={tab === "dock" ? "on" : ""} onClick={() => setTab("dock")}>Dock & Taskbar</button>
-        <button className={tab === "automation" ? "on" : ""} onClick={() => setTab("automation")}>Smart & Keys</button>
-      </div>
+    <section className="settings-workspace" aria-labelledby="settings-title">
+      <aside className="settings-sidebar">
+        <div className="settings-identity"><span className="settings-mark" aria-hidden="true"><SfSymbol name="grid" size={17} /></span>Windocker</div>
+        <nav className="settings-nav" aria-label="Settings sections">
+          {sections.map((section) => (
+            <button key={section.id} type="button" aria-current={tab === section.id ? "page" : undefined} onClick={() => setTab(section.id)}>
+              <SfSymbol name={section.icon} size={15} />{section.title}
+            </button>
+          ))}
+        </nav>
+        <span className="settings-version">Version {runtime.version}</span>
+      </aside>
+      <div className="settings-content">
+        <header className="settings-page-head">
+          <h1 id="settings-title">{page.title}</h1>
+          <p>{page.description}</p>
+        </header>
+        {error && <p className="desktop-panel-error" role="alert">{error}</p>}
 
       {tab === "appearance" && (
         <div className="settings-body">
           <div className="set-group">
-            <div className="set-kicker">Dock Theme</div>
+            <div className="settings-preview" aria-label="Dock appearance preview">
+              <div className="settings-preview-dock" style={{ "--preview-fill": activeStyle, "--preview-accent": config.accent } as React.CSSProperties}>
+                {["finder", "safari", "terminal", "notes"].map((key) => <span key={key}><MacPackGlyph iconKey={key} pack={config.iconPack} /></span>)}
+              </div>
+            </div>
+            <div className="set-kicker">Dock theme</div>
             <div className="swatch-grid">
               {STYLE_OPTIONS.map((st) => (
                 <button
                   key={st.id}
                   className={`swatch-btn ${config.style === st.id ? "on" : ""}`}
+                  aria-pressed={config.style === st.id}
                   onClick={() => onPatch({ style: st.id })}
                 >
                   <span className="swatch-dot" style={{ background: st.swatch }} />
@@ -223,6 +204,8 @@ export function Settings(props: {
                   key={c}
                   className={`accent-dot ${config.accent.toLowerCase() === c ? "on" : ""}`}
                   style={{ background: c }}
+                  aria-label={`Use accent color ${c}`}
+                  aria-pressed={config.accent.toLowerCase() === c}
                   onClick={() => onPatch({ accent: c })}
                 />
               ))}
@@ -230,10 +213,10 @@ export function Settings(props: {
             </div>
           </div>
 
-          <div className="set-row"><span>Dock Size ({config.scale.toFixed(2)}×)</span><input type="range" min={0.75} max={1.45} step={0.01} value={config.scale} onChange={(e) => onPatch({ scale: Number(e.target.value) })} /></div>
-          <div className="set-row"><span>Tile Spacing ({config.spacing}px)</span><input type="range" min={0} max={24} step={1} value={config.spacing} onChange={(e) => onPatch({ spacing: Number(e.target.value) })} /></div>
-          <div className="set-row"><span>Dock Padding ({config.padding}px)</span><input type="range" min={2} max={20} step={1} value={config.padding} onChange={(e) => onPatch({ padding: Number(e.target.value) })} /></div>
-          <div className="set-row"><span>Screen Margin ({config.edgeDistance}px)</span><input type="range" min={0} max={48} step={1} value={config.edgeDistance} onChange={(e) => onPatch({ edgeDistance: Number(e.target.value) })} /></div>
+          <SettingRange label="Dock size" min={0.75} max={1.45} step={0.01} value={config.scale} display={(value) => `${value.toFixed(2)}×`} onSave={(scale) => onPatch({ scale })} />
+          <SettingRange label="Tile spacing" min={0} max={24} step={1} value={config.spacing} display={(value) => `${value}px`} onSave={(spacing) => onPatch({ spacing })} />
+          <SettingRange label="Dock padding" min={2} max={20} step={1} value={config.padding} display={(value) => `${value}px`} onSave={(padding) => onPatch({ padding })} />
+          <SettingRange label="Screen margin" min={0} max={48} step={1} value={config.edgeDistance} display={(value) => `${value}px`} onSave={(edgeDistance) => onPatch({ edgeDistance })} />
           <Toggle label="Windows Desktop Acrylic Blur" on={config.nativeBlur} set={(v) => onPatch({ nativeBlur: v })} />
         </div>
       )}
@@ -272,6 +255,18 @@ export function Settings(props: {
 
       {tab === "dock" && (
         <div className="settings-body">
+          <div className="set-row">
+            <span><strong>{runtime.paused ? "Dock paused" : "Dock active"}</strong><small className="settings-status-note">{runtime.paused ? "The Windows taskbar has been restored." : "Pause the dock until you’re ready to use it again."}</small></span>
+            <button className="settings-action" type="button" disabled={changingDock} onClick={async () => {
+              setChangingDock(true);
+              try { await onCall("set_dock_paused", { paused: !runtime.paused }); }
+              finally { setChangingDock(false); }
+            }}>{runtime.paused ? "Resume dock" : "Pause dock"}</button>
+          </div>
+          <div className="set-row">
+            <span><strong>Spotlight</strong><small className="settings-status-note">{runtime.shortcut ? <kbd className="settings-key">{runtime.shortcut}</kbd> : "Available from the Windocker tray menu."}</small></span>
+            <button className="settings-action" type="button" onClick={() => void onCall("show_spotlight")}>Open Spotlight</button>
+          </div>
           <div className="set-row"><span>Screen Edge</span><div className="seg"><button className={config.edge === "bottom" ? "on" : ""} onClick={() => onPatch({ edge: "bottom" })}>Bottom</button><button className={config.edge === "top" ? "on" : ""} onClick={() => onPatch({ edge: "top" })}>Top</button></div></div>
           <div className="set-row"><span>Bar Shape</span><div className="seg"><button className={config.layout === "pill" ? "on" : ""} onClick={() => onPatch({ layout: "pill" })}>Floating Pill</button><button className={config.layout === "full" ? "on" : ""} onClick={() => onPatch({ layout: "full" })}>Full Width</button></div></div>
           <div className="set-row"><span>Windows Taskbar</span><div className="seg">{(["untouched", "autohide", "hidden"] as const).map((mode) => <button key={mode} className={config.taskbarMode === mode ? "on" : ""} onClick={() => onPatch({ taskbarMode: mode })}>{mode === "untouched" ? "Leave" : mode === "autohide" ? "Auto-hide" : "Replace"}</button>)}</div></div>
@@ -299,11 +294,67 @@ export function Settings(props: {
         </div>
       )}
 
-      <div className="panel-foot">
-        <span className="tiny">Windocker · {snap.selfCpu.toFixed(1)}% CPU · {bytes(snap.selfMem)}</span>
-        <button className="ghost danger" onClick={() => invoke("quit")}>Quit Windocker</button>
+        <footer className="settings-footer">
+          <button type="button" className="settings-quit" onClick={() => void onCall("quit")}>Quit Windocker</button>
+        </footer>
       </div>
     </section>
+  );
+}
+
+function SettingRange({ label, value, min, max, step, display, onSave }: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  display: (value: number) => string;
+  onSave: (value: number) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState<number | null>(null);
+  const timer = useRef<number | null>(null);
+  const generation = useRef(0);
+  const pending = useRef<number | null>(null);
+  const save = useRef(onSave);
+  save.current = onSave;
+
+  const commit = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+    const next = pending.current;
+    if (next === null) return;
+    pending.current = null;
+    const request = generation.current;
+    void save.current(next).finally(() => {
+      if (request === generation.current) setDraft(null);
+    });
+  };
+
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    const lastValue = pending.current;
+    if (lastValue !== null) void save.current(lastValue);
+    generation.current += 1;
+  }, []);
+
+  return (
+    <label className="set-row">
+      <span>{label}</span>
+      <span className="settings-range">
+        <input type="range" min={min} max={max} step={step} value={draft ?? value}
+          onBlur={commit}
+          onChange={(event) => {
+            const next = event.currentTarget.valueAsNumber;
+            setDraft(next);
+            pending.current = next;
+            generation.current += 1;
+            if (timer.current !== null) window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(commit, 140);
+          }}
+        />
+        <output>{display(draft ?? value)}</output>
+      </span>
+    </label>
   );
 }
 
@@ -497,7 +548,7 @@ export function WidgetCard(props: {
         <h2>{CATALOG.find((c) => c.kind === widget.kind)?.name || widget.kind}</h2>
         <button className="x" aria-label="Close panel" onClick={onClose}>×</button>
       </div>
-      <CardBody key={widget.id} widget={widget} config={config} snap={snap} apps={apps} onPatch={onPatch} onCall={onCall} onClose={onClose} />
+      <CardBody key={widget.id} widget={widget} config={config} snap={snap} onPatch={onPatch} onCall={onCall} onClose={onClose} />
     </section>
   );
 }
@@ -825,12 +876,11 @@ function CardBody(props: {
   widget: Widget;
   config: Config;
   snap: Snapshot;
-  apps: Map<string, AppEntry>;
   onPatch: SavePatch;
   onCall: Call;
   onClose: () => void;
 }) {
-  const { widget, config, snap, apps, onPatch, onCall, onClose } = props;
+  const { widget, config, snap, onPatch, onCall, onClose } = props;
   const [text, setText] = useState("");
   const [wallpapers, setWallpapers] = useState<WallpaperItem[] | null>(null);
 
@@ -1128,62 +1178,32 @@ function CardBody(props: {
     );
   }
 
+  if (widget.kind === "commands") {
+    const actions = [
+      { label: "Open Spotlight", command: "show_spotlight" },
+      { label: "Toggle dark or light mode", command: "toggle_theme" },
+      { label: "Take a screenshot", command: "screenshot", args: { mode: "screen" } },
+      { label: "Show desktop", command: "show_desktop" },
+      { label: "Lock screen", command: "lock_screen" },
+      { label: "Empty Recycle Bin", command: "empty_recycle" },
+      { label: "Open Task Manager", command: "open_task_manager" },
+    ];
+    return (
+      <div className="list">
+        {actions.map(({ label, command, args }) => (
+          <button type="button" key={command} onClick={async () => {
+            if (await onCall(command, args)) onClose();
+          }}>{label}</button>
+        ))}
+      </div>
+    );
+  }
+
   if (widget.kind === "search") {
     return (
       <form onSubmit={async (event) => { event.preventDefault(); if (text.trim() && await onCall("search", { query: text })) onClose(); }}>
         <input className="field" autoFocus placeholder="Search web or open C:\path…" value={text} onChange={(e) => setText(e.target.value)} />
       </form>
-    );
-  }
-
-  if (widget.kind === "commands") {
-    const matches = [...apps.values()].filter((a) => a.name.toLowerCase().includes(text.toLowerCase())).slice(0, 6);
-    const trimmed = text.trim();
-    const calcResult = calculate(trimmed);
-    const sysCmds = [
-      { key: "theme", label: "Toggle Dark / Light Mode", run: () => onCall("toggle_theme") },
-      { key: "screenshot", label: "Take Screenshot", run: () => onCall("screenshot", { mode: "screen" }) },
-      { key: "desktop", label: "Show Desktop", run: () => onCall("show_desktop") },
-      { key: "lock", label: "Lock Screen", run: () => onCall("lock_screen") },
-      { key: "trash", label: "Empty Trash", run: () => onCall("empty_recycle") },
-      { key: "taskmgr", label: "Open Activity / Task Manager", run: () => onCall("open_task_manager") },
-    ].filter((c) => !trimmed || c.key.includes(trimmed.toLowerCase()) || c.label.toLowerCase().includes(trimmed.toLowerCase()));
-
-    return (
-      <div>
-        <input
-          className="field"
-          autoFocus
-          placeholder="Spotlight: app, math (24*60), lock, theme, screenshot…"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={async (event) => {
-            if (event.key !== "Enter" || !trimmed || calcResult != null) return;
-            const success = matches[0]
-              ? await onCall("launch_app", { id: matches[0].id })
-              : sysCmds[0] ? await sysCmds[0].run() : await onCall("search", { query: trimmed });
-            if (success) onClose();
-          }}
-        />
-        {calcResult != null && <div className="spotlight-calc">= {calcResult}</div>}
-        <div className="list" style={{ marginTop: 8 }}>
-          {matches.map((a) => (
-            <button key={a.id} onClick={async () => { if (await onCall("launch_app", { id: a.id })) onClose(); }}>
-              <span className="row">
-                <span className="mini-pack-icon"><AppIcon app={a} pack={config.iconPack} squircleWrap={config.squircleWrap} customIcons={config.customIcons} /></span>
-                <span>{a.name}</span>
-              </span>
-              <span className="tiny">App</span>
-            </button>
-          ))}
-          {sysCmds.slice(0, 4).map((c) => (
-            <button key={c.key} onClick={async () => { if (await c.run()) onClose(); }}>
-              <span>{c.label}</span>
-              <span className="tiny">Action</span>
-            </button>
-          ))}
-        </div>
-      </div>
     );
   }
 

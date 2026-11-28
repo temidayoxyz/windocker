@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.5.0
+
+Windocker 1.5 introduces dedicated setup and Settings windows, plus a keyboard launcher for Windows.
+
+### Added
+
+- Guided first-run setup for the Windows taskbar and startup preferences. The Windows taskbar stays as it is by default, and launching at sign-in is opt-in.
+- A separate Settings window with a live dock appearance preview and controls for pausing, resuming, and quitting the dock.
+- Spotlight for installed apps, Windows actions, calculations, and web searches. Open it from the tray or press **Ctrl+Alt+Space**. Windocker tries **Ctrl+Shift+Space** if the first shortcut is in use.
+
+### Fixed
+
+- The dock activates after setup completes. Pausing or quitting restores the Windows taskbar.
+- Settings, Spotlight, and secondary docks open without blocking the Windows webview event loop. Display changes reconcile dock windows with the selected monitor mode.
+- The installer asks you to quit Windocker before upgrading or uninstalling so it can restore the taskbar and finish saving.
+
+### Verification and known limits
+
+Installed checks covered setup, activation, Spotlight, pause and resume, restart, upgrade, uninstall, and taskbar restoration. Extended mode was verified with two displays at 125% and 100% scaling. Duplicate mode has automated coverage. Live Duplicate mode and monitor reconnection still need hardware verification.
+
 ## 1.4.1
 
 Windocker 1.4.1 improves dock, taskbar, and settings reliability on Windows 10 and Windows 11.

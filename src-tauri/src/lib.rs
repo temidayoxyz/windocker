@@ -1,6 +1,8 @@
 mod apps;
 mod config;
 mod credentials;
+mod hotkey;
+mod lifecycle;
 mod model;
 mod native_wifi;
 mod services;
@@ -57,6 +59,8 @@ struct Remote {
 struct Placement {
     css_w: f64,
     css_h: f64,
+    display_ready: bool,
+    render_ready: bool,
     collapsed: bool,
     fullscreen: bool,
     scale: f64,
@@ -78,6 +82,8 @@ impl Default for Placement {
         Self {
             css_w: 960.0,
             css_h: 112.0,
+            display_ready: false,
+            render_ready: false,
             collapsed: false,
             fullscreen: false,
             scale: 1.0,
@@ -105,7 +111,11 @@ struct Core {
     placements: Mutex<HashMap<String, Placement>>,
     monitor_sig: Mutex<String>,
     desired_docks: Mutex<HashSet<String>>,
+    monitor_sync_needed: AtomicBool,
     running: AtomicBool,
+    paused: AtomicBool,
+    panels: Mutex<()>,
+    shortcut: Mutex<Option<hotkey::Hotkey>>,
     last_foreground: Mutex<Option<(i64, u32)>>,
     startup_registration: Mutex<()>,
 }
@@ -145,30 +155,11 @@ fn show_primary_dock(app: &AppHandle) {
     }
 }
 
-fn reveal_settings(app: &AppHandle) -> Result<(), String> {
-    let window = app
-        .get_webview_window("main")
-        .ok_or("The primary dock is unavailable.")?;
-    if let Some(core) = app.try_state::<Arc<Core>>() {
-        if let Some(placement) = core
-            .placements
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .get_mut("main")
-        {
-            placement.collapsed = false;
-            placement.panel_open = true;
-        }
-        place(&core, &window);
-    }
-    window.show().map_err(|error| error.to_string())?;
-    window.set_focus().map_err(|error| error.to_string())?;
-    core_event(&window, "open-settings", ()).map_err(|error| error.to_string())
-}
-
 #[tauri::command]
-fn open_settings(app: AppHandle) -> Result<(), String> {
-    reveal_settings(&app)
+async fn open_settings(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || lifecycle::open_control(&app))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 fn now_ms() -> i64 {
@@ -552,7 +543,12 @@ fn place(core: &Core, window: &WebviewWindow) {
     }
     placement.monitor = native_monitor;
     placement.scale = scale;
-    let system_taskbar_untouched = !cfg.first_launch_complete || cfg.taskbar_mode == "untouched";
+    let dock_active = cfg.first_launch_complete
+        && core.running.load(Ordering::Acquire)
+        && !core.paused.load(Ordering::Acquire);
+    let should_show = dock_active && placement.display_ready && !placement.fullscreen;
+    let system_taskbar_untouched =
+        !dock_active || !placement.render_ready || cfg.taskbar_mode == "untouched";
     let (left, top, usable_w, usable_h) = if system_taskbar_untouched {
         (
             work.position.x,
@@ -597,14 +593,13 @@ fn place(core: &Core, window: &WebviewWindow) {
     placement.last_window_bounds = bounds;
     let physical_bounds = (x, y, width, height);
     let move_window = placement.applied_bounds != Some(physical_bounds);
-    placement.applied_bounds = if fullscreen {
-        None
-    } else {
-        Some(physical_bounds)
-    };
+    placement.applied_bounds = should_show.then_some(physical_bounds);
     drop(placements);
 
-    if fullscreen {
+    if send_metrics {
+        let _ = core_event(window, "monitor", metrics);
+    }
+    if !should_show {
         clear_preview_for(core, window.label());
         let _ = window.hide();
         return;
@@ -633,9 +628,6 @@ fn place(core: &Core, window: &WebviewWindow) {
     } else {
         let _ = window.set_size(tauri::PhysicalSize::new(width as u32, height as u32));
         let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
-    }
-    if send_metrics {
-        let _ = core_event(window, "monitor", metrics);
     }
 }
 
@@ -675,26 +667,37 @@ fn update_config(
 
 fn apply_taskbar(core: &Core) {
     let cfg = core.store.snapshot_config();
-    if cfg.first_launch_complete {
+    let main_rendered = core
+        .placements
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .get("main")
+        .is_some_and(|placement| placement.render_ready);
+    if cfg.first_launch_complete
+        && main_rendered
+        && core.running.load(Ordering::Acquire)
+        && !core.paused.load(Ordering::Acquire)
+    {
         shell::apply_taskbar(TaskbarMode::parse(&cfg.taskbar_mode));
+    } else {
+        shell::restore_taskbar();
     }
 }
 
 pub fn run() {
     let application = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_primary_dock(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|arg| arg == "--autostart") {
+                lifecycle::restore_or_reveal(app);
+            }
         }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec![]),
+            Some(vec!["--autostart"]),
         ))
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let dir = app
-                .path()
-                .app_config_dir()
-                .unwrap_or_else(|_| std::env::temp_dir().join("Windocker"));
+            let dir = app.path().app_config_dir()?;
             let store = Store::open(dir.clone()).map_err(std::io::Error::other)?;
             if !store.path.exists() {
                 let guess = services::default_city_for_timezone();
@@ -736,17 +739,24 @@ pub fn run() {
                 placements: Mutex::new(HashMap::from([("main".to_string(), Placement::default())])),
                 monitor_sig: Mutex::new(String::new()),
                 desired_docks: Mutex::new(HashSet::new()),
+                monitor_sync_needed: AtomicBool::new(true),
                 running: AtomicBool::new(true),
+                paused: AtomicBool::new(false),
+                panels: Mutex::new(()),
+                shortcut: Mutex::new(None),
                 last_foreground: Mutex::new(None),
                 startup_registration: Mutex::new(()),
             });
             app.manage(core.clone());
+            *core
+                .shortcut
+                .lock()
+                .unwrap_or_else(|error| error.into_inner()) = hotkey::Hotkey::start(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
                 apply_visuals(&core, &window);
                 place(&core, &window);
             }
-            sync_monitors(app.handle(), &core);
             let fallback_icon = [10u8, 132, 255, 255].repeat(16 * 16);
             let tray_icon = app
                 .default_window_icon()
@@ -754,29 +764,50 @@ pub fn run() {
                 .unwrap_or_else(|| tauri::image::Image::new(&fallback_icon, 16, 16));
             let show =
                 tauri::menu::MenuItem::with_id(app, "show", "Show dock", true, None::<&str>)?;
+            let pause =
+                tauri::menu::MenuItem::with_id(app, "pause", "Pause dock", true, None::<&str>)?;
+            let spotlight =
+                tauri::menu::MenuItem::with_id(app, "spotlight", "Spotlight", true, None::<&str>)?;
             let settings =
                 tauri::menu::MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+            let separator = tauri::menu::PredefinedMenuItem::separator(app)?;
             let quit =
                 tauri::menu::MenuItem::with_id(app, "quit", "Quit Windocker", true, None::<&str>)?;
-            let menu = tauri::menu::Menu::with_items(app, &[&show, &settings, &quit])?;
-            let _ = tauri::tray::TrayIconBuilder::new()
+            let menu = tauri::menu::Menu::with_items(
+                app,
+                &[&show, &pause, &spotlight, &settings, &separator, &quit],
+            )?;
+            let _ = tauri::tray::TrayIconBuilder::with_id("windocker")
                 .icon(tray_icon)
                 .tooltip("Windocker")
                 .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_tray_icon_event(|tray, event| {
+                    if let tauri::tray::TrayIconEvent::Click {
+                        button: tauri::tray::MouseButton::Left,
+                        button_state: tauri::tray::MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        lifecycle::restore_or_reveal(tray.app_handle());
+                    }
+                })
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => show_primary_dock(app),
+                    "show" => lifecycle::restore_or_reveal(app),
+                    "pause" => {
+                        if let Some(core) = app.try_state::<Arc<Core>>() {
+                            lifecycle::change_pause(app, &core, true);
+                        }
+                    }
+                    "spotlight" => {
+                        lifecycle::open_background(app, |app| {
+                            lifecycle::open_spotlight(app, false)
+                        });
+                    }
                     "settings" => {
-                        let _ = reveal_settings(app);
+                        lifecycle::open_background(app, lifecycle::open_control);
                     }
-                    "quit" => {
-                        for win in dock_windows(app) {
-                            let _ = win.hide();
-                        }
-                        if let Some(state) = app.try_state::<Arc<Core>>() {
-                            state.running.store(false, Ordering::SeqCst);
-                        }
-                        app.exit(0);
-                    }
+                    "quit" => lifecycle::request_quit(app),
                     _ => {}
                 })
                 .build(app)?;
@@ -852,7 +883,9 @@ pub fn run() {
             std::thread::spawn(move || poll(poll_handle, poll_core));
             start_native_snapshots(app.handle().clone(), core.clone());
             start_remote_workers(&core);
-            apply_taskbar(&core);
+            if !core.store.snapshot_config().first_launch_complete {
+                lifecycle::open_background(app.handle(), lifecycle::open_control);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -876,23 +909,30 @@ pub fn run() {
                 }
             }
 
+            let app = window.app_handle();
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" {
+                let incomplete_setup = window.label() == lifecycle::CONTROL
+                    && app
+                        .try_state::<Arc<Core>>()
+                        .is_some_and(|core| !core.store.snapshot_config().first_launch_complete);
+                if window.label() == "main" || incomplete_setup {
                     api.prevent_close();
-                    let app = window.app_handle();
-                    for win in dock_windows(app) {
-                        let _ = win.hide();
-                    }
-                    if let Some(state) = app.try_state::<Arc<Core>>() {
-                        state.running.store(false, Ordering::SeqCst);
-                    }
-                    app.exit(0);
+                    lifecycle::request_quit(app);
                 }
+            }
+            if matches!(event, tauri::WindowEvent::Focused(false))
+                && window.label() == lifecycle::SPOTLIGHT
+            {
+                let _ = window.hide();
             }
         })
         .invoke_handler(tauri::generate_handler![
             bootstrap,
             open_settings,
+            lifecycle::auxiliary_ready,
+            lifecycle::close_auxiliary,
+            lifecycle::set_dock_paused,
+            lifecycle::show_spotlight,
             patch_config,
             timer_action,
             fit_window,
@@ -976,14 +1016,18 @@ pub fn run() {
     };
     app.run(|app, event| {
         if let tauri::RunEvent::Exit = event {
+            shell::restore_taskbar();
             if let Some(core) = app.try_state::<Arc<Core>>() {
                 core.running.store(false, Ordering::SeqCst);
+                core.shortcut
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner())
+                    .take();
                 core.screen
                     .lock()
                     .unwrap_or_else(|error| error.into_inner())
                     .save();
             }
-            shell::restore_taskbar();
         }
     });
 }
@@ -1214,6 +1258,11 @@ fn poll(app: AppHandle, core: Arc<Core>) {
     while core.running.load(Ordering::Acquire) {
         tick = tick.wrapping_add(1);
         let cfg = core.store.snapshot_config();
+        if !cfg.first_launch_complete {
+            last_sample = Instant::now();
+            std::thread::sleep(Duration::from_millis(200));
+            continue;
+        }
         let fs_monitor = shell::foreground_fullscreen_monitor();
         let foreground = shell::foreground_hwnd();
         if let Some(pid) =
@@ -1270,7 +1319,8 @@ fn poll(app: AppHandle, core: Arc<Core>) {
             }
         }
 
-        if tick.is_multiple_of(6) {
+        let monitor_sync_needed = core.monitor_sync_needed.swap(false, Ordering::AcqRel);
+        if monitor_sync_needed || tick.is_multiple_of(6) {
             let actual_docks: HashSet<_> = windows
                 .iter()
                 .filter(|window| window.label() != "main")
@@ -1290,20 +1340,15 @@ fn poll(app: AppHandle, core: Arc<Core>) {
                             .lock()
                             .unwrap_or_else(|error| error.into_inner())
             });
-            if changed || pending_reconciliation {
-                let app = app.clone();
-                let worker_app = app.clone();
-                let core = core.clone();
-                let _ = app.run_on_main_thread(move || {
-                    if !core.running.load(Ordering::Acquire) {
-                        return;
-                    }
-                    sync_monitors(&worker_app, &core);
-                    for window in dock_windows(&worker_app) {
-                        apply_visuals(&core, &window);
-                        place(&core, &window);
-                    }
-                });
+            if (monitor_sync_needed || changed || pending_reconciliation)
+                && core.running.load(Ordering::Acquire)
+            {
+                // Reconcile on the polling thread so creation cannot block the WebView2 event loop.
+                sync_monitors(&app, &core);
+                for window in dock_windows(&app) {
+                    apply_visuals(&core, &window);
+                    place(&core, &window);
+                }
             }
         }
         if need_place {
@@ -1362,7 +1407,12 @@ fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
                 .clone();
-            if placements.values().any(|placement| !placement.fullscreen) {
+            if cfg.first_launch_complete
+                && !core.paused.load(Ordering::Acquire)
+                && placements
+                    .values()
+                    .any(|placement| placement.render_ready && !placement.fullscreen)
+            {
                 let audio = shell::Audio::open().ok();
                 let snapshot = build_snapshot(&core, &mut metrics, &cfg, audio.as_ref());
                 let want_brightness = cfg.widgets.iter().any(|widget| widget.kind == "brightness");
@@ -1371,7 +1421,7 @@ fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
                     let Some(placement) = placements.get(window.label()) else {
                         continue;
                     };
-                    if placement.fullscreen {
+                    if !placement.render_ready || placement.fullscreen {
                         continue;
                     }
                     let mut snapshot = snapshot.clone();
@@ -1456,6 +1506,9 @@ fn stale(stamp: Option<Instant>, seconds: u64) -> bool {
 
 fn refresh_remote(core: &Core, service: &str) {
     let cfg = core.store.snapshot_config();
+    if !cfg.first_launch_complete {
+        return;
+    }
     let active = kinds(&cfg);
     let lock = || {
         core.remote
@@ -1801,7 +1854,8 @@ fn find_app(core: &Core, id: &str) -> Option<AppEntry> {
 fn bootstrap(window: WebviewWindow, core: State<Arc<Core>>) -> serde_json::Value {
     serde_json::json!({
         "config": core.store.snapshot_config().as_ref(),
-        "catalog": catalog_payload(&core),
+        "catalog": if window.label() == lifecycle::CONTROL { Vec::new() } else { catalog_payload(&core) },
+        "runtime": lifecycle::runtime_state(&core),
         "monitor": core.placements.lock().unwrap_or_else(|error| error.into_inner()).get(window.label()).map(monitor_metrics),
     })
 }
@@ -1813,12 +1867,17 @@ fn patch_config(
     core: State<Arc<Core>>,
     patch: Patch,
 ) -> Result<Config, String> {
-    if window.label() != "main"
+    if patch.first_launch_complete.is_some()
+        && (window.label() != lifecycle::CONTROL || patch.first_launch_complete != Some(true))
+    {
+        return Err("Finish setup in the Windocker setup window.".into());
+    }
+    if !matches!(window.label(), "main" | lifecycle::CONTROL)
         && (patch.github_token.is_some()
             || patch.deepseek_key.is_some()
             || patch.ical_url.is_some())
     {
-        return Err("Open System Settings on the primary dock to change credentials.".into());
+        return Err("Open Windocker Settings to change credentials.".into());
     }
     let registration = patch.launch_at_startup.map(|_| {
         core.startup_registration
@@ -1872,7 +1931,7 @@ fn patch_config(
     if cfg.display_mode != previous.display_mode
         || cfg.first_launch_complete != previous.first_launch_complete
     {
-        sync_monitors(&app, &core);
+        core.monitor_sync_needed.store(true, Ordering::Release);
     }
     for win in dock_windows(&app) {
         if cfg.style != previous.style || cfg.native_blur != previous.native_blur {
@@ -1917,19 +1976,43 @@ fn set_panel_activity(
 }
 
 #[tauri::command]
-fn fit_window(window: WebviewWindow, core: State<Arc<Core>>, width: f64, height: f64) {
-    {
-        let mut placements = core.placements.lock().unwrap_or_else(|e| e.into_inner());
+fn fit_window(
+    window: WebviewWindow,
+    core: State<Arc<Core>>,
+    width: f64,
+    height: f64,
+    ready: Option<bool>,
+) {
+    if !width.is_finite() || !height.is_finite() {
+        return;
+    }
+    let became_ready = {
+        let mut placements = core
+            .placements
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let placement = placements.entry(window.label().to_string()).or_default();
+        let ready = ready.unwrap_or(true);
+        let changed = !placement.display_ready || placement.render_ready != ready;
         let next_w = width.clamp(40.0, 4000.0);
         let next_h = height.clamp(24.0, 1200.0);
-        if (next_w - placement.css_w).abs() < 4.0 && (next_h - placement.css_h).abs() < 4.0 {
+        if !changed
+            && (next_w - placement.css_w).abs() < 4.0
+            && (next_h - placement.css_h).abs() < 4.0
+        {
             return;
         }
+        let became_ready = !placement.render_ready && ready;
+        placement.display_ready = true;
+        placement.render_ready = ready;
         placement.css_w = next_w;
         placement.css_h = next_h;
-    }
+        became_ready
+    };
     place(&core, &window);
+    if became_ready && window.label() == "main" {
+        apply_taskbar(&core);
+    }
 }
 
 #[tauri::command]
@@ -2667,14 +2750,15 @@ async fn empty_recycle() -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn search(query: String) -> Result<(), String> {
+async fn search(window: WebviewWindow, query: String) -> Result<(), String> {
+    let allow_local_path = window.label() != lifecycle::SPOTLIGHT;
     tauri::async_runtime::spawn_blocking(move || {
         let query = query.trim();
         if query.is_empty() {
             return Ok(());
         }
         let path = std::path::Path::new(query);
-        if path.is_absolute() && path.exists() {
+        if allow_local_path && path.is_absolute() && path.exists() {
             shell::open_path(query)
         } else {
             let mut url =
@@ -2892,12 +2976,8 @@ fn delete_event(app: AppHandle, core: State<Arc<Core>>, id: String) -> Result<Co
 }
 
 #[tauri::command]
-fn quit(app: AppHandle, core: State<Arc<Core>>) {
-    for win in dock_windows(&app) {
-        let _ = win.hide();
-    }
-    core.running.store(false, Ordering::SeqCst);
-    app.exit(0);
+fn quit(app: AppHandle) {
+    lifecycle::request_quit(&app);
 }
 
 #[tauri::command]
