@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- Added the Windows bridge to the dock menu and Widget Gallery. Read Windows notifications on request and open the system tray controls that Explorer exposes.
+- Adopted the interlocking-bracket icon and the royal-blue and mint palette across setup, Settings, Spotlight, and the Windows bridge.
+
 ## 1.5.1
 
 ### Fixed

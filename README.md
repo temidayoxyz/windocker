@@ -18,6 +18,8 @@ Right-click the bar for Widgets, Settings, moving the dock, and Quit.
 
 Open **Spotlight** from the system tray or press **Ctrl+Alt+Space** to find installed apps, run Windows commands, or calculate. If that shortcut is taken, Windocker tries **Ctrl+Shift+Space**. Settings shows the active shortcut.
 
+Open **Windows Notifications & Tray** from the dock menu or add its tile from the Widget Gallery. The panel reads notifications on request when Windows grants access. System tray entries open the native controls that Windows exposes. [Windocker brand guidelines](docs/brand-guidelines.md)
+
 Use **Pause dock** from the tray or Settings to hide the dock and restore the taskbar temporarily. Choose **Show dock** to resume it.
 
 - Click a pinned app to launch it. Click it again to switch to it, or to minimize it if it is already in front.
