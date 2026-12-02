@@ -631,7 +631,7 @@ input, textarea { user-select: text; }
   font-size: 12.5px;
 }
 .list button:hover, .menu button:hover { background: rgba(127, 127, 127, 0.16); }
-.menu button:hover:not(.danger) { background: var(--accent); color: #fff; }
+.menu button:hover:not(.danger) { background: color-mix(in srgb, var(--accent) 28%, var(--card)); color: var(--text); }
 
 .field, textarea {
   width: 100%;

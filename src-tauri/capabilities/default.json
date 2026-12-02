@@ -12,6 +12,7 @@
     "allow-bootstrap",
     "allow-open-settings",
     "allow-show-spotlight",
+    "allow-show-windows-bridge",
     "allow-patch-config",
     "allow-timer-action",
     "allow-fit-window",

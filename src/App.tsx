@@ -368,6 +368,15 @@ export default function App() {
     call("reorder_widgets", { ids });
   };
 
+  const openWidget = (id: string, kind: string, toggle: boolean) => {
+    if (kind === "windows-bridge") {
+      setPanel(null);
+      void call("show_windows_bridge");
+      return;
+    }
+    setPanel((current) => toggle && current === id ? null : id);
+  };
+
   return (
     <div
       ref={stageRef}
@@ -383,6 +392,7 @@ export default function App() {
           { label: "Widget Gallery…", run: () => setPanel("picker") },
           { label: "Launchpad…", run: () => setPanel("launchpad") },
           { label: "Spotlight…", run: () => call("show_spotlight") },
+          { label: "Windows Notifications & Tray…", run: () => call("show_windows_bridge") },
           {
             label: config.edge === "bottom" ? "Move Dock to Top" : "Move Dock to Bottom",
             run: () => call("patch_config", { patch: { edge: config.edge === "bottom" ? "top" : "bottom" } }),
@@ -484,10 +494,10 @@ export default function App() {
             snap={snap}
             apps={apps}
             netHistory={netHistory}
-            onOpen={() => setPanel((cur) => (cur === widget.id ? null : widget.id))}
+            onOpen={() => openWidget(widget.id, widget.kind, true)}
             onMenu={(event) =>
               onMenu(event, [
-                { label: "Configure / Open", run: () => setPanel(widget.id) },
+                { label: "Configure / Open", run: () => openWidget(widget.id, widget.kind, false) },
                 { label: "Move Left", run: () => moveWidget(widget.id, -1) },
                 { label: "Move Right", run: () => moveWidget(widget.id, 1) },
                 { label: "Widget Gallery…", run: () => setPanel("picker") },

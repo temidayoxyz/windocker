@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
+import brandMark from "../../src-tauri/icons/64x64.png";
 import { MAC_ICON_KEYS, MacPackGlyph, SfSymbol, WeatherGlyph } from "../icons/MacIcons";
 import {
   ACCENT_PRESETS,
@@ -155,7 +156,7 @@ export function Settings(props: {
   return (
     <section className="settings-workspace" aria-labelledby="settings-title">
       <aside className="settings-sidebar">
-        <div className="settings-identity"><span className="settings-mark" aria-hidden="true"><SfSymbol name="grid" size={17} /></span>Windocker</div>
+        <div className="settings-identity"><img className="settings-mark" src={brandMark} alt="" width={36} height={36} />Windocker</div>
         <nav className="settings-nav" aria-label="Settings sections">
           {sections.map((section) => (
             <button key={section.id} type="button" aria-current={tab === section.id ? "page" : undefined} onClick={() => setTab(section.id)}>

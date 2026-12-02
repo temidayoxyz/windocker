@@ -3,12 +3,14 @@ import ReactDOM from "react-dom/client";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import App from "./App";
 import { DesktopPanel } from "./components/DesktopPanel";
+import { WindowsBridge } from "./components/WindowsBridge";
+import "./brand.css";
 import "./styles.css";
 
 const view = getCurrentWebviewWindow().label;
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    {view === "control" || view === "spotlight" ? <DesktopPanel view={view} /> : <App />}
+    {view === "windows-bridge" ? <WindowsBridge /> : view === "control" || view === "spotlight" ? <DesktopPanel view={view} /> : <App />}
   </React.StrictMode>,
 );

@@ -7,6 +7,7 @@ use super::{clear_preview_for, core_event, dock_windows, place, shell, Core};
 
 pub(crate) const CONTROL: &str = "control";
 pub(crate) const SPOTLIGHT: &str = "spotlight";
+pub(crate) const WINDOWS_BRIDGE: &str = "windows-bridge";
 
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -187,7 +188,7 @@ pub(crate) fn request_quit(app: &AppHandle) {
 
 #[tauri::command]
 pub(crate) fn auxiliary_ready(window: WebviewWindow) -> Result<(), String> {
-    if !matches!(window.label(), CONTROL | SPOTLIGHT) {
+    if !matches!(window.label(), CONTROL | SPOTLIGHT | WINDOWS_BRIDGE) {
         return Err("This window cannot be activated as a panel.".into());
     }
     focus(&window)
@@ -196,7 +197,7 @@ pub(crate) fn auxiliary_ready(window: WebviewWindow) -> Result<(), String> {
 #[tauri::command]
 pub(crate) fn close_auxiliary(window: WebviewWindow) -> Result<(), String> {
     match window.label() {
-        CONTROL => window.close(),
+        CONTROL | WINDOWS_BRIDGE => window.close(),
         SPOTLIGHT => window.hide(),
         _ => return Err("This window cannot be closed as a panel.".into()),
     }
@@ -218,4 +219,43 @@ pub(crate) async fn show_spotlight(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || open_spotlight(&app, false))
         .await
         .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn show_windows_bridge(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let core = app.state::<Arc<Core>>();
+        let _panels = core
+            .panels
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if !core.running.load(Ordering::Acquire)
+            || !core.store.snapshot_config().first_launch_complete
+        {
+            return Ok(());
+        }
+        if let Some(window) = app.get_webview_window(WINDOWS_BRIDGE) {
+            return if window.is_visible().map_err(|error| error.to_string())? {
+                focus(&window)
+            } else {
+                Ok(())
+            };
+        }
+        tauri::WebviewWindowBuilder::new(
+            &app,
+            WINDOWS_BRIDGE,
+            tauri::WebviewUrl::App("index.html".into()),
+        )
+        .title("Windocker Windows bridge")
+        .center()
+        .inner_size(560.0, 530.0)
+        .min_inner_size(360.0, 370.0)
+        .background_color(tauri::window::Color(16, 21, 38, 255))
+        .visible(false)
+        .build()
+        .map(|_| ())
+        .map_err(|error| format!("Windocker could not open the Windows bridge: {error}"))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
