@@ -190,6 +190,15 @@ export function Tile(props: {
     return <div className="dock-divider" onContextMenu={onMenu} title="Divider" />;
   }
 
+  if (widget.kind === "windows-bridge") {
+    return (
+      <button {...common} className="tile cmd-pill windows-bridge-tile" type="button" aria-haspopup="dialog">
+        <SfSymbol name="bell" size={15} />
+        <span className="tiny">Notifications &amp; tray</span>
+      </button>
+    );
+  }
+
   if (widget.kind === "launchpad") {
     return (
       <button

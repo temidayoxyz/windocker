@@ -2082,6 +2082,7 @@ fn add_widget(app: AppHandle, core: State<Arc<Core>>, kind: String) -> Result<Co
         "now-playing",
         "brightness",
         "quick",
+        "windows-bridge",
         "clock",
         "flip-clock",
         "analog-clock",

@@ -266,6 +266,7 @@ export const CATALOG: CatalogItem[] = [
   { kind: "battery", name: "Battery Wave", category: "System", blurb: "Liquid wave or squircle charge indicator." },
   { kind: "brightness", name: "Brightness", category: "System", blurb: "Inline macOS Control Center brightness slider." },
   { kind: "quick", name: "Control Center", category: "System", blurb: "Wi-Fi, Bluetooth, Dark Mode & Focus/Toasts pills." },
+  { kind: "windows-bridge", name: "Windows Notifications & Tray", category: "System", blurb: "Read notifications and open available Windows tray controls." },
   { kind: "volume", name: "Audio & Volume", category: "Media", blurb: "Active audio device name, mute & inline slider." },
   { kind: "mic", name: "Microphone", category: "Media", blurb: "Instant system microphone mute toggle." },
   { kind: "now-playing", name: "Now Playing", category: "Media", blurb: "Live Windows media session with inline play/skip." },

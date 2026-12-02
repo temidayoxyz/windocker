@@ -368,6 +368,15 @@ export default function App() {
     call("reorder_widgets", { ids });
   };
 
+  const openWidget = (id: string, kind: string, toggle: boolean) => {
+    if (kind === "windows-bridge") {
+      setPanel(null);
+      void call("show_windows_bridge");
+      return;
+    }
+    setPanel((current) => toggle && current === id ? null : id);
+  };
+
   return (
     <div
       ref={stageRef}
@@ -485,10 +494,10 @@ export default function App() {
             snap={snap}
             apps={apps}
             netHistory={netHistory}
-            onOpen={() => setPanel((cur) => (cur === widget.id ? null : widget.id))}
+            onOpen={() => openWidget(widget.id, widget.kind, true)}
             onMenu={(event) =>
               onMenu(event, [
-                { label: "Configure / Open", run: () => setPanel(widget.id) },
+                { label: "Configure / Open", run: () => openWidget(widget.id, widget.kind, false) },
                 { label: "Move Left", run: () => moveWidget(widget.id, -1) },
                 { label: "Move Right", run: () => moveWidget(widget.id, 1) },
                 { label: "Widget Gallery…", run: () => setPanel("picker") },
