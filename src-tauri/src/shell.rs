@@ -1069,8 +1069,9 @@ fn dib_from_dc(
         if lines != height {
             return None;
         }
-        let all_zero_alpha = !force_opaque && pixels.chunks_exact(4).all(|px| px[3] == 0);
-        for px in pixels.chunks_exact_mut(4) {
+        let (rgba, _) = pixels.as_chunks_mut::<4>();
+        let all_zero_alpha = !force_opaque && rgba.iter().all(|px| px[3] == 0);
+        for px in rgba {
             px.swap(0, 2);
             if force_opaque || all_zero_alpha {
                 px[3] = 255;
