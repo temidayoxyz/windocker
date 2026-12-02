@@ -312,6 +312,8 @@ export const ICON_PACKS: { id: IconPack; name: string; desc: string }[] = [
 ];
 
 export const ACCENT_PRESETS = [
+  "#0019d5",
+  "#3bf7b8",
   "#0a84ff",
   "#5e5ce6",
   "#bf5af2",
