@@ -10,6 +10,8 @@ fn main() {
             "show_windows_bridge",
             "read_windows_notifications",
             "request_windows_notification_access",
+            "read_windows_tray",
+            "open_windows_tray_item",
             "patch_config",
             "timer_action",
             "fit_window",

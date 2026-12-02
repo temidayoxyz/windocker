@@ -9,6 +9,7 @@ mod services;
 mod shell;
 mod system;
 mod windows_notifications;
+mod windows_tray;
 
 use chrono::Timelike;
 use std::collections::{HashMap, HashSet};
@@ -954,6 +955,8 @@ pub fn run() {
             lifecycle::show_windows_bridge,
             windows_notifications::read_windows_notifications,
             windows_notifications::request_windows_notification_access,
+            windows_tray::read_windows_tray,
+            windows_tray::open_windows_tray_item,
             patch_config,
             timer_action,
             fit_window,

@@ -32,7 +32,7 @@ test("every registered custom command belongs to an explicit window role", () =>
 
 test("Windows notification content is scoped to the bridge window", () => {
   assert.deepEqual(bridge.windows, ["windows-bridge"]);
-  for (const id of ["allow-read-windows-notifications", "allow-request-windows-notification-access"]) {
+  for (const id of ["allow-read-windows-notifications", "allow-request-windows-notification-access", "allow-read-windows-tray", "allow-open-windows-tray-item"]) {
     assert.ok(bridge.permissions.includes(id));
     assert.ok(roles.every((role) => !role.permissions.includes(id)));
   }

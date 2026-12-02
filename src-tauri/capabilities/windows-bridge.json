@@ -7,6 +7,8 @@
     "allow-auxiliary-ready",
     "allow-close-auxiliary",
     "allow-read-windows-notifications",
-    "allow-request-windows-notification-access"
+    "allow-request-windows-notification-access",
+    "allow-read-windows-tray",
+    "allow-open-windows-tray-item"
   ]
 }
