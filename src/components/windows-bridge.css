@@ -19,3 +19,12 @@
 .bridge-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--windocker-blue-light); font-size: 11px; margin: 0 0 5px; }
 .bridge-notification strong { font-size: 14px; }
 .bridge-notification p { margin: 5px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); white-space: pre-wrap; user-select: text; }
+.bridge-tabs { display: flex; gap: 4px; padding: 4px; margin: 0 0 20px; border-radius: 10px; background: var(--windocker-surface); }
+.bridge-tabs button { flex: 1; padding: 8px; min-height: 36px; border-radius: 7px; color: var(--muted); font-size: 13px; }
+.bridge-tabs button[aria-pressed="true"] { background: var(--windocker-selection); color: #fff; font-weight: 625; }
+.bridge-tray-list { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.bridge-tray-item { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 6px 9px; gap: 9px; text-align: left; border: 1px solid var(--windocker-border); border-radius: 9px; background: var(--windocker-surface); overflow-wrap: anywhere; font-size: 13px; }
+.bridge-tray-item:hover:enabled { background: var(--windocker-surface-hover); }
+.bridge-tray-item:disabled { cursor: default; }
+.bridge-tray-icon { display: grid; place-items: center; width: 29px; height: 29px; flex: none; background: var(--windocker-selection); color: var(--windocker-mint); border-radius: 7px; }
+.bridge-tray-detail { margin-left: auto; color: var(--muted); font-size: 11px; text-align: right; flex-shrink: 0; }

@@ -18,6 +18,13 @@ interface NotificationFeed {
   notices: Notice[];
 }
 
+interface TrayEntry {
+  id: string;
+  name: string;
+  canOpen: boolean;
+  kind: "clock" | "desktop" | "tray";
+}
+
 function NotificationList() {
   const [feed, setFeed] = useState<NotificationFeed | null>(null);
   const [loading, setLoading] = useState(false);
@@ -77,8 +84,67 @@ function NotificationList() {
   );
 }
 
+function TrayList() {
+  const [items, setItems] = useState<TrayEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [revision, refresh] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    invoke<TrayEntry[]>("read_windows_tray")
+      .then((data) => { if (active) setItems(data); })
+      .catch((failure) => { if (active) { setItems([]); setError(String(failure)); } })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [revision]);
+
+  const open = async (id: string) => {
+    setError(null);
+    setOpening(id);
+    try {
+      await invoke("open_windows_tray_item", { id });
+    } catch (failure) {
+      setError(String(failure));
+    } finally {
+      setOpening(null);
+    }
+  };
+
+  return (
+    <section className="bridge-section" aria-labelledby="tray-heading">
+      <div className="bridge-section-head">
+        <div>
+          <h2 id="tray-heading">System tray</h2>
+          <p>Open the tray controls that Windows makes available.</p>
+        </div>
+        <button className="bridge-action" type="button" disabled={loading || opening !== null}
+          onClick={() => refresh((previous) => previous + 1)}>{loading ? "Loading…" : "Refresh"}</button>
+      </div>
+      {error && <p role="alert" className="bridge-error">{error}</p>}
+      {!loading && items.length === 0 && !error && <p role="status" className="bridge-empty">Windows hasn’t exposed any tray items right now.</p>}
+      <ul className="bridge-tray-list" aria-busy={loading}>
+        {items.map((item) => (
+          <li key={item.id}>
+            <button type="button" className="bridge-tray-item" disabled={!item.canOpen || loading || opening !== null}
+              onClick={() => void open(item.id)}>
+              <span className="bridge-tray-icon"><SfSymbol name={item.kind === "clock" ? "clock" : item.kind === "desktop" ? "minimize" : "grid"} size={17} /></span>
+              <span>{item.name}</span>
+              <span className="bridge-tray-detail">{opening === item.id ? "Opening…" : item.canOpen ? <SfSymbol name="chevron" size={14} /> : "Read only"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function WindowsBridge() {
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"notifications" | "tray">("notifications");
   useEffect(() => {
     void invoke("auxiliary_ready").catch((failure) => setError(String(failure)));
   }, []);
@@ -94,7 +160,12 @@ export function WindowsBridge() {
         </button>
       </header>
       {error && <p role="alert" className="bridge-error">{error}</p>}
-      <NotificationList />
+      <nav className="bridge-tabs" aria-label="Windows bridge views">
+        <button type="button" aria-pressed={tab === "notifications"} onClick={() => setTab("notifications")}>Notifications</button>
+        <button type="button" aria-pressed={tab === "tray"} onClick={() => setTab("tray")}>System tray</button>
+      </nav>
+      <div hidden={tab !== "notifications"}><NotificationList /></div>
+      {tab === "tray" && <TrayList />}
     </main>
   );
 }
