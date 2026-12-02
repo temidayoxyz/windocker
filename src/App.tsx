@@ -383,6 +383,7 @@ export default function App() {
           { label: "Widget Gallery…", run: () => setPanel("picker") },
           { label: "Launchpad…", run: () => setPanel("launchpad") },
           { label: "Spotlight…", run: () => call("show_spotlight") },
+          { label: "Windows Notifications & Tray…", run: () => call("show_windows_bridge") },
           {
             label: config.edge === "bottom" ? "Move Dock to Top" : "Move Dock to Bottom",
             run: () => call("patch_config", { patch: { edge: config.edge === "bottom" ? "top" : "bottom" } }),
