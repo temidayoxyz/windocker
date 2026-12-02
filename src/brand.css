@@ -1,0 +1,13 @@
+:root {
+  --windocker-royal: #0019d5;
+  --windocker-mint: #3bf7b8;
+  --windocker-royal-hover: #1933ed;
+  --windocker-blue-light: #a5b4ff;
+  --windocker-ink: #101526;
+  --windocker-surface: #171f33;
+  --windocker-surface-hover: #232f4a;
+  --windocker-border: #354365;
+  --windocker-selection: #243777;
+  --windocker-action: var(--windocker-royal);
+  --windocker-focus: var(--windocker-mint);
+}
