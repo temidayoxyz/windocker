@@ -1,11 +1,11 @@
 .windocker-spotlight {
-  --spotlight-surface: #20232a;
-  --spotlight-field: #171a20;
+  --spotlight-surface: var(--windocker-surface);
+  --spotlight-field: var(--windocker-ink);
   --spotlight-text: #f7f7f9;
   --spotlight-muted: #b5b9c5;
-  --spotlight-line: #393e49;
-  --spotlight-accent: #91c9ff;
-  --spotlight-selected: #303f58;
+  --spotlight-line: var(--windocker-border);
+  --spotlight-accent: var(--windocker-focus);
+  --spotlight-selected: var(--windocker-selection);
   display: flex;
   flex-direction: column;
   height: 100dvh;
