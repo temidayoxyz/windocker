@@ -1,0 +1,21 @@
+.windows-bridge { padding: clamp(16px, 4vw, 28px); }
+.bridge-header { display: flex; align-items: center; gap: 11px; margin-bottom: 22px; }
+.bridge-header img { flex: none; }
+.bridge-header span { color: var(--windocker-mint); font-size: 12px; font-weight: 650; }
+.bridge-header h1 { margin: 2px 0 0; font-size: 23px; line-height: 1.15; letter-spacing: -.02em; }
+.bridge-close { margin-left: auto; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; }
+.bridge-close:hover { background: var(--windocker-surface-hover); }
+.bridge-section-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 10px; margin: 0 0 16px; }
+.bridge-section-head h2 { margin: 0; font-size: 17px; }
+.bridge-section-head p, .bridge-empty { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.bridge-section-head p { margin: 5px 0 0; }
+.bridge-action { border-radius: 8px; padding: 8px 13px; min-height: 36px; background: var(--windocker-action); color: #fff; font-size: 13px; font-weight: 620; }
+.bridge-action:hover:enabled { background: var(--windocker-royal-hover); }
+.bridge-action:disabled { opacity: .7; cursor: default; }
+.bridge-error, .bridge-empty { padding: 12px; background: var(--windocker-surface); border: 1px solid var(--windocker-border); border-radius: 9px; overflow-wrap: anywhere; }
+.bridge-error { color: #ffd1c7; font-size: 13px; }
+.bridge-notifications { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bridge-notification { padding: 12px; border: 1px solid var(--windocker-border); border-radius: 11px; background: var(--windocker-surface); overflow-wrap: anywhere; }
+.bridge-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--windocker-blue-light); font-size: 11px; margin: 0 0 5px; }
+.bridge-notification strong { font-size: 14px; }
+.bridge-notification p { margin: 5px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); white-space: pre-wrap; user-select: text; }
