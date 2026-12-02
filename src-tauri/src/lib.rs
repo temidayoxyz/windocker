@@ -8,6 +8,7 @@ mod native_wifi;
 mod services;
 mod shell;
 mod system;
+mod windows_notifications;
 
 use chrono::Timelike;
 use std::collections::{HashMap, HashSet};
@@ -950,6 +951,9 @@ pub fn run() {
             lifecycle::close_auxiliary,
             lifecycle::set_dock_paused,
             lifecycle::show_spotlight,
+            lifecycle::show_windows_bridge,
+            windows_notifications::read_windows_notifications,
+            windows_notifications::request_windows_notification_access,
             patch_config,
             timer_action,
             fit_window,

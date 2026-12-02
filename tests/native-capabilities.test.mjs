@@ -7,6 +7,7 @@ const readRole = (name) => JSON.parse(readFileSync(new URL(`../src-tauri/capabil
 const dock = readRole("default");
 const control = readRole("control");
 const spotlight = readRole("spotlight");
+const bridge = readRole("windows-bridge");
 const roles = [dock, control, spotlight];
 const native = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
 
@@ -25,8 +26,19 @@ test("every registered custom command belongs to an explicit window role", () =>
   const [, registered] = native.match(/invoke_handler\(tauri::generate_handler!\[([\s\S]*?)\]\)/);
   const expected = registered.split(",").map((value) => value.trim()).filter(Boolean)
     .map((name) => "allow-" + name.split("::").at(-1).replaceAll("_", "-")).sort();
-  const granted = [...new Set(roles.flatMap((role) => role.permissions.filter((id) => !id.includes(":"))))].sort();
+  const granted = [...new Set([...roles, bridge].flatMap((role) => role.permissions.filter((id) => !id.includes(":"))))].sort();
   assert.deepEqual(granted, expected);
+});
+
+test("Windows notification content is scoped to the bridge window", () => {
+  assert.deepEqual(bridge.windows, ["windows-bridge"]);
+  for (const id of ["allow-read-windows-notifications", "allow-request-windows-notification-access"]) {
+    assert.ok(bridge.permissions.includes(id));
+    assert.ok(roles.every((role) => !role.permissions.includes(id)));
+  }
+  assert.ok(!bridge.permissions.includes("allow-bootstrap"));
+  assert.ok(!bridge.permissions.includes("allow-patch-config"));
+  assert.ok(!bridge.permissions.includes("core:event:allow-emit"));
 });
 
 test("settings owns runtime visibility and Spotlight cannot access settings or the filesystem directly", () => {

@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "windows-bridge",
+  "description": "The local Windows notification and system tray panel",
+  "windows": ["windows-bridge"],
+  "permissions": [
+    "allow-auxiliary-ready",
+    "allow-close-auxiliary",
+    "allow-read-windows-notifications",
+    "allow-request-windows-notification-access"
+  ]
+}
