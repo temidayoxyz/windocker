@@ -3,8 +3,8 @@
   --setup-ink: #142338;
   --setup-muted: #4c6077;
   --setup-line: #d8e2ec;
-  --setup-blue: #1451c0;
-  --setup-blue-deep: #113d90;
+  --setup-blue: var(--windocker-action);
+  --setup-blue-deep: var(--windocker-royal-hover);
   width: min(670px, max(180px, calc(var(--screen, 900px) - 48px)));
   max-height: max(104px, calc(var(--screen-height, 768px) - 140px));
   overflow: auto;
@@ -38,21 +38,13 @@
 }
 
 .onboarding-brand {
-  color: #133867;
+  color: var(--windocker-ink);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: -.02em;
 }
 
-.onboarding-brand-mark {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--setup-blue);
-  color: white;
-}
+.onboarding-brand-mark { display: block; object-fit: contain; }
 
 .onboarding-progress {
   color: var(--setup-muted);
@@ -89,7 +81,7 @@
   min-width: 0;
   padding: 12px;
   border-radius: 15px;
-  background: radial-gradient(ellipse at 82% 0%, #4a7acc, transparent 62%), #173d84;
+  background: radial-gradient(ellipse at 82% 0%, var(--windocker-royal-hover), transparent 72%), var(--windocker-ink);
 }
 
 .onboarding-desktop {
@@ -102,7 +94,7 @@
   place-items: center;
   border: 1px solid #97b9ff8a;
   border-radius: 12px;
-  background: linear-gradient(145deg, #1e4d99, #14294f);
+  background: linear-gradient(145deg, var(--windocker-selection), var(--windocker-ink));
   box-shadow: 0 12px 24px #0b1d514d, inset 0 1px 1px #ffffff36;
   color: white;
 }
@@ -120,7 +112,7 @@
   width: 4px;
   height: 4px;
   border-radius: 4px;
-  background: #c5ddffb5;
+  background: var(--windocker-mint);
 }
 
 .onboarding-desktop-window {

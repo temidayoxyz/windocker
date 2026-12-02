@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import brandMark from "../../src-tauri/icons/64x64.png";
 import { SfSymbol } from "../icons/MacIcons";
 import type { Config, ConfigPatch } from "../types";
 import "./onboarding.css";
@@ -49,7 +50,7 @@ export function Onboarding({ shortcut, onComplete }: OnboardingProps) {
     <section className="windocker-onboarding" aria-labelledby="onboarding-title">
       <header className="onboarding-header">
         <span className="onboarding-brand">
-          <span className="onboarding-brand-mark" aria-hidden="true"><SfSymbol name="grid" size={16} /></span>
+          <img className="onboarding-brand-mark" src={brandMark} alt="" width={32} height={32} />
           Windocker
         </span>
         <span className="onboarding-progress">
