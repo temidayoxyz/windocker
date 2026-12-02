@@ -5,6 +5,7 @@
   --setup-line: #d8e2ec;
   --setup-blue: var(--windocker-action);
   --setup-blue-deep: var(--windocker-royal-hover);
+  --accent: var(--windocker-action);
   width: min(670px, max(180px, calc(var(--screen, 900px) - 48px)));
   max-height: max(104px, calc(var(--screen-height, 768px) - 140px));
   overflow: auto;
