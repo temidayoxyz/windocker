@@ -780,8 +780,16 @@ pub fn thumbnail_data_url(path: &str, size: u32) -> Option<String> {
     limits.max_image_width = Some(8192);
     limits.max_image_height = Some(8192);
     limits.max_alloc = Some(128 * 1024 * 1024);
-    reader.limits(limits);
-    let img = reader.decode().ok()?;
+    reader.limits(limits.clone());
+    // Apply EXIF orientation explicitly: decode() does not auto-rotate, so
+    // phone photos stored sideways would be cropped on the wrong axis.
+    let mut decoder = reader.into_decoder().ok()?;
+    use image::ImageDecoder;
+    let orientation = decoder.orientation().ok()?;
+    let mut reserve = limits;
+    reserve.reserve(decoder.total_bytes()).ok()?;
+    let mut img = image::DynamicImage::from_decoder(decoder).ok()?;
+    img.apply_orientation(orientation);
     let thumb = img.resize_to_fill(size, size, image::imageops::FilterType::Triangle);
     let mut bytes = Vec::new();
     thumb
@@ -1166,7 +1174,9 @@ pub fn capture_virtual_screen() -> Result<PathBuf, String> {
         .is_ok()
     })?;
     let path = save_screenshot(&screenshots_folder()?, "screenshot", &png)?;
-    reveal_path(&path.to_string_lossy())?;
+    // The capture succeeded once saved; revealing it is a courtesy, so a
+    // reveal failure must not report the screenshot itself as failed.
+    let _ = reveal_path(&path.to_string_lossy());
     Ok(path)
 }
 
@@ -1195,12 +1205,29 @@ pub fn capture_window(hwnd: i64) -> Result<PathBuf, String> {
             .is_ok()
     })?;
     let path = save_screenshot(&screenshots_folder()?, "window", &png)?;
-    open_path(&path.to_string_lossy())?;
+    // As above: opening the saved file is best-effort, not part of capture success.
+    let _ = open_path(&path.to_string_lossy());
     Ok(path)
 }
 
 pub fn open_screenshots_folder() -> Result<(), String> {
     open_path(&screenshots_folder()?.to_string_lossy())
+}
+
+fn scale_png_to_fit(png: &[u8], max_dimension: u32) -> Option<Vec<u8>> {
+    let image = image::load_from_memory(png).ok()?;
+    if image.width() <= max_dimension && image.height() <= max_dimension {
+        return Some(png.to_vec());
+    }
+    let scaled = image.thumbnail(max_dimension, max_dimension);
+    let mut bytes = Vec::new();
+    scaled
+        .write_to(
+            &mut std::io::Cursor::new(&mut bytes),
+            image::ImageFormat::Png,
+        )
+        .ok()?;
+    Some(bytes)
 }
 
 pub fn icon_png(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<String> {
@@ -1224,10 +1251,13 @@ pub fn icon_png(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<
             let _ = DestroyIcon(icon);
             return None;
         }
-        let width = bm.bmWidth.min(128);
-        let height = bm.bmHeight.abs().min(128);
+        // Read the whole bitmap, then downscale: clamping the dimensions here
+        // used to fetch only the top-left crop of icons larger than 128px.
+        let width = bm.bmWidth;
+        let height = bm.bmHeight.abs();
         let hdc = GetDC(None);
-        let png = dib_from_dc(hdc, info.hbmColor, width, height, false);
+        let png = dib_from_dc(hdc, info.hbmColor, width, height, false)
+            .and_then(|bytes| scale_png_to_fit(&bytes, 128).or(Some(bytes)));
         ReleaseDC(None, hdc);
         let _ = DeleteObject(info.hbmColor.into());
         let _ = DeleteObject(info.hbmMask.into());
@@ -1254,6 +1284,92 @@ mod tests {
         assert_ne!(first, second);
         assert_eq!(std::fs::read(first).unwrap(), b"first");
         assert_eq!(std::fs::read(second).unwrap(), b"second");
+    }
+
+    #[test]
+    fn oversized_png_is_scaled_to_fit_instead_of_cropped() {
+        let mut image = image::RgbaImage::new(256, 256);
+        for y in 128..256 {
+            for x in 128..256 {
+                image.put_pixel(x, y, image::Rgba([0, 0, 255, 255]));
+            }
+        }
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(image)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+
+        let scaled = image::load_from_memory(&scale_png_to_fit(&png, 128).unwrap()).unwrap();
+        assert_eq!((scaled.width(), scaled.height()), (128, 128));
+        let rgba = scaled.to_rgba8();
+        // Bottom-right content survives scaling; a crop would have lost it.
+        let corner = rgba.get_pixel(127, 127).0;
+        assert!(corner[2] > 200 && corner[0] < 80, "corner was {corner:?}");
+    }
+
+    #[test]
+    fn thumbnail_applies_exif_orientation() {
+        // Stored pixels: top half red, bottom half blue. EXIF orientation 6
+        // means "rotate 90 degrees clockwise to display", so the displayed
+        // image has blue on the left and red on the right.
+        let mut image = image::RgbImage::new(200, 100);
+        for y in 0..100 {
+            for x in 0..200 {
+                image.put_pixel(
+                    x,
+                    y,
+                    if y < 50 {
+                        image::Rgb([255, 0, 0])
+                    } else {
+                        image::Rgb([0, 0, 255])
+                    },
+                );
+            }
+        }
+        let mut jpeg = Vec::new();
+        image::DynamicImage::ImageRgb8(image)
+            .write_to(
+                &mut std::io::Cursor::new(&mut jpeg),
+                image::ImageFormat::Jpeg,
+            )
+            .unwrap();
+        // Insert an EXIF APP1 segment right after the SOI marker.
+        let mut tiff = Vec::new();
+        tiff.extend_from_slice(b"II*\0"); // little-endian, magic 42
+        tiff.extend_from_slice(&8u32.to_le_bytes()); // IFD0 at offset 8
+        tiff.extend_from_slice(&1u16.to_le_bytes()); // one entry
+        tiff.extend_from_slice(&0x0112u16.to_le_bytes()); // Orientation tag
+        tiff.extend_from_slice(&3u16.to_le_bytes()); // SHORT
+        tiff.extend_from_slice(&1u32.to_le_bytes()); // one value
+        tiff.extend_from_slice(&6u16.to_le_bytes()); // value 6
+        tiff.extend_from_slice(&[0, 0]); // padding to 4-byte value field
+        tiff.extend_from_slice(&0u32.to_le_bytes()); // no next IFD
+        let mut app1 = Vec::new();
+        app1.extend_from_slice(b"\xFF\xE1");
+        app1.extend_from_slice(&((2 + 6 + tiff.len()) as u16).to_be_bytes());
+        app1.extend_from_slice(b"Exif\0\0");
+        app1.extend_from_slice(&tiff);
+        let mut oriented = Vec::new();
+        oriented.extend_from_slice(&jpeg[..2]);
+        oriented.extend_from_slice(&app1);
+        oriented.extend_from_slice(&jpeg[2..]);
+
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("photo.jpg");
+        std::fs::write(&path, &oriented).unwrap();
+        let data_url = thumbnail_data_url(path.to_str().unwrap(), 72).unwrap();
+        use base64::Engine;
+        let png_bytes = base64::engine::general_purpose::STANDARD
+            .decode(data_url.strip_prefix("data:image/png;base64,").unwrap())
+            .unwrap();
+        let thumb = image::load_from_memory(&png_bytes).unwrap().to_rgba8();
+        let left = thumb.get_pixel(10, 36).0;
+        let right = thumb.get_pixel(62, 36).0;
+        assert!(left[2] > 150 && left[0] < 100, "left pixel was {left:?}");
+        assert!(
+            right[0] > 150 && right[2] < 100,
+            "right pixel was {right:?}"
+        );
     }
 
     #[test]
