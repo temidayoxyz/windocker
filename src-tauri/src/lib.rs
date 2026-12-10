@@ -109,7 +109,7 @@ impl Default for Placement {
 struct Core {
     store: Store,
     catalog: Mutex<Vec<AppEntry>>,
-    previews: Mutex<HashMap<String, isize>>,
+    previews: Mutex<HashMap<String, PreviewThumb>>,
     screen: Mutex<ScreenDay>,
     remote: Mutex<Remote>,
     placements: Mutex<HashMap<String, Placement>>,
@@ -3038,6 +3038,34 @@ fn open_quick_settings(kind: String) -> Result<(), String> {
     shell::open_path(uri)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PreviewThumb {
+    thumb: isize,
+    hwnd: i64,
+    rect: [i32; 4],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PreviewPlan {
+    /// Same source window: move the existing thumbnail in place (no
+    /// unregister/register cycle, so no blank flash).
+    Update { thumb: isize, rect_changed: bool },
+    /// Different source: register the new thumbnail first, then drop the old.
+    Replace { old: Option<isize> },
+}
+
+fn plan_preview(current: Option<PreviewThumb>, hwnd: i64, rect: [i32; 4]) -> PreviewPlan {
+    match current {
+        Some(current) if current.hwnd == hwnd => PreviewPlan::Update {
+            thumb: current.thumb,
+            rect_changed: current.rect != rect,
+        },
+        current => PreviewPlan::Replace {
+            old: current.map(|entry| entry.thumb),
+        },
+    }
+}
+
 #[tauri::command]
 fn preview_window(
     window: WebviewWindow,
@@ -3066,30 +3094,77 @@ fn preview_window(
         .get(window.label())
         .map(|p| p.scale)
         .unwrap_or(1.0);
-    clear_preview_for(&core, window.label());
     let rect = windows::Win32::Foundation::RECT {
         left: (x * scale) as i32,
         top: (y * scale) as i32,
         right: ((x + w) * scale) as i32,
         bottom: ((y + h) * scale) as i32,
     };
-    let thumb =
-        shell::register_preview(dest, windows::Win32::Foundation::HWND(hwnd as *mut _), rect)?;
-    core.previews
+    let rect_values = [rect.left, rect.top, rect.right, rect.bottom];
+    let label = window.label().to_owned();
+    let current = core
+        .previews
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .insert(window.label().to_owned(), thumb);
-    Ok(())
+        .get(&label)
+        .copied();
+    match plan_preview(current, hwnd, rect_values) {
+        PreviewPlan::Update {
+            thumb,
+            rect_changed,
+        } => {
+            if rect_changed {
+                shell::update_preview(thumb, rect)?;
+                core.previews
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(
+                        label,
+                        PreviewThumb {
+                            thumb,
+                            hwnd,
+                            rect: rect_values,
+                        },
+                    );
+            }
+            Ok(())
+        }
+        PreviewPlan::Replace { .. } => {
+            // Register the replacement before unregistering the old thumbnail
+            // so the preview box never flashes empty while switching windows.
+            let thumb = shell::register_preview(
+                dest,
+                windows::Win32::Foundation::HWND(hwnd as *mut _),
+                rect,
+            )?;
+            let old = core
+                .previews
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(
+                    label,
+                    PreviewThumb {
+                        thumb,
+                        hwnd,
+                        rect: rect_values,
+                    },
+                );
+            if let Some(old) = old {
+                shell::clear_preview(old.thumb);
+            }
+            Ok(())
+        }
+    }
 }
 
 fn clear_preview_for(core: &Core, label: &str) {
-    if let Some(thumb) = core
+    if let Some(entry) = core
         .previews
         .lock()
         .unwrap_or_else(|error| error.into_inner())
         .remove(label)
     {
-        shell::clear_preview(thumb);
+        shell::clear_preview(entry.thumb);
     }
 }
 
@@ -3101,6 +3176,37 @@ fn clear_preview(window: WebviewWindow, core: State<Arc<Core>>) {
 #[cfg(test)]
 mod regression_tests {
     use super::*;
+
+    #[test]
+    fn preview_plan_reuses_thumbnail_for_same_window() {
+        let current = PreviewThumb {
+            thumb: 7,
+            hwnd: 42,
+            rect: [10, 20, 110, 120],
+        };
+        assert_eq!(
+            plan_preview(Some(current), 42, [10, 20, 110, 120]),
+            PreviewPlan::Update {
+                thumb: 7,
+                rect_changed: false
+            }
+        );
+        assert_eq!(
+            plan_preview(Some(current), 42, [12, 20, 112, 120]),
+            PreviewPlan::Update {
+                thumb: 7,
+                rect_changed: true
+            }
+        );
+        assert_eq!(
+            plan_preview(Some(current), 99, [10, 20, 110, 120]),
+            PreviewPlan::Replace { old: Some(7) }
+        );
+        assert_eq!(
+            plan_preview(None, 99, [10, 20, 110, 120]),
+            PreviewPlan::Replace { old: None }
+        );
+    }
 
     #[test]
     fn log_rotates_once_it_exceeds_the_size_cap() {

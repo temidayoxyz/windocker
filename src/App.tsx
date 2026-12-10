@@ -83,6 +83,8 @@ export default function App() {
   const pillRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const lastLayout = useRef("");
+  const lastSentSize = useRef<{ w: number; h: number } | null>(null);
+  const shrinkTimer = useRef<number | null>(null);
   const [netHistory, setNetHistory] = useState(() => Array<number>(24).fill(0));
   const showPrevTimer = useRef<number | null>(null);
   const hidePrevTimer = useRef<number | null>(null);
@@ -111,7 +113,10 @@ export default function App() {
       hidePrevTimer.current = null;
     }
     if (preview) {
-      setPreview({ title, windows });
+      const unchanged = preview.title === title
+        && preview.windows.length === windows.length
+        && preview.windows.every((window, index) => window.hwnd === windows[index].hwnd && window.pid === windows[index].pid);
+      if (!unchanged) setPreview({ title, windows });
       return;
     }
     if (showPrevTimer.current != null) window.clearTimeout(showPrevTimer.current);
@@ -126,10 +131,13 @@ export default function App() {
       showPrevTimer.current = null;
     }
     if (hidePrevTimer.current != null) window.clearTimeout(hidePrevTimer.current);
+    // Generous hide delay: crossing the small gaps between magnified icons
+    // (or to a non-running app) must not toggle the popover — and with it
+    // the dock window height — on every slow mouse movement.
     hidePrevTimer.current = window.setTimeout(() => {
       setPreview(null);
       invoke("clear_preview").catch(() => undefined);
-    }, 140);
+    }, 400);
   };
 
   const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -288,9 +296,31 @@ export default function App() {
       const layout = { width: Math.ceil(r.width), height: Math.ceil(r.height), ready: config !== null, regions };
       const key = JSON.stringify(layout);
       if (key === lastLayout.current) return;
+      // Defer height-only shrinks (the preview popover toggling): resizing
+      // the native window repaints white for a frame, which read as the dock
+      // blinking while the cursor moved across icons. If the height comes
+      // back within 500ms the shrink is never sent at all.
+      const last = lastSentSize.current;
+      if (last && layout.width === last.w && layout.height < last.h) {
+        if (shrinkTimer.current == null) {
+          shrinkTimer.current = window.setTimeout(() => {
+            shrinkTimer.current = null;
+            send();
+          }, 500);
+        }
+        return;
+      }
+      if (shrinkTimer.current != null) {
+        window.clearTimeout(shrinkTimer.current);
+        shrinkTimer.current = null;
+      }
       lastLayout.current = key;
+      lastSentSize.current = { w: layout.width, h: layout.height };
       invoke("fit_window", layout).catch(() => {
-        if (lastLayout.current === key) lastLayout.current = "";
+        if (lastLayout.current === key) {
+          lastLayout.current = "";
+          lastSentSize.current = null;
+        }
       });
     };
     const ro = new ResizeObserver(() => {
@@ -569,15 +599,22 @@ function WindowPreviewPop({
     const el = boxRef.current;
     if (!el || !active) return;
     let frame = 0;
+    let sentBounds = "";
     const update = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const r = el.getBoundingClientRect();
         if (r.width > 20 && r.height > 20) {
+          const bounds = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+          const key = bounds.join(",");
+          // ResizeObserver and window resize can both fire for the same
+          // layout; don't re-send (and re-register) unchanged bounds.
+          if (key === sentBounds) return;
+          sentBounds = key;
           invoke("preview_window", {
             hwnd: active.hwnd,
             pid: active.pid,
-            bounds: [r.left, r.top, r.width, r.height],
+            bounds,
           }).catch(() => undefined);
         }
       });

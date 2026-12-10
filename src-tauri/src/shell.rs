@@ -1094,22 +1094,33 @@ pub fn battery() -> (Option<u8>, bool, bool) {
     }
 }
 
+fn preview_properties(rect: RECT) -> DWM_THUMBNAIL_PROPERTIES {
+    DWM_THUMBNAIL_PROPERTIES {
+        dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY,
+        rcDestination: rect,
+        rcSource: RECT::default(),
+        opacity: 255,
+        fVisible: true.into(),
+        fSourceClientAreaOnly: false.into(),
+    }
+}
+
 pub fn register_preview(dest: HWND, src: HWND, rect: RECT) -> Result<isize, String> {
     unsafe {
         let thumb = DwmRegisterThumbnail(dest, src).map_err(|e| e.to_string())?;
-        let props = DWM_THUMBNAIL_PROPERTIES {
-            dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY,
-            rcDestination: rect,
-            rcSource: RECT::default(),
-            opacity: 255,
-            fVisible: true.into(),
-            fSourceClientAreaOnly: false.into(),
-        };
-        if let Err(error) = DwmUpdateThumbnailProperties(thumb, &props) {
+        if let Err(error) = DwmUpdateThumbnailProperties(thumb, &preview_properties(rect)) {
             let _ = DwmUnregisterThumbnail(thumb);
             return Err(error.to_string());
         }
         Ok(thumb)
+    }
+}
+
+/// Moves an existing thumbnail without unregistering it, so repositioning a
+/// preview never flashes a blank box.
+pub fn update_preview(thumb: isize, rect: RECT) -> Result<(), String> {
+    unsafe {
+        DwmUpdateThumbnailProperties(thumb, &preview_properties(rect)).map_err(|e| e.to_string())
     }
 }
 
