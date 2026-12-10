@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.7.0
+
+Windocker 1.7 is a reliability release: it fixes several ways settings, the taskbar, or a window could get stuck, and polishes timers, Spotlight, and panel editing.
+
+### Fixed
+
+- **Settings no longer brick startup when credentials are damaged.** If the protected credential envelope in `config.json` cannot be read (for example it was sealed for another Windows user after the settings folder was copied), Windocker now starts with default settings, preserves the damaged file as a sealed `config.corrupt-*.dpapi` copy, and lets you re-enter credentials in setup. An unreadable settings backup likewise no longer blocks an otherwise valid configuration.
+- **The Windows taskbar survives force-quitting Windocker.** The original taskbar visibility and auto-hide state are now saved before the taskbar is hidden and restored on the next launch, so ending the Windocker process while the taskbar is hidden no longer leaves it gone until Explorer restarts.
+- **One bad calendar event no longer empties the calendar.** Events with an unknown time zone, an invalid recurrence rule, or an end before their start are skipped individually instead of failing the whole feed, and long-running recurring series no longer exhaust the expansion limit before reaching the visible window.
+- **Weather hi/lo always belong to today.** A missing field in today's forecast now surfaces as unavailable instead of silently showing tomorrow's high and low next to today's sunrise and sunset.
+- **Panel and dock state stays consistent across windows.** Removing a widget, folder, or stack that is open in another dock window now closes that panel instead of leaving the dock stuck reporting an open panel. Previews clear their native thumbnail when the last previewed window closes, and repeating the same toast message extends how long it stays visible.
+- **Editing fields stop losing or reverting text.** Text typed while a secret or note is saving is kept; weather city, world-clock cities, currency, and folder-name fields follow saves from other windows instead of overwriting them with stale values when you merely tab through.
+- **Timers and volume respond correctly.** The stopwatch now shows elapsed seconds without starting at 00:01, and scrolling the volume tile steps once per wheel movement instead of collapsing a fast scroll into a single step.
+- **Screenshots and icons render correctly.** A screenshot that saved successfully is no longer reported as failed when revealing it in Explorer fails; phone photos keep their EXIF orientation in thumbnails and previews; and icons larger than 128px are scaled down whole instead of showing only their top-left corner.
+- **Spotlight findability improved.** Searches now match joined words (searching `vscode` finds Visual Studio Code, `office365` finds Office 365), acronyms (`vsc`), and names with special letters (`strasse` finds Straße, `soren` finds Søren). An exact executable-name match now ranks above a name-prefix match, and a failed Spotlight action announces its error once instead of twice.
+- **Calculator results are cleaner.** Expressions such as `0.1 + 0.2` display `0.3` instead of `0.30000000000000004`, and Spotlight now calculates percentages (`50%`), implicit multiplication (`2(3+4)`), and scientific notation (`1e3 + 1`).
+- **The diagnostic log is bounded.** `windocker.log` rotates to a single backup file at 256 KiB instead of growing without limit when an error repeats.
+
+### Verification
+
+- 44 Rust tests, 17 frontend tests, strict Clippy (`-D warnings`), TypeScript checks, and the production frontend build pass. New regression tests cover damaged-credential recovery, unreadable backups, bad calendar events, weather row alignment, EXIF orientation, oversized icons, taskbar backup persistence, log rotation, calculator forms, and Spotlight ranking.
+
 ## 1.6.0
 
 - Added the Windows bridge to the dock menu and Widget Gallery. Read Windows notifications on request and open the system tray controls that Explorer exposes.
