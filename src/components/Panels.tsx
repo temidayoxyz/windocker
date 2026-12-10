@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import brandMark from "../../src-tauri/icons/64x64.png";
 import { MAC_ICON_KEYS, MacPackGlyph, SfSymbol, WeatherGlyph } from "../icons/MacIcons";
 import {
@@ -45,7 +45,9 @@ function SecretField({ label, configured, onSave }: {
     if (saving) return;
     setSaving(true);
     try {
-      if (await onSave(value)) setDraft("");
+      // Only clear the field if it still holds what was saved; text typed
+      // while the save was in flight must not be discarded.
+      if (await onSave(value)) setDraft((current) => current.trim() === value ? "" : current);
     } finally {
       setSaving(false);
     }
@@ -69,6 +71,55 @@ function SecretField({ label, configured, onSave }: {
         {configured && <button className="ghost danger" type="button" disabled={saving} onClick={() => void save("")}>Remove</button>}
       </div>
     </form>
+  );
+}
+
+// A controlled field that follows external config changes (another dock
+// window may have saved a newer value) without clobbering local typing, and
+// only commits on blur when the user actually edited it. Uncontrolled
+// defaultValue inputs instead kept showing the first window's value and
+// committed that stale text on blur, reverting the other window's save.
+function SyncedField({ value, onCommit, style, ...rest }: {
+  value: string;
+  onCommit?: (text: string) => void;
+  style?: CSSProperties;
+  name?: string;
+  "aria-label"?: string;
+  placeholder?: string;
+  type?: string;
+  min?: string | number;
+  max?: string | number;
+  step?: string | number;
+  pattern?: string;
+  maxLength?: number;
+  required?: boolean;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const dirty = useRef(false);
+  const previousValue = useRef(value);
+  useEffect(() => {
+    if (value !== previousValue.current) {
+      previousValue.current = value;
+      if (!focused && !dirty.current) setDraft(value);
+    }
+  }, [value, focused]);
+  return (
+    <input
+      {...rest}
+      style={style}
+      className="field"
+      value={draft}
+      onFocus={() => { setFocused(true); dirty.current = false; }}
+      onChange={(event) => { setDraft(event.target.value); dirty.current = true; }}
+      onBlur={() => {
+        setFocused(false);
+        if (dirty.current) {
+          dirty.current = false;
+          onCommit?.(draft);
+        }
+      }}
+    />
   );
 }
 
@@ -283,7 +334,7 @@ export function Settings(props: {
           <Toggle label="Auto-pause media when calendar meeting begins" on={config.autoPauseMeeting} set={(v) => onPatch({ autoPauseMeeting: v })} />
           <div className="set-group">
             <div className="set-kicker">Weather City</div>
-            <input className="field" placeholder="e.g. London, Tokyo, New York" defaultValue={config.weatherQuery} onBlur={(e) => onPatch({ weatherQuery: e.target.value })} />
+            <SyncedField placeholder="e.g. London, Tokyo, New York" value={config.weatherQuery} onCommit={(text) => void onPatch({ weatherQuery: text })} />
           </div>
           <div className="set-group">
             <SecretField label="GitHub personal access token" configured={config.githubConfigured} onSave={(githubToken) => onPatch({ githubToken })} />
@@ -489,7 +540,7 @@ export function WidgetCard(props: {
             const name = String(new FormData(event.currentTarget).get("name") ?? "").trim();
             if (name) await onCall("rename_group", { id: group.id, name });
           }}>
-            <input className="field" name="name" aria-label="Group name" defaultValue={group.name} maxLength={32} required />
+            <SyncedField name="name" aria-label="Group name" value={group.name} maxLength={32} required />
             <button className="pill-btn" type="submit">Rename</button>
           </form>
         )}
@@ -942,7 +993,7 @@ function CardBody(props: {
     const w = snap.weather;
     return (
       <div>
-        <input className="field" placeholder="City name…" defaultValue={config.weatherQuery} onBlur={(e) => onPatch({ weatherQuery: e.target.value })} />
+        <SyncedField placeholder="City name…" value={config.weatherQuery} onCommit={(text) => void onPatch({ weatherQuery: text })} />
         {w?.error && <p className="tiny">{w.error}</p>}
         {w && !w.error && (
           <div className="weather-hero">
@@ -1017,7 +1068,7 @@ function CardBody(props: {
 
   if (widget.kind === "notes") {
     const note = config.notes[0];
-    return <NoteEditor key={note?.id || "new"} note={note} onCall={onCall} />;
+    return <NoteEditor note={note} onCall={onCall} />;
   }
 
   if (widget.kind === "calendar") {
@@ -1125,9 +1176,9 @@ function CardBody(props: {
           const currencyTo = String(data.get("to")).toUpperCase();
           await onPatch({ currencyAmount, currencyFrom, currencyTo });
         }}>
-          <input className="field" aria-label="Amount" name="amount" type="number" step="any" min={0} max={1_000_000_000} defaultValue={config.currencyAmount} required />
-          <input className="field" aria-label="Source currency code" name="from" pattern="[A-Za-z]{3}" maxLength={3} defaultValue={config.currencyFrom} required />
-          <input className="field" aria-label="Target currency code" name="to" pattern="[A-Za-z]{3}" maxLength={3} defaultValue={config.currencyTo} required />
+          <SyncedField aria-label="Amount" name="amount" type="number" step="any" min={0} max={1_000_000_000} value={String(config.currencyAmount)} required />
+          <SyncedField aria-label="Source currency code" name="from" pattern="[A-Za-z]{3}" maxLength={3} value={config.currencyFrom} required />
+          <SyncedField aria-label="Target currency code" name="to" pattern="[A-Za-z]{3}" maxLength={3} value={config.currencyTo} required />
           <button className="primary" type="submit">Convert</button>
         </form>
         {snap.currency?.error && <p className="tiny">{snap.currency.error}</p>}
@@ -1219,7 +1270,7 @@ function CardBody(props: {
             </div>
           ))}
         </div>
-        <input className="field" style={{ marginTop: 8 }} defaultValue={config.worldCities.join(", ")} onBlur={(e) => onPatch({ worldCities: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} />
+        <SyncedField style={{ marginTop: 8 }} value={config.worldCities.join(", ")} onCommit={(text) => void onPatch({ worldCities: text.split(",").map((s) => s.trim()).filter(Boolean) })} />
       </div>
     );
   }
@@ -1231,6 +1282,36 @@ function NoteEditor({ note, onCall }: { note?: { id: string; text: string }; onC
   const [draft, setDraft] = useState(note?.text ?? "");
   const [saved, setSaved] = useState(note?.text ?? "");
   const [saving, setSaving] = useState(false);
+  const identity = useRef(note?.id);
+  const adoptedText = useRef(note?.text ?? "");
+  // Follow the backing note without discarding in-flight typing: a brand-new
+  // note gaining its id (our own save completing) keeps the draft and only
+  // adopts the saved baseline; a different note resets the editor; another
+  // window's edit is adopted only while this editor is clean. (Previously
+  // the editor was keyed by note id, so the new->created remount threw away
+  // characters typed during the save.)
+  useEffect(() => {
+    const text = note?.text ?? "";
+    if (identity.current !== note?.id) {
+      const createdHere = identity.current === undefined && note?.id !== undefined;
+      identity.current = note?.id;
+      adoptedText.current = text;
+      if (createdHere) {
+        setSaved(text);
+      } else {
+        setDraft(text);
+        setSaved(text);
+      }
+      return;
+    }
+    if (text !== adoptedText.current) {
+      adoptedText.current = text;
+      if (draft === saved) {
+        setDraft(text);
+        setSaved(text);
+      }
+    }
+  }, [note?.id, note?.text, draft, saved]);
   const save = async () => {
     if (saving || draft === saved || (!note && !draft.trim())) return;
     setSaving(true);

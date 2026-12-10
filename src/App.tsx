@@ -76,7 +76,7 @@ export default function App() {
   const [panel, setPanel] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ offset: number; items: MenuItem[] } | null>(null);
   const [preview, setPreview] = useState<{ title: string; windows: RunningWindow[] } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [filter, setFilter] = useState("");
   const [category, setCategory] = useState("All");
   const stageRef = useRef<HTMLDivElement>(null);
@@ -133,7 +133,11 @@ export default function App() {
   };
 
   const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
-  const fail = (error: unknown) => setToast(errorMessage(error));
+  // A fresh id per toast means repeating the same message still resets the
+  // dismiss timer; with a bare string React would bail out on the identical
+  // value and the repeat would vanish on the first toast's schedule.
+  const showToast = (text: string) => setToast((current) => ({ text, id: (current?.id ?? 0) + 1 }));
+  const fail = (error: unknown) => showToast(errorMessage(error));
   const acceptConfig = (incoming: Config) => {
     setConfig((current) => acceptsConfigRevision(current?.revision, incoming.revision ?? 0) ? incoming : current);
   };
@@ -183,7 +187,7 @@ export default function App() {
         closePreviewNow();
       })),
       register(listen<string>("timer-completed", ({ payload }) => {
-        if (!stop) setToast(payload);
+        if (!stop) showToast(payload);
       })),
       register(curWin.listen<string>("dock-error", ({ payload }) => {
         if (!stop) fail(payload);
@@ -232,19 +236,39 @@ export default function App() {
   }, [panel]);
 
   useEffect(() => {
-    setPreview((current) => {
-      if (!current) return null;
-      const open = current.windows.flatMap((prior) => {
-        const match = snap.running.find((window) => window.hwnd === prior.hwnd && window.pid === prior.pid);
-        return match ? [match] : [];
-      });
-      if (!open.length) return null;
-      if (open.length === current.windows.length && open.every((window, index) => window.title === current.windows[index].title)) {
-        return current;
-      }
-      return { title: current.title, windows: open };
+    if (!preview) return;
+    const open = preview.windows.flatMap((prior) => {
+      const match = snap.running.find((window) => window.hwnd === prior.hwnd && window.pid === prior.pid);
+      return match ? [match] : [];
     });
-  }, [snap.running]);
+    if (!open.length) {
+      // The last previewed window closed: clear the native thumbnail too,
+      // not just the React popover.
+      setPreview(null);
+      invoke("clear_preview").catch(() => undefined);
+      return;
+    }
+    if (open.length === preview.windows.length && open.every((window, index) => window.title === preview.windows[index].title)) {
+      return;
+    }
+    setPreview({ title: preview.title, windows: open });
+  }, [snap.running, preview]);
+
+  // If another dock window removed the widget/group/stack this window has
+  // open, close the dangling panel instead of leaving panel activity (and
+  // preview blocking) on forever with nothing rendered.
+  useEffect(() => {
+    if (!panel || !config) return;
+    if (panel === "picker" || panel === "launchpad" || panel === "wifi" || panel === "bluetooth") return;
+    const exists = panel.startsWith("group:")
+      ? config.groups.some((group) => group.id === panel.slice(6))
+      : panel.startsWith("stack:")
+        ? config.pins.some((pin) => pin.type === "folder" && pin.id === panel.slice(6))
+        : panel.startsWith("windows:") || panel.startsWith("exe:") || panel.startsWith("icon:")
+          ? true
+          : config.widgets.some((widget) => widget.id === panel);
+    if (!exists) setPanel(null);
+  }, [panel, config]);
 
   useLayoutEffect(() => {
     const el = stageRef.current;
@@ -515,7 +539,7 @@ export default function App() {
           />
         ))}
       </div>
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast.text}</div>}
     </div>
   );
 }

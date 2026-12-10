@@ -25,7 +25,14 @@ const systemActions = [
   { id: "desktop", label: "Show Desktop", aliases: "minimize all windows", icon: "minimize", command: "show_desktop" },
 ];
 
-export function Spotlight({ apps, onCall, onClose }: { apps: AppEntry[]; onCall: Call; onClose: () => void }) {
+export function Spotlight({ apps, onCall, onClose, failureHandledByParent }: {
+  apps: AppEntry[];
+  onCall: Call;
+  onClose: () => void;
+  // When the parent already displays command failures (DesktopPanel does),
+  // Spotlight must not announce a second, generic alert for the same failure.
+  failureHandledByParent?: boolean;
+}) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -109,7 +116,7 @@ export function Spotlight({ apps, onCall, onClose }: { apps: AppEntry[]; onCall:
         if (!mounted.current) return;
         if (success) {
           onClose();
-        } else {
+        } else if (!failureHandledByParent) {
           setError("The action could not be completed. Try again.");
         }
       }

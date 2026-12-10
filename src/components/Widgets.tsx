@@ -57,8 +57,10 @@ export function remain(deadline: number | null, paused: number | null, now: numb
   return Math.max(0, deadline - now);
 }
 
-export function fmt(ms: number) {
-  const s = Math.ceil(ms / 1000);
+export function fmt(ms: number, elapsed = false) {
+  // Countdowns round up so they never show 00:00 early; elapsed times (the
+  // stopwatch) round down so they do not start at 00:01.
+  const s = Math.max(0, elapsed ? Math.floor(ms / 1000) : Math.ceil(ms / 1000));
   const m = Math.floor(s / 60);
   const h = Math.floor(m / 60);
   if (h > 0) return `${h}:${String(m % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -175,6 +177,7 @@ export function Tile(props: {
   const bounceTimeout = useRef<number | null>(null);
   const pinDrag = useRef<{ id: string; pointer: number; x: number; y: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
+  const volumeWheel = useRef<{ value: number; at: number } | null>(null);
 
   useEffect(() => () => {
     if (bounceTimeout.current !== null) window.clearTimeout(bounceTimeout.current);
@@ -217,19 +220,25 @@ export function Tile(props: {
   }
 
   if (widget.kind === "apps") {
-    const pinnedExeSet = new Set(
-      config.pins.flatMap((p) => {
-        if (p.type !== "app") return [];
-        const app = apps.get(p.id);
-        return app?.exe ? [executableKey(app.exe)] : [];
-      })
-    );
+    // Full-path pins match running windows by full path; bare-filename pins
+    // (e.g. "code.exe") match by basename, mirroring winsFor. Without the
+    // basename set a bare-named pin also appeared as a standalone running icon.
+    const pinnedExeKeys = new Set<string>();
+    const pinnedExeNames = new Set<string>();
+    for (const p of config.pins) {
+      if (p.type !== "app") continue;
+      const exe = apps.get(p.id)?.exe;
+      if (!exe) continue;
+      const key = executableKey(exe);
+      if (key.includes("\\")) pinnedExeKeys.add(key);
+      else pinnedExeNames.add(fileOf(exe));
+    }
     const extraRunning: RunningWindow[] = [];
     if (config.showRunningApps) {
       const seen = new Set<string>();
       for (const w of snap.running) {
         const key = executableKey(w.exe);
-        if (!key || pinnedExeSet.has(key) || seen.has(key)) continue;
+        if (!key || pinnedExeKeys.has(key) || pinnedExeNames.has(fileOf(w.exe)) || seen.has(key)) continue;
         seen.add(key);
         extraRunning.push(w);
       }
@@ -487,8 +496,17 @@ export function Tile(props: {
         className="tile volume-card"
         onContextMenu={onMenu}
         onWheel={(e) => {
-          if (!snap.audioAvailable) return;
-          onCall("set_volume", { value: Math.min(1, Math.max(0, snap.volume + (e.deltaY < 0 ? 0.04 : -0.04))) });
+          if (!snap.audioAvailable || e.deltaY === 0) return;
+          // Accumulate rapid wheel/trackpad events against the last value we
+          // sent: snap.volume is stale until the next snapshot arrives, so
+          // basing each event on it collapsed a fling into a single step.
+          const now = Date.now();
+          const base = volumeWheel.current && now - volumeWheel.current.at < 1000
+            ? volumeWheel.current.value
+            : snap.volume;
+          const next = Math.min(1, Math.max(0, base + (e.deltaY < 0 ? 0.04 : -0.04)));
+          volumeWheel.current = { value: next, at: now };
+          onCall("set_volume", { value: next });
         }}
       >
         <div className="vol-top">
@@ -648,7 +666,7 @@ export function Tile(props: {
       <div className="tile timer-card" onContextMenu={onMenu}>
         <button className="stack" onClick={onOpen}>
           <span className="kicker">Stopwatch</span>
-          <span className="value-lg">{fmt(config.stopwatchAccumMs + extra)}</span>
+          <span className="value-lg">{fmt(config.stopwatchAccumMs + extra, true)}</span>
         </button>
         <button
           className="timer-play"

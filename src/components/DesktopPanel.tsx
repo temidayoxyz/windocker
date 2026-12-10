@@ -108,7 +108,7 @@ export function DesktopPanel({ view }: { view: "control" | "spotlight" }) {
 
   if (view === "spotlight") {
     return <main className="desktop-panel desktop-spotlight">
-      <Spotlight key={spotlightSession} apps={catalog} onCall={call} onClose={close} />
+      <Spotlight key={spotlightSession} apps={catalog} onCall={call} onClose={close} failureHandledByParent />
       {error && <p role="alert" className="desktop-spotlight-error">{error}</p>}
     </main>;
   }
