@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0
+
+Windocker 1.8 fixes dock flicker while moving the mouse across the dock, and includes every reliability fix from 1.7.0.
+
+### Fixed
+
+- **The dock no longer blinks or shakes while hovering icons.** Moving the cursor across running-app icons repeatedly blanked the window-preview thumbnail and flashed the dock window itself. The preview thumbnail is now moved in place instead of being unregistered and re-registered on every update (and replacements are registered before the old one is dropped, so the preview box never flashes empty), redundant preview updates from resize events are ignored, the preview survives brief crossings between icons instead of toggling, and brief preview show/hide cycles no longer resize the dock window.
+
+### Verification
+
+- 45 Rust tests, 17 frontend tests, strict Clippy (`-D warnings`), TypeScript checks, and production packaging (frontend build and NSIS installer) pass.
+
 ## 1.7.0
 
 Windocker 1.7 is a reliability release: it fixes several ways settings, the taskbar, or a window could get stuck, and polishes timers, Spotlight, and panel editing.
