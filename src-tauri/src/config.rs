@@ -106,18 +106,18 @@ impl Store {
             read_optional(&path).map_err(|error| format!("Cannot read settings: {error}"))?;
         let parsed_primary = primary.as_deref().map(decode).transpose();
         let is_corrupt = primary.is_some() && !matches!(&parsed_primary, Ok(Some(Some(_))));
-        let backup = read_optional(&backup_path)
-            .map_err(|error| format!("Cannot read the settings backup: {error}"))?;
+        // The backup is only a fallback: an unreadable or damaged backup must
+        // never block a valid primary, nor brick startup when both are damaged.
+        let backup = read_optional(&backup_path).ok().flatten();
         let restore_backup = !matches!(&parsed_primary, Ok(Some(Some(_))));
         let mut config = match parsed_primary {
             Ok(Some(Some(cfg))) => cfg,
-            primary => match backup.as_deref().map(decode).transpose() {
+            _ => match backup.as_deref().map(decode).transpose() {
                 Ok(Some(Some(cfg))) => cfg,
-                Err(error) => return Err(error),
-                _ => {
-                    primary?;
-                    Config::default()
-                }
+                // Damaged settings (e.g. a credential envelope sealed for another
+                // user) fall back to defaults; the damaged bytes are preserved
+                // below so nothing is silently discarded.
+                _ => Config::default(),
             },
         };
         if config.version > Config::default().version {
@@ -127,9 +127,11 @@ impl Store {
         let had_config = primary.is_some() || backup.is_some();
         if is_corrupt {
             let preserved = dir.join(format!("config.corrupt-{}.dpapi", uuid::Uuid::new_v4()));
-            let encoded = crate::credentials::seal(primary.as_deref().unwrap())?;
-            atomic_write(&preserved, encoded.as_bytes())
-                .map_err(|error| format!("Cannot preserve the damaged settings file: {error}"))?;
+            // Best effort: preserving the damaged bytes must not stop startup
+            // now that unrecoverable settings fall back to defaults above.
+            if let Ok(encoded) = crate::credentials::seal(primary.as_deref().unwrap()) {
+                let _ = atomic_write(&preserved, encoded.as_bytes());
+            }
         }
 
         let has_legacy_credentials = |bytes: &[u8]| {
@@ -183,7 +185,7 @@ impl Store {
             .as_deref()
             .filter(|bytes| has_legacy_credentials(bytes))
         {
-            if let Some(backup_config) = decode(legacy_backup)? {
+            if let Some(backup_config) = decode(legacy_backup).ok().flatten() {
                 atomic_write(&backup_path, &crate::credentials::encode(&backup_config)?)
                     .map_err(|error| format!("Cannot protect the settings backup: {error}"))?;
             }
@@ -585,6 +587,69 @@ mod tests {
             recovered.snapshot_config().weather_query,
             Config::default().weather_query
         );
+    }
+
+    #[test]
+    fn damaged_credential_envelope_without_backup_recovers_to_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        fs::write(
+            &path,
+            br#"{"version":5,"weatherQuery":"Lagos","protectedCredentials":"invalid base64!"}"#,
+        )
+        .unwrap();
+
+        let recovered = Store::open(dir.path().to_path_buf()).unwrap();
+        let cfg = recovered.snapshot_config();
+        assert_eq!(cfg.weather_query, Config::default().weather_query);
+        assert!(cfg.github_token.is_empty());
+        // The damaged bytes are preserved (sealed) instead of being silently dropped.
+        assert!(fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .any(|entry| entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("config.corrupt-")));
+        // And the recovered settings are usable/reopenable.
+        assert!(Store::open(dir.path().to_path_buf()).is_ok());
+    }
+
+    #[test]
+    fn damaged_credential_envelopes_in_primary_and_backup_recover_to_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["config.json", "config.json.bak"] {
+            fs::write(
+                dir.path().join(name),
+                br#"{"version":5,"protectedCredentials":"invalid base64!"}"#,
+            )
+            .unwrap();
+        }
+
+        let recovered = Store::open(dir.path().to_path_buf()).unwrap();
+        assert_eq!(
+            recovered.snapshot_config().weather_query,
+            Config::default().weather_query
+        );
+    }
+
+    #[test]
+    fn unreadable_backup_does_not_block_a_valid_primary() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().to_path_buf()).unwrap();
+        store
+            .with_mut(|cfg| cfg.weather_query = "Lagos".into())
+            .unwrap();
+        store
+            .with_mut(|cfg| cfg.weather_query = "London".into())
+            .unwrap();
+        // Replace the backup file with a directory so reading it fails.
+        let backup_path = store.path.with_extension("json.bak");
+        fs::remove_file(&backup_path).unwrap();
+        fs::create_dir(&backup_path).unwrap();
+
+        let reopened = Store::open(dir.path().to_path_buf()).unwrap();
+        assert_eq!(reopened.snapshot_config().weather_query, "London");
     }
 
     #[test]
