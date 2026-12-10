@@ -160,24 +160,30 @@ fn forecast(city: &str, forecast: Forecast, now: DateTime<Utc>) -> Result<Weathe
         .collect();
 
     let daily_weather = forecast.daily;
-    let daily: Vec<_> = daily_weather
+    // Keep each row aligned with its own date: filtering here used to drop a
+    // today row with a null field and silently promote tomorrow into "today",
+    // pairing tomorrow's hi/lo with today's sunrise/sunset.
+    let rows: Vec<_> = daily_weather
         .time
-        .into_iter()
-        .zip(daily_weather.temperature_2m_max)
-        .zip(daily_weather.temperature_2m_min)
-        .zip(daily_weather.weather_code)
-        .filter_map(|(((time, hi), lo), code)| {
+        .iter()
+        .zip(daily_weather.temperature_2m_max.iter())
+        .zip(daily_weather.temperature_2m_min.iter())
+        .zip(daily_weather.weather_code.iter())
+        .map(|(((time, hi), lo), code)| {
             Some(DayPoint {
-                label: local(time)?.format("%a").to_string(),
-                hi: hi.filter(|value| value.is_finite())?,
-                lo: lo.filter(|value| value.is_finite())?,
-                code: code?,
+                label: local(*time)?.format("%a").to_string(),
+                hi: (*hi).filter(|value| value.is_finite())?,
+                lo: (*lo).filter(|value| value.is_finite())?,
+                code: (*code)?,
             })
         })
         .collect();
-    let today = daily
+    let (today_hi, today_lo) = rows
         .first()
+        .and_then(|row| row.as_ref())
+        .map(|today| (today.hi, today.lo))
         .ok_or("Weather did not return a valid daily forecast.")?;
+    let daily: Vec<_> = rows.into_iter().flatten().collect();
     let solar_time = |values: &[Option<i64>]| {
         values
             .first()
@@ -195,8 +201,8 @@ fn forecast(city: &str, forecast: Forecast, now: DateTime<Utc>) -> Result<Weathe
         wind: current.wind_speed_10m,
         humidity: current.relative_humidity_2m,
         precip: current.precipitation,
-        hi: today.hi,
-        lo: today.lo,
+        hi: today_hi,
+        lo: today_lo,
         sunrise: solar_time(&daily_weather.sunrise),
         sunset: solar_time(&daily_weather.sunset),
         hourly,
@@ -928,155 +934,169 @@ fn parse_ical_at(text: &str, now: DateTime<Utc>) -> Result<Vec<CalEvent>, String
                 property_value(properties, "UID"),
                 event_property(properties, "RECURRENCE-ID"),
             ) {
-                let value = recurrence
-                    .value
-                    .as_deref()
-                    .ok_or("Calendar override has an empty recurrence date.")?;
-                let stamp = calendar_time(value, event_zone(recurrence, fallback, &aliases)?)?
-                    .timestamp_millis();
-                overrides
-                    .entry(uid)
-                    .or_insert_with(HashSet::new)
-                    .insert(stamp);
+                // A single unparsable override is skipped, not fatal to the feed.
+                let stamp = recurrence.value.as_deref().and_then(|value| {
+                    calendar_time(value, event_zone(recurrence, fallback, &aliases).ok()?)
+                        .ok()
+                        .map(|time| time.timestamp_millis())
+                });
+                if let Some(stamp) = stamp {
+                    overrides
+                        .entry(uid)
+                        .or_insert_with(HashSet::new)
+                        .insert(stamp);
+                }
             }
         }
 
         for event in &calendar.events {
-            let props = &event.properties;
-            if property_value(props, "STATUS")
-                .is_some_and(|status| status.eq_ignore_ascii_case("CANCELLED"))
-            {
-                continue;
-            }
-            let Some(property) = event_property(props, "DTSTART") else {
-                continue;
-            };
-            let value = property
-                .value
-                .as_deref()
-                .ok_or("Calendar event has an empty start date.")?;
-            let zone = event_zone(property, fallback, &aliases)?;
-            let start = calendar_time(value, zone)?;
-            let all_day = value.len() == 8;
-            let length = event_length(props, start, zone, &aliases, all_day)?;
-            let uid = property_value(props, "UID").filter(|uid| !uid.is_empty());
-            let recurrence = event_property(props, "RECURRENCE-ID");
-            let mut recurring = false;
-            let mut set = rrule::RRuleSet::new(start).rdate(start);
-            let mut period_ends = HashMap::new();
-
-            for line in props {
-                let Some(value) = line.value.as_deref() else {
-                    continue;
-                };
-                if line.name.eq_ignore_ascii_case("RRULE") {
-                    let rule = value
-                        .parse::<rrule::RRule<rrule::Unvalidated>>()
-                        .and_then(|rule| rule.validate(start))
-                        .map_err(|_| "Calendar feed contains an invalid recurrence rule.")?;
-                    set = set.rrule(rule);
-                    recurring = true;
-                } else if line.name.eq_ignore_ascii_case("EXDATE")
-                    || line.name.eq_ignore_ascii_case("RDATE")
+            // Each event expands independently: a bad event (unknown time zone,
+            // backwards DTEND, invalid RRULE, ...) is skipped instead of
+            // poisoning the whole feed with an error.
+            let event_result: Result<(), String> = (|| {
+                let props = &event.properties;
+                if property_value(props, "STATUS")
+                    .is_some_and(|status| status.eq_ignore_ascii_case("CANCELLED"))
                 {
-                    let value_zone = event_zone(line, start.timezone(), &aliases)?;
-                    for date in value.split(',') {
-                        if line.name.eq_ignore_ascii_case("EXDATE") {
-                            set = set.exdate(calendar_time(date, value_zone)?);
-                        } else {
-                            let (explicit_start, explicit_end) = date
-                                .split_once('/')
-                                .map_or((date, None), |(start, end)| (start, Some(end)));
-                            let occurrence = calendar_time(explicit_start, value_zone)?;
-                            if let Some(explicit_end) = explicit_end {
-                                let end = if explicit_end.starts_with('P')
-                                    || explicit_end.starts_with("+P")
-                                {
-                                    EventLength::parse(explicit_end)
+                    return Ok(());
+                }
+                let Some(property) = event_property(props, "DTSTART") else {
+                    return Ok(());
+                };
+                let value = property
+                    .value
+                    .as_deref()
+                    .ok_or("Calendar event has an empty start date.")?;
+                let zone = event_zone(property, fallback, &aliases)?;
+                let start = calendar_time(value, zone)?;
+                let all_day = value.len() == 8;
+                let length = event_length(props, start, zone, &aliases, all_day)?;
+                let uid = property_value(props, "UID").filter(|uid| !uid.is_empty());
+                let recurrence = event_property(props, "RECURRENCE-ID");
+                let mut recurring = false;
+                let mut set = rrule::RRuleSet::new(start).rdate(start);
+                let mut period_ends = HashMap::new();
+
+                for line in props {
+                    let Some(value) = line.value.as_deref() else {
+                        continue;
+                    };
+                    if line.name.eq_ignore_ascii_case("RRULE") {
+                        let rule = value
+                            .parse::<rrule::RRule<rrule::Unvalidated>>()
+                            .and_then(|rule| rule.validate(start))
+                            .map_err(|_| "Calendar feed contains an invalid recurrence rule.")?;
+                        set = set.rrule(rule);
+                        recurring = true;
+                    } else if line.name.eq_ignore_ascii_case("EXDATE")
+                        || line.name.eq_ignore_ascii_case("RDATE")
+                    {
+                        let value_zone = event_zone(line, start.timezone(), &aliases)?;
+                        for date in value.split(',') {
+                            if line.name.eq_ignore_ascii_case("EXDATE") {
+                                set = set.exdate(calendar_time(date, value_zone)?);
+                            } else {
+                                let (explicit_start, explicit_end) = date
+                                    .split_once('/')
+                                    .map_or((date, None), |(start, end)| (start, Some(end)));
+                                let occurrence = calendar_time(explicit_start, value_zone)?;
+                                if let Some(explicit_end) = explicit_end {
+                                    let end = if explicit_end.starts_with('P')
+                                        || explicit_end.starts_with("+P")
+                                    {
+                                        EventLength::parse(explicit_end)
                                         .and_then(|duration| duration.end(occurrence))
                                         .ok_or(
                                             "Calendar recurrence period has an invalid duration.",
                                         )?
-                                } else {
-                                    calendar_time(explicit_end, value_zone)?
-                                };
-                                if end <= occurrence {
-                                    return Err(
+                                    } else {
+                                        calendar_time(explicit_end, value_zone)?
+                                    };
+                                    if end <= occurrence {
+                                        return Err(
                                         "Calendar recurrence period ends before or at its start."
                                             .into(),
                                     );
+                                    }
+                                    period_ends.insert(occurrence.timestamp_millis(), end);
                                 }
-                                period_ends.insert(occurrence.timestamp_millis(), end);
+                                set = set.rdate(occurrence);
+                                recurring = true;
                             }
-                            set = set.rdate(occurrence);
-                            recurring = true;
                         }
                     }
                 }
-            }
 
-            let title = property_value(props, "SUMMARY")
-                .filter(|title| !title.trim().is_empty())
-                .map(unescape_calendar_text)
-                .unwrap_or_else(|| "Busy".into());
-            let override_stamp = recurrence
-                .map(|property| {
-                    let value = property
-                        .value
-                        .as_deref()
-                        .ok_or("Calendar override has an empty recurrence date.")?;
-                    calendar_time(value, event_zone(property, fallback, &aliases)?)
-                        .map(|d| d.timestamp_millis())
-                })
-                .transpose()?;
-            let mut previous = None;
-            let mut matches = 0;
-            for occurrence in &set.limit() {
-                if occurrence > through {
-                    break;
-                }
-                budget = budget
-                    .checked_sub(1)
-                    .ok_or("Calendar recurrence exceeds the expansion limit.")?;
-                if std::time::Instant::now() > deadline {
-                    return Err("Calendar recurrence exceeds the processing time limit.".into());
-                }
-                let stamp = occurrence.timestamp_millis();
-                if previous.replace(stamp) == Some(stamp)
-                    || (recurrence.is_none()
-                        && uid
-                            .and_then(|uid| overrides.get(uid))
-                            .is_some_and(|starts| starts.contains(&stamp)))
-                {
-                    continue;
-                }
-                let end = period_ends
-                    .get(&stamp)
-                    .copied()
-                    .or_else(|| length.end(occurrence))
-                    .ok_or("Calendar event end is out of range.")?;
-                if end < from {
-                    continue;
-                }
-                let id = match uid {
-                    Some(uid) if recurring || recurrence.is_some() => {
-                        format!("{uid}@{}", override_stamp.unwrap_or(stamp))
+                let title = property_value(props, "SUMMARY")
+                    .filter(|title| !title.trim().is_empty())
+                    .map(unescape_calendar_text)
+                    .unwrap_or_else(|| "Busy".into());
+                let override_stamp = recurrence
+                    .map(|property| {
+                        let value = property
+                            .value
+                            .as_deref()
+                            .ok_or("Calendar override has an empty recurrence date.")?;
+                        calendar_time(value, event_zone(property, fallback, &aliases)?)
+                            .map(|d| d.timestamp_millis())
+                    })
+                    .transpose()?;
+                let mut previous = None;
+                let mut matches = 0;
+                for occurrence in &set.limit() {
+                    if occurrence > through {
+                        break;
                     }
-                    Some(uid) => uid.to_owned(),
-                    None => format!("calendar-{stamp}-{}", output.len()),
-                };
-                output.push(CalEvent {
-                    id,
-                    title: title.clone(),
-                    start_ms: stamp,
-                    end_ms: end.timestamp_millis(),
-                    source: "calendar".into(),
-                    all_day,
-                });
-                matches += 1;
-                if matches >= 256 {
-                    break;
+                    if std::time::Instant::now() > deadline {
+                        return Err("Calendar recurrence exceeds the processing time limit.".into());
+                    }
+                    let stamp = occurrence.timestamp_millis();
+                    if previous.replace(stamp) == Some(stamp)
+                        || (recurrence.is_none()
+                            && uid
+                                .and_then(|uid| overrides.get(uid))
+                                .is_some_and(|starts| starts.contains(&stamp)))
+                    {
+                        continue;
+                    }
+                    let end = period_ends
+                        .get(&stamp)
+                        .copied()
+                        .or_else(|| length.end(occurrence))
+                        .ok_or("Calendar event end is out of range.")?;
+                    if end < from {
+                        // Pre-window occurrences must not consume the expansion
+                        // budget, or a long-running series exhausts it before
+                        // reaching the visible window.
+                        continue;
+                    }
+                    budget = budget
+                        .checked_sub(1)
+                        .ok_or("Calendar recurrence exceeds the expansion limit.")?;
+                    let id = match uid {
+                        Some(uid) if recurring || recurrence.is_some() => {
+                            format!("{uid}@{}", override_stamp.unwrap_or(stamp))
+                        }
+                        Some(uid) => uid.to_owned(),
+                        None => format!("calendar-{stamp}-{}", output.len()),
+                    };
+                    output.push(CalEvent {
+                        id,
+                        title: title.clone(),
+                        start_ms: stamp,
+                        end_ms: end.timestamp_millis(),
+                        source: "calendar".into(),
+                        all_day,
+                    });
+                    matches += 1;
+                    if matches >= 256 {
+                        break;
+                    }
                 }
+                Ok(())
+            })();
+            if event_result.is_err() {
+                continue;
             }
         }
         output.sort_by_key(|event| event.start_ms);
@@ -1374,6 +1394,45 @@ mod tests {
         assert_eq!(weather.daily[0].label, "Sun");
         assert_eq!(weather.sunrise, "06:13");
         assert!(weather.sunset.is_empty());
+    }
+
+    #[test]
+    fn one_bad_calendar_event_does_not_poison_the_feed() {
+        let text = concat!(
+            "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:good\nSUMMARY:Good\n",
+            "DTSTART:20260308T090000Z\nDTEND:20260308T100000Z\nEND:VEVENT\n",
+            "BEGIN:VEVENT\nUID:bad-zone\nSUMMARY:Bad zone\n",
+            "DTSTART;TZID=Customized Time Zone:20260308T090000\nEND:VEVENT\n",
+            "BEGIN:VEVENT\nUID:backwards\nSUMMARY:Backwards\n",
+            "DTSTART:20260308T100000Z\nDTEND:20260308T090000Z\nEND:VEVENT\n",
+            "END:VCALENDAR\n"
+        );
+        let events = parse_ical_at(text, instant("2026-03-07T00:00:00Z")).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].title, "Good");
+    }
+
+    #[test]
+    fn weather_today_row_with_null_fields_is_not_replaced_by_tomorrow() {
+        let today = instant("2026-03-07T15:00:00Z").timestamp();
+        let tomorrow = instant("2026-03-08T15:00:00Z").timestamp();
+        let sunrise = instant("2026-03-07T21:13:00Z").timestamp();
+        let body = serde_json::json!({
+            "timezone": "Asia/Tokyo",
+            "current": {"temperature_2m": 11.0, "weather_code": 45, "wind_speed_10m": 8.0,
+                "relative_humidity_2m": 55.0, "precipitation": 0.0},
+            "hourly": {"time": [today], "temperature_2m": [10.0], "weather_code": [0]},
+            "daily": {"time": [today, tomorrow], "temperature_2m_max": [null, 20.0],
+                "temperature_2m_min": [4.0, 9.0], "weather_code": [45, 0],
+                "sunrise": [sunrise, sunrise], "sunset": [null, null]}
+        });
+        let result = super::forecast(
+            "Tokyo",
+            serde_json::from_value(body).unwrap(),
+            instant("2026-03-07T16:30:00Z"),
+        );
+        // Today's hi/lo must never silently become tomorrow's; surface an error instead.
+        assert!(result.is_err());
     }
 
     #[test]
