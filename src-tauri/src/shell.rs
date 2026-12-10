@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
+
 use windows::core::{BOOL, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WIN32_ERROR, WPARAM};
 use windows::Win32::Graphics::Dwm::{
@@ -62,7 +64,7 @@ struct WindowCompositionAttributeData {
 type SetWindowCompositionAttributeFn =
     unsafe extern "system" fn(HWND, *mut WindowCompositionAttributeData) -> BOOL;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TaskbarMode {
     Untouched,
     AutoHide,
@@ -75,6 +77,14 @@ impl TaskbarMode {
             "hidden" => Self::Hidden,
             "untouched" => Self::Untouched,
             _ => Self::AutoHide,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Untouched => "untouched",
+            Self::AutoHide => "autohide",
+            Self::Hidden => "hidden",
         }
     }
 }
@@ -90,6 +100,78 @@ static BACKUP: std::sync::Mutex<TaskbarBackup> = std::sync::Mutex::new(TaskbarBa
     appbar_state: None,
     windows: Vec::new(),
 });
+
+#[derive(Serialize, Deserialize)]
+struct PersistedTaskbar {
+    mode: String,
+    appbar_state: Option<isize>,
+    windows: Vec<(isize, bool)>,
+}
+
+static TASKBAR_STATE_DIR: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+fn taskbar_state_path(dir: &Path) -> PathBuf {
+    dir.join("taskbar-backup.json")
+}
+
+fn write_persisted_taskbar(dir: &Path, backup: &TaskbarBackup) {
+    let path = taskbar_state_path(dir);
+    if backup.mode == TaskbarMode::Untouched
+        && backup.appbar_state.is_none()
+        && backup.windows.is_empty()
+    {
+        let _ = std::fs::remove_file(path);
+        return;
+    }
+    let persisted = PersistedTaskbar {
+        mode: backup.mode.as_str().to_string(),
+        appbar_state: backup.appbar_state,
+        windows: backup.windows.clone(),
+    };
+    if let Ok(bytes) = serde_json::to_vec(&persisted) {
+        let _ = crate::config::atomic_write(&path, &bytes);
+    }
+}
+
+fn read_persisted_taskbar(dir: &Path) -> Option<TaskbarBackup> {
+    let persisted: PersistedTaskbar =
+        serde_json::from_slice(&std::fs::read(taskbar_state_path(dir)).ok()?).ok()?;
+    Some(TaskbarBackup {
+        mode: TaskbarMode::parse(&persisted.mode),
+        appbar_state: persisted.appbar_state,
+        windows: persisted.windows,
+    })
+}
+
+fn persist_taskbar_backup(backup: &TaskbarBackup) {
+    let dir = TASKBAR_STATE_DIR
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
+    if let Some(dir) = dir {
+        write_persisted_taskbar(&dir, backup);
+    }
+}
+
+/// Adopts the taskbar baseline saved by a previous run. Without this, being
+/// killed while the taskbar is hidden lost the original visibility (the tray
+/// stayed hidden in Explorer, and a relaunch in hidden mode would have saved
+/// the already-hidden tray as the "original" state to restore to).
+pub fn init_taskbar_backup(dir: PathBuf) {
+    let persisted = read_persisted_taskbar(&dir);
+    *TASKBAR_STATE_DIR
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) = Some(dir);
+    if let Some(saved) = persisted {
+        let mut backup = BACKUP.lock().unwrap_or_else(|error| error.into_inner());
+        if backup.mode == TaskbarMode::Untouched
+            && backup.appbar_state.is_none()
+            && backup.windows.is_empty()
+        {
+            *backup = saved;
+        }
+    }
+}
 
 fn tray_windows() -> Vec<HWND> {
     let mut out = Vec::new();
@@ -187,6 +269,7 @@ fn update_taskbar(backup: &mut TaskbarBackup, mode: TaskbarMode) {
         restore_tray_windows(&trays, &backup.windows);
         backup.windows.clear();
         backup.mode = mode;
+        persist_taskbar_backup(backup);
         return;
     }
 
@@ -212,6 +295,7 @@ fn update_taskbar(backup: &mut TaskbarBackup, mode: TaskbarMode) {
         taskbar_visibility(hwnd, mode == TaskbarMode::AutoHide);
     }
     backup.mode = mode;
+    persist_taskbar_backup(backup);
 }
 
 pub fn apply_taskbar(mode: TaskbarMode) {
@@ -1370,6 +1454,30 @@ mod tests {
             right[0] > 150 && right[2] < 100,
             "right pixel was {right:?}"
         );
+    }
+
+    #[test]
+    fn persisted_taskbar_backup_round_trips_and_clears_when_restored() {
+        let dir = tempfile::tempdir().unwrap();
+        let hidden = TaskbarBackup {
+            mode: TaskbarMode::Hidden,
+            appbar_state: Some(2),
+            windows: vec![(123, true), (456, false)],
+        };
+        write_persisted_taskbar(dir.path(), &hidden);
+        let restored = read_persisted_taskbar(dir.path()).unwrap();
+        assert_eq!(restored.mode, TaskbarMode::Hidden);
+        assert_eq!(restored.appbar_state, Some(2));
+        assert_eq!(restored.windows, vec![(123, true), (456, false)]);
+
+        let untouched = TaskbarBackup {
+            mode: TaskbarMode::Untouched,
+            appbar_state: None,
+            windows: Vec::new(),
+        };
+        write_persisted_taskbar(dir.path(), &untouched);
+        assert!(read_persisted_taskbar(dir.path()).is_none());
+        assert!(!taskbar_state_path(dir.path()).exists());
     }
 
     #[test]

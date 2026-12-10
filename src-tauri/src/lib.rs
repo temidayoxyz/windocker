@@ -124,12 +124,28 @@ struct Core {
     startup_registration: Mutex<()>,
 }
 
+const MAX_LOG_BYTES: u64 = 256 * 1024;
+
+fn rotate_log(path: &std::path::Path) {
+    // Keep a single rotated generation; if the rename fails, truncate so a
+    // persistent error loop still cannot grow the log without bound.
+    let backup = path.with_extension("log.bak");
+    let _ = std::fs::remove_file(&backup);
+    if std::fs::rename(path, &backup).is_err() {
+        let _ = std::fs::write(path, b"");
+    }
+}
+
 fn log_line(dir: &std::path::Path, message: &str) {
+    let message: String = message.chars().take(2048).collect();
     let line = format!(
         "{} {message}\n",
         chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
     );
     let path = dir.join("windocker.log");
+    if std::fs::metadata(&path).is_ok_and(|meta| meta.len() > MAX_LOG_BYTES) {
+        rotate_log(&path);
+    }
     if let Ok(mut file) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -717,6 +733,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
+            shell::init_taskbar_backup(dir.clone());
             let store = Store::open(dir.clone()).map_err(std::io::Error::other)?;
             if !store.path.exists() {
                 let guess = services::default_city_for_timezone();
@@ -3084,6 +3101,20 @@ fn clear_preview(window: WebviewWindow, core: State<Arc<Core>>) {
 #[cfg(test)]
 mod regression_tests {
     use super::*;
+
+    #[test]
+    fn log_rotates_once_it_exceeds_the_size_cap() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("windocker.log");
+        std::fs::write(&path, vec![b'x'; (MAX_LOG_BYTES + 1) as usize]).unwrap();
+        log_line(dir.path(), "boom");
+        let rotated = dir.path().join("windocker.log.bak");
+        assert!(rotated.is_file());
+        assert!(std::fs::metadata(&rotated).unwrap().len() > MAX_LOG_BYTES);
+        let current = std::fs::read_to_string(&path).unwrap();
+        assert!(current.len() < 4096);
+        assert!(current.contains("boom"));
+    }
 
     #[test]
     fn secondary_windows_follow_the_primary_by_identity() {
