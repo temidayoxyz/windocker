@@ -8,7 +8,7 @@ import { SfSymbol } from "./icons/MacIcons";
 import { acceptsConfigRevision } from "./configRevision";
 import type { AppEntry, Config, RunningWindow, RuntimeState, Snapshot } from "./types";
 
-const emptySnap = (): Snapshot => ({
+export const emptySnap = (): Snapshot => ({
   nowMs: Date.now(),
   cpu: 0,
   ramUsed: 0,
@@ -196,6 +196,9 @@ export default function App() {
       })),
       register(listen<string>("timer-completed", ({ payload }) => {
         if (!stop) showToast(payload);
+      })),
+      register(listen<string>("open-island-widget", ({ payload }) => {
+        if (!stop) setPanel(payload);
       })),
       register(curWin.listen<string>("dock-error", ({ payload }) => {
         if (!stop) fail(payload);
