@@ -300,6 +300,9 @@ impl Store {
             if let Some(v) = patch.previews {
                 cfg.previews = v;
             }
+            if let Some(v) = patch.dynamic_island {
+                cfg.dynamic_island = v;
+            }
             if let Some(v) = patch.lock_dock {
                 cfg.lock_dock = v;
             }

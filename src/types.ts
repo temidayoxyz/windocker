@@ -82,6 +82,7 @@ export interface Config {
   magnification: boolean;
   showLabels: boolean;
   previews: boolean;
+  dynamicIsland: boolean;
   lockDock: boolean;
   taskbarMode: "untouched" | "autohide" | "hidden";
   displayMode: "primary" | "follow" | "all";
