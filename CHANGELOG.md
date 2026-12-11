@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.0
+
+Windocker 1.9 adds a Dynamic Island: a floating notch pinned to the top-center of your screen that surfaces live activities at a glance.
+
+### Added
+
+- **Dynamic Island notch.** A pill attached to the top edge shows what Windocker is busy with right now: the playing track, running or paused Focus/Timer/Stopwatch countdowns, a brief volume or mute HUD when you change output, a muted-microphone reminder, charging or low battery, and your next calendar event within the hour. Hover to expand it into a list of everything active, and click an item to open the related dock widget. The island follows your display-mode setting (primary monitor, or the monitor your cursor/dock is on), hides while the dock is paused, and can be turned off in Settings under **Dynamic Island notch**. It is on by default for existing configurations.
+
+### Verification
+
+- 45 Rust tests, 25 frontend tests, strict Clippy (`-D warnings`), TypeScript checks, `cargo audit` (0 vulnerabilities), and production packaging (frontend build and NSIS installer) pass.
+
 ## 1.8.0
 
 Windocker 1.8 fixes dock flicker while moving the mouse across the dock, and includes every reliability fix from 1.7.0.
