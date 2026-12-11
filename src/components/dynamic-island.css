@@ -12,6 +12,8 @@
   display: flex;
   align-items: center;
   margin: 0;
+  min-width: 156px;
+  justify-content: center;
   padding: 9px 16px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
