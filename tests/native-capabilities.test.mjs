@@ -8,7 +8,8 @@ const dock = readRole("default");
 const control = readRole("control");
 const spotlight = readRole("spotlight");
 const bridge = readRole("windows-bridge");
-const roles = [dock, control, spotlight];
+const island = readRole("island");
+const roles = [dock, control, spotlight, island];
 const native = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
 
 test("each window role can listen to state without renderer-side event emission", () => {
@@ -39,6 +40,18 @@ test("Windows notification content is scoped to the bridge window", () => {
   assert.ok(!bridge.permissions.includes("allow-bootstrap"));
   assert.ok(!bridge.permissions.includes("allow-patch-config"));
   assert.ok(!bridge.permissions.includes("core:event:allow-emit"));
+});
+
+test("Dynamic Island is a read-only notch scoped to its own window", () => {
+  assert.deepEqual(island.windows, ["island"]);
+  for (const id of ["allow-fit-island", "allow-open-island-target"]) {
+    assert.ok(island.permissions.includes(id), id);
+    assert.ok(roles.filter((role) => role !== island).every((role) => !role.permissions.includes(id)), id);
+  }
+  assert.ok(island.permissions.includes("allow-bootstrap"));
+  for (const id of ["allow-patch-config", "allow-quit", "allow-set-dock-paused", "allow-fit-window", "allow-launch-app"]) {
+    assert.ok(!island.permissions.includes(id), id);
+  }
 });
 
 test("settings owns runtime visibility and Spotlight cannot access settings or the filesystem directly", () => {

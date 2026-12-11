@@ -70,6 +70,8 @@ fn main() {
             "quit",
             "preview_window",
             "clear_preview",
+            "fit_island",
+            "open_island_target",
         ]),
     ))
     .expect("could not build app capabilities");

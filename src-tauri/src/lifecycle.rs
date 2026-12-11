@@ -8,6 +8,7 @@ use super::{clear_preview_for, core_event, dock_windows, place, shell, Core};
 pub(crate) const CONTROL: &str = "control";
 pub(crate) const SPOTLIGHT: &str = "spotlight";
 pub(crate) const WINDOWS_BRIDGE: &str = "windows-bridge";
+pub(crate) const ISLAND: &str = "island";
 
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -105,6 +106,29 @@ pub(crate) fn open_spotlight(app: &AppHandle, toggle: bool) -> Result<(), String
         .map_err(|error| format!("Windocker could not open Spotlight: {error}"))
 }
 
+/// Creates the hidden Dynamic Island window if needed. It stays hidden until
+/// its frontend reports live activities via `fit_island`; placement and
+/// visibility are then driven by `place_island` in lib.rs.
+pub(crate) fn ensure_island_window(app: &AppHandle) -> Result<(), String> {
+    if app.get_webview_window(ISLAND).is_some() {
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(app, ISLAND, tauri::WebviewUrl::App("index.html".into()))
+        .title("Windocker Dynamic Island")
+        .inner_size(360.0, 44.0)
+        .resizable(false)
+        .decorations(false)
+        .shadow(false)
+        .transparent(true)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .focusable(false)
+        .visible(false)
+        .build()
+        .map(|_| ())
+        .map_err(|error| format!("Windocker could not create the Dynamic Island: {error}"))
+}
+
 pub(crate) fn open_background(
     app: &AppHandle,
     open: impl FnOnce(&AppHandle) -> Result<(), String> + Send + 'static,
@@ -163,6 +187,7 @@ pub(crate) fn change_pause(app: &AppHandle, core: &Core, paused: bool) {
         }
         super::apply_taskbar(core);
     }
+    super::place_island(app, core);
     let _ = app.emit("runtime-state", runtime_state(core));
     if let Some(tray) = app.tray_by_id("windocker") {
         let _ = tray.set_tooltip(Some(if paused {

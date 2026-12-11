@@ -113,6 +113,7 @@ struct Core {
     screen: Mutex<ScreenDay>,
     remote: Mutex<Remote>,
     placements: Mutex<HashMap<String, Placement>>,
+    island: Mutex<IslandState>,
     monitor_sig: Mutex<String>,
     desired_docks: Mutex<HashSet<String>>,
     monitor_sync_needed: AtomicBool,
@@ -773,6 +774,7 @@ pub fn run() {
                     deepseek_key: String::new(),
                 }),
                 placements: Mutex::new(HashMap::from([("main".to_string(), Placement::default())])),
+                island: Mutex::new(IslandState::default()),
                 monitor_sig: Mutex::new(String::new()),
                 desired_docks: Mutex::new(HashSet::new()),
                 monitor_sync_needed: AtomicBool::new(true),
@@ -792,6 +794,9 @@ pub fn run() {
                 let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
                 apply_visuals(&core, &window);
                 place(&core, &window);
+            }
+            if let Err(error) = lifecycle::ensure_island_window(app.handle()) {
+                log_error(&core, "could not create Dynamic Island", &error);
             }
             let fallback_icon = [10u8, 132, 255, 255].repeat(16 * 16);
             let tray_icon = app
@@ -1031,7 +1036,9 @@ pub fn run() {
             delete_event,
             quit,
             preview_window,
-            clear_preview
+            clear_preview,
+            fit_island,
+            open_island_target
         ])
         .build(tauri::generate_context!());
     let app = match application {
@@ -1395,6 +1402,7 @@ fn poll(app: AppHandle, core: Arc<Core>) {
                         apply_visuals(&state, &window);
                         place(&state, &window);
                     }
+                    place_island(&handle, &state);
                 });
             }
         }
@@ -1409,6 +1417,7 @@ fn poll(app: AppHandle, core: Arc<Core>) {
                 for window in dock_windows(&worker_app) {
                     place(&core, &window);
                 }
+                place_island(&worker_app, &core);
             });
         }
         if tick.is_multiple_of(5) {
@@ -1482,6 +1491,23 @@ fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
                             .or_insert_with(|| system::brightness(placement.monitor));
                     }
                     let _ = core_event(&window, "snapshot", snapshot);
+                }
+                if let Some(island) = app.get_webview_window(lifecycle::ISLAND) {
+                    let shown = core
+                        .island
+                        .lock()
+                        .unwrap_or_else(|error| error.into_inner())
+                        .shown;
+                    if shown {
+                        let mut island_snapshot = snapshot.clone();
+                        if let Some(placement) = placements.get("main") {
+                            island_snapshot.screen_css_width = placement.screen_w;
+                            island_snapshot.screen_css_height = placement.screen_h;
+                            island_snapshot.monitor_scale = placement.scale;
+                            island_snapshot.fullscreen = false;
+                        }
+                        let _ = core_event(&island, "snapshot", island_snapshot);
+                    }
                 }
             } else {
                 metrics.reset_network_window();
@@ -1901,7 +1927,7 @@ fn find_app(core: &Core, id: &str) -> Option<AppEntry> {
 fn bootstrap(window: WebviewWindow, core: State<Arc<Core>>) -> serde_json::Value {
     serde_json::json!({
         "config": core.store.snapshot_config().as_ref(),
-        "catalog": if window.label() == lifecycle::CONTROL { Vec::new() } else { catalog_payload(&core) },
+        "catalog": if matches!(window.label(), lifecycle::CONTROL | lifecycle::ISLAND) { Vec::new() } else { catalog_payload(&core) },
         "runtime": lifecycle::runtime_state(&core),
         "monitor": core.placements.lock().unwrap_or_else(|error| error.into_inner()).get(window.label()).map(monitor_metrics),
     })
@@ -1994,6 +2020,11 @@ fn patch_config(
         {
             place(&core, &win);
         }
+    }
+    if cfg.dynamic_island != previous.dynamic_island
+        || cfg.first_launch_complete != previous.first_launch_complete
+    {
+        place_island(&app, &core);
     }
     publish(&app, &cfg);
     Ok(cfg)
@@ -3038,6 +3069,95 @@ fn open_quick_settings(kind: String) -> Result<(), String> {
     shell::open_path(uri)
 }
 
+#[derive(Clone, Copy)]
+struct IslandState {
+    css_w: f64,
+    css_h: f64,
+    reported_visible: bool,
+    shown: bool,
+    applied: Option<(i32, i32, i32, i32)>,
+}
+
+impl Default for IslandState {
+    fn default() -> Self {
+        Self {
+            css_w: 360.0,
+            css_h: 44.0,
+            reported_visible: false,
+            shown: false,
+            applied: None,
+        }
+    }
+}
+
+/// Positions the Dynamic Island notch at the top-center of the selected
+/// monitor and shows/hides it according to reported live activities.
+fn place_island(app: &AppHandle, core: &Core) {
+    let cfg = core.store.snapshot_config();
+    let enabled = cfg.dynamic_island
+        && cfg.first_launch_complete
+        && core.running.load(Ordering::Acquire)
+        && !core.paused.load(Ordering::Acquire);
+    let (css_w, css_h, reported, shown) = {
+        let state = core
+            .island
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        (
+            state.css_w,
+            state.css_h,
+            state.reported_visible,
+            state.shown,
+        )
+    };
+    let Some(window) = app.get_webview_window(lifecycle::ISLAND) else {
+        return;
+    };
+    if !enabled || !reported {
+        if shown {
+            let _ = window.hide();
+            core.island
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .shown = false;
+        }
+        return;
+    }
+    let main = app.get_webview_window("main");
+    let monitor = main
+        .as_ref()
+        .and_then(|window| selected_monitor(window, &cfg.display_mode))
+        .or_else(|| window.primary_monitor().ok().flatten());
+    let Some(monitor) = monitor else { return };
+    let scale = monitor.scale_factor();
+    let position = monitor.position();
+    let size = monitor.size();
+    let width = ((css_w * scale).round() as i32).clamp(40, size.width as i32);
+    let height = ((css_h * scale).round() as i32).clamp(24, size.height as i32);
+    let x = position.x + (size.width as i32 - width) / 2;
+    let y = position.y;
+    let bounds = (x, y, width, height);
+    let moved = {
+        let mut state = core
+            .island
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let moved = state.applied != Some(bounds);
+        state.applied = Some(bounds);
+        state.shown = true;
+        moved
+    };
+    if !shown {
+        let _ = window.show();
+    }
+    if moved {
+        if let Some(hwnd) = hwnd_of(&window) {
+            shell::place_window(hwnd, x, y, width, height);
+            shell::set_round_regions(hwnd, &[(0, 0, width, height, height / 2)]);
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct PreviewThumb {
     thumb: isize,
@@ -3171,6 +3291,60 @@ fn clear_preview_for(core: &Core, label: &str) {
 #[tauri::command]
 fn clear_preview(window: WebviewWindow, core: State<Arc<Core>>) {
     clear_preview_for(&core, window.label());
+}
+
+#[tauri::command]
+fn fit_island(
+    window: WebviewWindow,
+    app: AppHandle,
+    core: State<Arc<Core>>,
+    width: f64,
+    height: f64,
+    visible: bool,
+) -> Result<(), String> {
+    if window.label() != lifecycle::ISLAND {
+        return Err("Only the Dynamic Island can report its size.".into());
+    }
+    if !width.is_finite() || !height.is_finite() {
+        return Err("Invalid Dynamic Island size.".into());
+    }
+    {
+        let mut state = core
+            .island
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        state.css_w = width.clamp(120.0, 900.0);
+        state.css_h = height.clamp(36.0, 420.0);
+        state.reported_visible = visible;
+    }
+    place_island(&app, &core);
+    Ok(())
+}
+
+#[tauri::command]
+fn open_island_target(
+    window: WebviewWindow,
+    app: AppHandle,
+    core: State<Arc<Core>>,
+    widget_id: String,
+) -> Result<(), String> {
+    if window.label() != lifecycle::ISLAND {
+        return Err("Only the Dynamic Island can open dock widgets.".into());
+    }
+    if !core
+        .store
+        .snapshot_config()
+        .widgets
+        .iter()
+        .any(|widget| widget.id == widget_id)
+    {
+        return Err("That widget is no longer in the dock.".into());
+    }
+    lifecycle::restore_or_reveal(&app);
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = core_event(&main, "open-island-widget", widget_id);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
