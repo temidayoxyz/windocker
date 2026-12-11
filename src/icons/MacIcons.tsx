@@ -462,6 +462,14 @@ export function SfSymbol({ name, size = 15, className = "" }: { name: string; si
       return <svg {...props}><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></svg>;
     case "sparkles":
       return <svg {...props}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" /></svg>;
+    case "music":
+      return <svg {...props}><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>;
+    case "timer":
+      return <svg {...props}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></svg>;
+    case "battery":
+      return <svg {...props}><rect x="2" y="8" width="16" height="9" rx="2" /><line x1="22" y1="11" x2="22" y2="14" /><rect x="5" y="11" width="7" height="3" rx="1" fill="currentColor" stroke="none" /></svg>;
+    case "calendar":
+      return <svg {...props}><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>;
     default:
       return null;
   }
