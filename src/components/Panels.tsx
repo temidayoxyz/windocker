@@ -302,6 +302,7 @@ export function Settings(props: {
           <Toggle label="Cursor magnification wave" on={config.magnification} set={(v) => onPatch({ magnification: v })} />
           <Toggle label="Hover icon labels" on={config.showLabels} set={(v) => onPatch({ showLabels: v })} />
           <Toggle label="Live window hover previews" on={config.previews} set={(v) => onPatch({ previews: v })} />
+          <Toggle label="Dynamic Island notch (top-center live activities)" on={config.dynamicIsland} set={(v) => onPatch({ dynamicIsland: v })} />
         </div>
       )}
 
