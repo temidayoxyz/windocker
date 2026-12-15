@@ -78,6 +78,7 @@ struct Placement {
     show_processes: bool,
     applied_bounds: Option<(i32, i32, i32, i32)>,
     reveal_until: Option<Instant>,
+    leave_since: Option<Instant>,
 }
 
 impl Default for Placement {
@@ -102,6 +103,7 @@ impl Default for Placement {
             show_processes: false,
             applied_bounds: None,
             reveal_until: None,
+            leave_since: None,
         }
     }
 }
@@ -581,7 +583,7 @@ fn place(core: &Core, window: &WebviewWindow) {
     placement.screen_w = usable_w as f64 / scale;
     placement.screen_h = usable_h as f64 / scale;
     let top_edge = cfg.edge == "top";
-    let (x, mut y, width, height) = dock_rect(
+    let (x, y, width, height) = dock_rect(
         (left, top, usable_w, usable_h),
         (placement.css_w, placement.css_h),
         scale,
@@ -591,18 +593,11 @@ fn place(core: &Core, window: &WebviewWindow) {
     let bounds = (x, y, x + width, y + height);
     let working_bottom = top + usable_h;
     placement.bounds = (left, top, left + usable_w, working_bottom);
-    if cfg.auto_hide && placement.collapsed {
-        if top_edge {
-            y = top
-        } else {
-            y = working_bottom - 4
-        };
-    }
-    let fullscreen = placement.fullscreen;
-    let show_tip = cfg.auto_hide && placement.collapsed && !fullscreen;
-    let regions = if show_tip {
-        vec![(0, 0, width, 4, 0)]
-    } else if cfg.native_blur {
+    // Auto-hide collapse is a frontend slide (the pill translates out of
+    // the fixed window), never a native teleport: the window geometry is
+    // identical collapsed or revealed, so hide/show cannot flash, jump or
+    // recentre the dock. (Muelle does the same with a spring `slide`.)
+    let regions = if cfg.native_blur {
         placement
             .regions
             .iter()
@@ -651,14 +646,10 @@ fn place(core: &Core, window: &WebviewWindow) {
         let _ = window.show();
     }
     if let Some(hwnd) = hwnd {
-        if show_tip && change_regions {
-            clear_preview_for(core, window.label());
-            shell::set_round_regions(hwnd, &regions);
-        }
         if move_window {
             shell::place_window(hwnd, x, y, width, height);
         }
-        if !show_tip && change_regions {
+        if change_regions {
             shell::set_round_regions(hwnd, &regions);
         }
     } else {
@@ -1344,6 +1335,8 @@ fn poll(app: AppHandle, core: Arc<Core>) {
         let cursor = shell::cursor_pos();
         let windows = dock_windows(&app);
         let mut need_place = cfg.display_mode == "follow";
+        let mut collapse_changes: Vec<(String, bool)> = Vec::new();
+        let mut any_collapsed = false;
         {
             let mut placements = core
                 .placements
@@ -1371,7 +1364,12 @@ fn poll(app: AppHandle, core: Arc<Core>) {
                     } else {
                         y >= bottom - 18
                     };
-                let collapsed = cfg.auto_hide
+                // Hide intent (Muelle-style): leaving the dock only *arms*
+                // the collapse; it commits after 350 ms of continuous
+                // absence, so sweeping past the dock or resting near its
+                // edge never makes it pop in/out. Reveal on edge contact
+                // is immediate. Already-collapsed stays collapsed.
+                let want_collapse = cfg.auto_hide
                     && cfg.first_launch_complete
                     && !placement.panel_open
                     && placement
@@ -1380,11 +1378,43 @@ fn poll(app: AppHandle, core: Arc<Core>) {
                     && !fullscreen
                     && !over_dock
                     && !edge_hit;
+                let previous_collapsed = placement.collapsed;
+                let collapsed = if !want_collapse {
+                    placement.leave_since = None;
+                    false
+                } else if placement.collapsed {
+                    true
+                } else {
+                    match placement.leave_since {
+                        None => {
+                            placement.leave_since = Some(Instant::now());
+                            false
+                        }
+                        Some(since) if since.elapsed() >= Duration::from_millis(350) => true,
+                        Some(_) => false,
+                    }
+                };
                 need_place |=
                     fullscreen != placement.fullscreen || collapsed != placement.collapsed;
                 placement.fullscreen = fullscreen;
                 placement.collapsed = collapsed;
+                any_collapsed |= collapsed;
+                if collapsed != previous_collapsed {
+                    collapse_changes.push((window.label().to_owned(), collapsed));
+                }
             }
+        }
+        // Tell each frontend immediately so it can slide (reveal must not
+        // wait for the next 1 s snapshot).
+        if !collapse_changes.is_empty() {
+            let worker_app = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                for (label, collapsed) in collapse_changes {
+                    if let Some(window) = worker_app.get_webview_window(&label) {
+                        let _ = core_event(&window, "dock-collapsed", collapsed);
+                    }
+                }
+            });
         }
 
         let monitor_sync_needed = core.monitor_sync_needed.swap(false, Ordering::AcqRel);
@@ -1469,7 +1499,9 @@ fn poll(app: AppHandle, core: Arc<Core>) {
         {
             shell::ensure_taskbar_hidden();
         }
-        std::thread::sleep(Duration::from_millis(200));
+        // While a dock is collapsed, watch the edge faster so reveal feels
+        // instant (Muelle edge-watch does the same); otherwise 200 ms.
+        std::thread::sleep(Duration::from_millis(if any_collapsed { 80 } else { 200 }));
     }
 }
 
@@ -1481,6 +1513,7 @@ fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
         // enumerator every second. Reopened when the previous open
         // failed or the built snapshot reports no audio output (below).
         let mut cached_audio: Option<shell::Audio> = None;
+        let mut sent_collapsed: HashMap<String, bool> = HashMap::new();
         while core.running.load(Ordering::Acquire) {
             let cfg = core.store.snapshot_config();
             let placements = core
@@ -1520,8 +1553,14 @@ fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
                     // snapshot: nothing is visible to update, and the
                     // reveal tick refreshes within a second. Panels are
                     // never collapsed by the poll, but check anyway so an
-                    // open panel always stays live.
-                    if placement.collapsed && !placement.panel_open {
+                    // open panel always stays live. The transition into
+                    // collapsed is still sent once so the frontend can
+                    // slide the pill away.
+                    let label = window.label();
+                    if placement.collapsed
+                        && !placement.panel_open
+                        && sent_collapsed.get(label).copied() == Some(true)
+                    {
                         continue;
                     }
                     let mut snapshot = snapshot.clone();
@@ -1529,12 +1568,14 @@ fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
                     snapshot.screen_css_height = placement.screen_h;
                     snapshot.monitor_scale = placement.scale;
                     snapshot.fullscreen = placement.fullscreen;
+                    snapshot.collapsed = placement.collapsed;
                     if want_brightness {
                         snapshot.brightness = *brightness_by_monitor
                             .entry(placement.monitor)
                             .or_insert_with(|| system::brightness(placement.monitor));
                     }
                     let _ = core_event(&window, "snapshot", snapshot);
+                    sent_collapsed.insert(label.to_owned(), placement.collapsed);
                 }
                 if let Some(island) = app.get_webview_window(lifecycle::ISLAND) {
                     let shown = core
@@ -1942,6 +1983,7 @@ fn build_snapshot(
         self_mem,
         foreground_hwnd: shell::foreground_hwnd(),
         fullscreen: placement.fullscreen,
+        collapsed: placement.collapsed,
         screen_css_width: placement.screen_w,
         screen_css_height: placement.screen_h,
         monitor_scale: placement.scale,

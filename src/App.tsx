@@ -59,6 +59,7 @@ export const emptySnap = (): Snapshot => ({
   selfMem: 0,
   foregroundHwnd: 0,
   fullscreen: false,
+  collapsed: false,
   screenCssWidth: 1280,
   screenCssHeight: 800,
   monitorScale: 1,
@@ -313,6 +314,11 @@ export default function App() {
       register(curWin.listen<Snapshot>("snapshot", ({ payload }) => {
         if (!stop) setSnap(payload);
       })),
+      register(curWin.listen<boolean>("dock-collapsed", ({ payload }) => {
+        // Instant auto-hide transitions (the 1s snapshot may be skipped
+        // while collapsed); drives the pill slide in styles.css.
+        if (!stop) setSnap((current) => current.collapsed === payload ? current : { ...current, collapsed: payload });
+      })),
       register(curWin.listen<MonitorMetrics>("monitor", ({ payload }) => {
         if (!stop) setMonMetrics(payload);
       })),
@@ -472,7 +478,7 @@ export default function App() {
       ro.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [config?.style, config?.layout, config?.edge, config?.widgets.length, config?.pins.length, snap.running.length, monMetrics?.monitorScale, startupError, panel, menu, preview, toast]);
+  }, [config?.style, config?.layout, config?.edge, config?.widgets.length, config?.pins.length, snap.running.length, snap.collapsed, monMetrics?.monitorScale, startupError, panel, menu, preview, toast]);
 
   useLayoutEffect(() => {
     if (menu) menuRef.current?.querySelector("button")?.focus({ preventScroll: true });
@@ -580,6 +586,7 @@ export default function App() {
       data-layout={config.layout}
       data-mag={config.magnification ? "1" : "0"}
       data-previews={config.previews ? "1" : "0"}
+      data-collapsed={snap.collapsed ? "1" : "0"}
       style={vars}
       onMouseDown={() => setMenu(null)}
       onContextMenu={(event) =>

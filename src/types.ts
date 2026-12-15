@@ -239,6 +239,7 @@ export interface Snapshot {
   selfMem: number;
   foregroundHwnd: number;
   fullscreen: boolean;
+  collapsed: boolean;
   screenCssWidth: number;
   screenCssHeight: number;
   monitorScale: number;

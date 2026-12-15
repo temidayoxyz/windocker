@@ -488,6 +488,7 @@ pub struct Snapshot {
     pub self_mem: u64,
     pub foreground_hwnd: i64,
     pub fullscreen: bool,
+    pub collapsed: bool,
     pub screen_css_width: f64,
     pub screen_css_height: f64,
     pub monitor_scale: f64,

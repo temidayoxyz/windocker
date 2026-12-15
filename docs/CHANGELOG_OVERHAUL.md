@@ -51,6 +51,22 @@ screenshots used for design study only.
 - Island WebView2 only exists when the feature is enabled.
   See docs/PERFORMANCE.md for measurements and honest limits.
 
+## Addendum — auto-hide slide (post-release feedback)
+
+Owner testing showed the dock still felt like it "danced"/popped up on hover
+with Auto-hide enabled. Root cause, compared against Muelle/Nectar:
+Windocker's collapse was an instant native teleport (window jumped to a
+4 px tip), Muelle slides a spring-shifted dock inside a fixed window with
+enter/leave halos + hide delay and defaults auto-hide **off**; Nectar's
+default dock mode is `smart` (sticks unless covered).
+
+Fix: collapse is now a frontend slide of the pill inside a fixed-size
+window (320 ms spring-ease, 4 px tip peeking), native geometry identical
+hidden or shown; 350 ms hide-intent before committing a collapse, instant
+reveal on edge contact, `dock-collapsed` event for immediate frontend
+updates, 80 ms edge polling while collapsed (200 ms otherwise). Auto-hide
+default remains off (dock sticks, matching both references).
+
 ## Tests
 - New: `tests/dock-math.test.mjs` (7 tests: falloff, no-overlap property sweep,
   edge centring, spring no-overshoot/composition), island spring/geometry

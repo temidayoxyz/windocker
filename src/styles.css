@@ -50,6 +50,9 @@ input, textarea { user-select: text; }
   display: flex;
   align-items: center;
   gap: var(--gap);
+  /* Auto-hide slide (Muelle-style): the window never moves; the pill
+     translates out past the edge and back. Leave a 4px tip peeking. */
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   min-height: calc(var(--h) + var(--pad) * 2);
   padding: var(--pad) calc(var(--pad) + 4px);
   border-radius: 22px;
@@ -62,6 +65,8 @@ input, textarea { user-select: text; }
     inset 0 -1px 0 rgba(0, 0, 0, 0.16);
   backdrop-filter: blur(26px) saturate(1.45);
 }
+.stage[data-collapsed="1"] .pill { transform: translateY(calc(100% - 4px)); }
+.stage[data-collapsed="1"][data-edge="top"] .pill { transform: translateY(calc(-100% + 4px)); }
 .pill > * { flex-shrink: 0; }
 .pill[data-overflow="true"] { overflow: auto hidden; scrollbar-width: thin; }
 .pill[data-overflow="true"] .app-hit:focus-visible { outline-offset: -2px; }
