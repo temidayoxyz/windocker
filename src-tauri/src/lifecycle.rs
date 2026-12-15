@@ -106,20 +106,24 @@ pub(crate) fn open_spotlight(app: &AppHandle, toggle: bool) -> Result<(), String
         .map_err(|error| format!("Windocker could not open Spotlight: {error}"))
 }
 
-/// Creates the hidden Dynamic Island window if needed. It stays hidden until
+/// Creates the hidden Dynamic Island window if needed. The window is a
+/// FIXED 440x220 surface: the frontend animates the pill inside it instead
+/// of resizing the native window per state change. It stays hidden until
 /// its frontend reports live activities via `fit_island`; placement and
-/// visibility are then driven by `place_island` in lib.rs.
+/// visibility are then driven by `place_island` in lib.rs. Creation is
+/// lazy (on first enabled placement), not at startup.
 pub(crate) fn ensure_island_window(app: &AppHandle) -> Result<(), String> {
     if app.get_webview_window(ISLAND).is_some() {
         return Ok(());
     }
     tauri::WebviewWindowBuilder::new(app, ISLAND, tauri::WebviewUrl::App("index.html".into()))
         .title("Windocker Dynamic Island")
-        .inner_size(360.0, 44.0)
+        .inner_size(440.0, 220.0)
         .resizable(false)
         .decorations(false)
         .shadow(false)
         .transparent(true)
+        .background_color(tauri::window::Color(0, 0, 0, 0))
         .skip_taskbar(true)
         .always_on_top(true)
         .focusable(false)

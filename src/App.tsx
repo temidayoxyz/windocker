@@ -6,6 +6,14 @@ import { LaunchpadModal, Picker, WidgetCard } from "./components/Panels";
 import { Tile, type MenuItem } from "./components/Widgets";
 import { SfSymbol } from "./icons/MacIcons";
 import { acceptsConfigRevision } from "./configRevision";
+import {
+  MAGNIFICATION_DEFAULTS,
+  computeMagnification,
+  springSettled,
+  springStep,
+  type IconSlot,
+  type SpringState,
+} from "./dockMath";
 import type { AppEntry, Config, RunningWindow, RuntimeState, Snapshot } from "./types";
 
 export const emptySnap = (): Snapshot => ({
@@ -88,6 +96,134 @@ export default function App() {
   const [netHistory, setNetHistory] = useState(() => Array<number>(24).fill(0));
   const showPrevTimer = useRef<number | null>(null);
   const hidePrevTimer = useRef<number | null>(null);
+
+  // Dock magnification: continuous cursor-distance wave measured in RESTING
+  // layout coordinates (see dockMath.ts). Applied as direct DOM transforms
+  // from a self-terminating rAF spring loop — no React state per mousemove.
+  const magRef = useRef<{
+    raf: number | null;
+    amount: SpringState;
+    cursorX: number | null;
+    slots: IconSlot[] | null;
+    els: HTMLElement[] | null;
+    lastT: number;
+    cursorSeen: number | null;
+  }>({ raf: null, amount: { x: 0, v: 0 }, cursorX: null, slots: null, els: null, lastT: 0, cursorSeen: null });
+  const magConfig = useRef<{ enabled: boolean; userAmount: number }>({ enabled: false, userAmount: 1 });
+
+  const magClear = () => {
+    const mag = magRef.current;
+    for (const el of mag.els ?? []) {
+      el.style.removeProperty("--dock-icon-scale");
+      el.style.removeProperty("--dock-icon-shift");
+      el.style.removeProperty("--dock-icon-lift");
+      el.style.zIndex = "";
+    }
+    mag.els = null;
+    mag.slots = null;
+  };
+
+  const magMeasure = (): boolean => {
+    const pill = pillRef.current;
+    const mag = magRef.current;
+    if (!pill) return false;
+    const els = Array.from(pill.querySelectorAll<HTMLElement>(".app-hit"));
+    // Measure with transforms cleared so rects are resting layout boxes.
+    for (const el of els) {
+      el.style.setProperty("--dock-icon-scale", "1");
+      el.style.setProperty("--dock-icon-shift", "0px");
+      el.style.setProperty("--dock-icon-lift", "0px");
+      el.style.zIndex = "";
+    }
+    const pr = pill.getBoundingClientRect();
+    mag.slots = els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { center: r.left - pr.left + r.width / 2, width: r.width };
+    });
+    mag.els = els;
+    return true;
+  };
+
+  const magFrame = (now: number) => {
+    const mag = magRef.current;
+    const { enabled, userAmount } = magConfig.current;
+    const dt = mag.lastT ? (now - mag.lastT) / 1000 : 1 / 60;
+    mag.lastT = now;
+    const target = enabled && mag.cursorX != null && userAmount > 0 ? 1 : 0;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    mag.amount = reduced
+      ? { x: target, v: 0 }
+      : springStep(mag.amount, target, MAGNIFICATION_DEFAULTS.omega, dt);
+    if (!mag.slots || !mag.els) magMeasure();
+    const slots = mag.slots ?? [];
+    const avgW = slots.length ? slots.reduce((sum, s) => sum + s.width, 0) / slots.length : 40;
+    const { scales, shifts } = computeMagnification(slots, mag.cursorX, {
+      range: avgW * MAGNIFICATION_DEFAULTS.rangeSlots + 10,
+      maxScale: 1 + (MAGNIFICATION_DEFAULTS.maxScale - 1) * userAmount,
+      amount: mag.amount.x,
+    });
+    (mag.els ?? []).forEach((el, i) => {
+      el.style.setProperty("--dock-icon-scale", scales[i].toFixed(3));
+      el.style.setProperty("--dock-icon-shift", `${shifts[i].toFixed(2)}px`);
+      el.style.setProperty("--dock-icon-lift", `${((scales[i] - 1) * 5).toFixed(2)}px`);
+      el.style.zIndex = scales[i] > 1.02 ? String(10 + Math.round((scales[i] - 1) * 50)) : "";
+    });
+    const settled = reduced || springSettled(mag.amount, target);
+    const cursorMoved = mag.cursorSeen !== mag.cursorX;
+    mag.cursorSeen = mag.cursorX;
+    if (settled && !cursorMoved) {
+      mag.raf = null;
+      mag.lastT = 0;
+      if (target === 0) magClear();
+      return;
+    }
+    mag.raf = requestAnimationFrame(magFrame);
+  };
+
+  const magKick = () => {
+    const mag = magRef.current;
+    if (mag.raf == null) {
+      mag.lastT = 0;
+      mag.raf = requestAnimationFrame(magFrame);
+    }
+  };
+
+  useEffect(() => {
+    magConfig.current = {
+      enabled: config?.magnification === true,
+      userAmount: Math.min(1.6, Math.max(0, config?.magnificationAmount ?? 1)),
+    };
+    if (!magConfig.current.enabled || magConfig.current.userAmount <= 0) {
+      if (magRef.current.raf != null) cancelAnimationFrame(magRef.current.raf);
+      magRef.current.raf = null;
+      magRef.current.amount = { x: 0, v: 0 };
+      magClear();
+    } else {
+      magKick();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config?.magnification, config?.magnificationAmount]);
+
+  // Invalidate resting measurements when the pill layout changes (icons
+  // added/removed, scale/spacing edits) and recompute under a stationary
+  // cursor instead of waiting for the next mousemove.
+  useLayoutEffect(() => {
+    const pill = pillRef.current;
+    if (!pill) return;
+    const observer = new ResizeObserver(() => {
+      const mag = magRef.current;
+      mag.slots = null;
+      mag.els = null;
+      if (mag.cursorX != null) magKick();
+    });
+    observer.observe(pill);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config?.widgets.length, config?.pins.length, snap.running.length, config?.scale, config?.spacing]);
+
+  useEffect(() => () => {
+    if (magRef.current.raf != null) cancelAnimationFrame(magRef.current.raf);
+  }, []);
 
   const clearPreviewTimers = () => {
     if (showPrevTimer.current != null) {
@@ -391,6 +527,7 @@ export default function App() {
     "--text": isLight ? "#16161a" : "#f5f6fa",
     "--muted": isLight ? "rgba(20, 22, 28, 0.56)" : "rgba(240, 244, 252, 0.6)",
     "--pill": pillColor(config.style),
+    "--preview-reserve": "150px",
     "--chip": isLight ? "rgba(255, 255, 255, 0.62)" : "rgba(255, 255, 255, 0.06)",
     "--chip-hover": isLight ? "rgba(255, 255, 255, 0.85)" : "rgba(255, 255, 255, 0.11)",
     "--card": isLight ? "rgba(248, 250, 253, 0.94)" : "rgba(22, 24, 30, 0.92)",
@@ -442,6 +579,7 @@ export default function App() {
       data-edge={config.edge}
       data-layout={config.layout}
       data-mag={config.magnification ? "1" : "0"}
+      data-previews={config.previews ? "1" : "0"}
       style={vars}
       onMouseDown={() => setMenu(null)}
       onContextMenu={(event) =>
@@ -537,7 +675,22 @@ export default function App() {
           </div>
         </div>
       )}
-      <div className="pill" ref={pillRef} onWheel={(event) => {
+      <div className="pill" ref={pillRef}
+        onPointerMove={(event) => {
+          if (event.pointerType === "touch" || !magConfig.current.enabled) return;
+          const pill = event.currentTarget;
+          const pr = pill.getBoundingClientRect();
+          const mag = magRef.current;
+          mag.cursorX = event.clientX - pr.left;
+          const count = pill.querySelectorAll(".app-hit").length;
+          if (!mag.slots || !mag.els || mag.els.length !== count) magMeasure();
+          magKick();
+        }}
+        onPointerLeave={() => {
+          magRef.current.cursorX = null;
+          magKick();
+        }}
+        onWheel={(event) => {
         const pill = event.currentTarget;
         if (pill.dataset.overflow !== "true" || event.deltaX !== 0) return;
         if (event.target instanceof Element && event.target.closest("input, .volume-card")) return;

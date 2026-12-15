@@ -1,4 +1,5 @@
 import { fmt, remain } from "./timefmt.ts";
+import { springStep as dockSpringStep } from "./dockMath.ts";
 import type { Config, Snapshot } from "./types";
 
 export interface IslandActivity {
@@ -155,4 +156,116 @@ export function islandActivities(
   }
 
   return activities.sort((a, b) => a.priority - b.priority);
+}
+
+/* ------------------------------------------------------------------ */
+/* Fixed-window pill geometry + critically-damped spring               */
+/*                                                                     */
+/* The island window itself is a fixed 440x220 surface owned by the    */
+/* native side; only this inner pill morphs (width/height/radius),    */
+/* so hover/expand never resizes the HWND. All helpers below are pure  */
+/* and unit-tested (tests/dynamic-island.test.mjs).                    */
+/* ------------------------------------------------------------------ */
+
+export const ISLAND_WINDOW_WIDTH = 440;
+export const ISLAND_WINDOW_HEIGHT = 220;
+
+export const COLLAPSED_MIN_WIDTH = 150;
+export const COLLAPSED_MAX_WIDTH = 260;
+export const COLLAPSED_HEIGHT = 38;
+export const EXPANDED_WIDTH = 360;
+export const EXPANDED_MAX_HEIGHT = 210;
+export const EXPANDED_RADIUS = 20;
+
+export type CollapsedTrailing = "eq" | "badge" | "detail" | "none";
+
+/** Content-driven collapsed width, clamped to 150..260px. */
+export function collapsedPillWidth(
+  title: string,
+  trailing: CollapsedTrailing,
+  detail = "",
+): number {
+  const titlePx = Math.min(title.length * 7.2, 150);
+  const trailingPx =
+    trailing === "eq" || trailing === "badge"
+      ? 30
+      : trailing === "detail"
+        ? Math.min(detail.length * 6, 60) + 8
+        : 0;
+  const estimated = 44 + titlePx + trailingPx;
+  return Math.min(COLLAPSED_MAX_WIDTH, Math.max(COLLAPSED_MIN_WIDTH, estimated));
+}
+
+export interface ExpandedHeightParts {
+  rows: number;
+  mediaControls: boolean;
+  volumeControls: boolean;
+  timerControls: boolean;
+}
+
+/** Expanded pill height from its content blocks, clamped to at most 210px. */
+export function expandedPillHeight(parts: ExpandedHeightParts): number {
+  const rows = Math.max(0, Math.min(5, Math.floor(parts.rows)));
+  let height = 12 + 46; // top padding + header
+  if (rows > 0) height += 6 + rows * 34 + (rows - 1) * 2;
+  if (parts.mediaControls) height += 6 + 38;
+  if (parts.volumeControls) height += 6 + 36;
+  if (parts.timerControls) height += 6 + 32;
+  height += 12; // bottom padding
+  return Math.min(EXPANDED_MAX_HEIGHT, Math.max(96, height));
+}
+
+/** Titles rendered from a countdown/elapsed clock get tabular figures. */
+export function isTimeLikeTitle(title: string): boolean {
+  return /^\d{1,3}:\d{2}/.test(title.trim());
+}
+
+/* Critically damped spring (zeta = 1): delegates to the single exact
+ * implementation in dockMath.ts so the dock wave and the island pill share
+ * one spring (dockMath.springStep, dt clamped to 50ms). */
+
+export const ISLAND_SPRING_OMEGA = 16; // rad/s, re-tuned for this pill (~0.5s settle)
+export const SPRING_MAX_DT_SEC = 0.05;
+
+export interface SpringChannel {
+  value: number;
+  velocity: number;
+}
+
+export function springStep(
+  channel: SpringChannel,
+  target: number,
+  dtSec: number,
+  omega: number = ISLAND_SPRING_OMEGA,
+): SpringChannel {
+  const next = dockSpringStep({ x: channel.value, v: channel.velocity }, target, omega, dtSec);
+  return { value: next.x, velocity: next.v };
+}
+
+export function stepSpringChannels(
+  channels: readonly SpringChannel[],
+  targets: readonly number[],
+  dtSec: number,
+  omega: number = ISLAND_SPRING_OMEGA,
+): SpringChannel[] {
+  return channels.map((channel, i) => springStep(channel, targets[i], dtSec, omega));
+}
+
+export function springChannelSettled(
+  channel: SpringChannel,
+  target: number,
+  valueEpsilon = 0.05,
+  velocityEpsilon = 1,
+): boolean {
+  return (
+    Math.abs(channel.value - target) <= valueEpsilon &&
+    Math.abs(channel.velocity) <= velocityEpsilon
+  );
+}
+
+export function springChannelsSettled(
+  channels: readonly SpringChannel[],
+  targets: readonly number[],
+): boolean {
+  return channels.every((channel, i) => springChannelSettled(channel, targets[i]));
 }

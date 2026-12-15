@@ -1,3 +1,8 @@
+/* Dynamic Island: the native window is fixed at 440x220 and centred at
+   the top of the screen by Rust. Only this inner pill animates (width,
+   height and bottom radius are driven by the spring in
+   DynamicIsland.tsx), flush against the top edge like a notch tab. */
+
 .dynamic-island-root {
   position: fixed;
   inset: 0;
@@ -8,36 +13,30 @@
 }
 
 .island-pill {
+  position: relative;
+  overflow: hidden;
   pointer-events: auto;
+  margin-top: 0;
   display: flex;
   align-items: center;
-  margin: 0;
-  min-width: 156px;
   justify-content: center;
-  padding: 9px 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(14, 16, 22, 0.92);
+  background: rgba(8, 8, 10, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: none;
   color: #f5f7fa;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(18px) saturate(1.4);
-  max-width: 92vw;
-  transition: border-radius 160ms ease, padding 160ms ease;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
-.island-pill.expanded {
-  width: 340px;
-  max-width: 92vw;
-  padding: 8px;
-  border-radius: 24px;
-  flex-direction: column;
-  align-items: stretch;
-}
+/* Collapsed row */
 
 .island-compact {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px;
   color: inherit;
   min-width: 0;
 }
@@ -49,10 +48,26 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 240px;
+  min-width: 0;
+}
+
+.island-compact-title.time-like,
+.island-row-title.time-like {
+  font-variant-numeric: tabular-nums;
+}
+
+.island-compact-detail {
+  font-size: 11.5px;
+  opacity: 0.68;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .island-more {
+  flex: 0 0 auto;
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
@@ -66,30 +81,112 @@
   color: var(--accent, #0a84ff);
 }
 
-.island-row {
+/* 4-bar equalizer (frozen by the global prefers-reduced-motion rule) */
+
+.island-eq {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.island-eq i {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--accent, #0a84ff);
+  animation: island-eq-bounce 0.9s ease-in-out infinite alternate;
+}
+
+.island-eq i:nth-child(1) { height: 7px; animation-delay: 0s; }
+.island-eq i:nth-child(2) { height: 12px; animation-delay: 0.2s; }
+.island-eq i:nth-child(3) { height: 5px; animation-delay: 0.4s; }
+.island-eq i:nth-child(4) { height: 9px; animation-delay: 0.6s; }
+
+@keyframes island-eq-bounce {
+  from { transform: scaleY(0.35); }
+  to { transform: scaleY(1); }
+}
+
+/* Volume flash progress bar pinned under the collapsed content */
+
+.island-volbar {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.island-volbar i {
+  display: block;
+  height: 100%;
+  background: var(--accent, #0a84ff);
+}
+
+/* Expanded layout. Block heights mirror expandedPillHeight() in
+   dynamicIsland.ts: header 46, rows 34, media 38, volume 36, timer 32. */
+
+.island-expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  animation: island-in 0.18s ease both;
+}
+
+@keyframes island-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.island-header {
   display: flex;
   align-items: center;
   gap: 11px;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 16px;
+  height: 46px;
+  flex: 0 0 auto;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border-radius: 12px;
   color: inherit;
   text-align: left;
 }
 
+.island-header:hover,
 .island-row:hover {
   background: rgba(255, 255, 255, 0.09);
+}
+
+.island-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 34px;
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: inherit;
+  text-align: left;
 }
 
 .island-row-text {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   min-width: 0;
 }
 
 .island-row-title {
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -97,8 +194,82 @@
 
 .island-row-detail {
   font-size: 11.5px;
+  line-height: 1.2;
   opacity: 0.68;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Quick controls */
+
+.island-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-top: 4px;
+  padding: 0 10px;
+}
+
+.island-media-controls { height: 38px; }
+.island-volume-controls { height: 36px; }
+.island-timer-controls { height: 32px; }
+
+.island-ctl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.island-ctl:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.island-ctl:disabled {
+  opacity: 0.45;
+}
+
+.island-ctl-primary {
+  background: var(--accent, #0a84ff);
+  color: #fff;
+}
+
+.island-progress {
+  flex: 1;
+  min-width: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.island-progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent, #0a84ff);
+}
+
+.island-volume-slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent, #0a84ff);
+}
+
+.island-volume-pct {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.island-timer-label {
+  font-size: 12px;
+  opacity: 0.75;
 }

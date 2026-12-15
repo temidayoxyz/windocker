@@ -300,6 +300,11 @@ export function Settings(props: {
           <Toggle label="Show running unpinned apps in dock" on={config.showRunningApps} set={(v) => onPatch({ showRunningApps: v })} />
           <Toggle label="Show macOS divider lines" on={config.dockDivider} set={(v) => onPatch({ dockDivider: v })} />
           <Toggle label="Cursor magnification wave" on={config.magnification} set={(v) => onPatch({ magnification: v })} />
+          {config.magnification && (
+            <SettingRange label="Magnification strength" value={Math.round((config.magnificationAmount ?? 1) * 100)} min={0} max={160} step={5}
+              display={(v) => `${v}%`}
+              onSave={async (v) => onPatch({ magnificationAmount: v / 100 })} />
+          )}
           <Toggle label="Hover icon labels" on={config.showLabels} set={(v) => onPatch({ showLabels: v })} />
           <Toggle label="Live window hover previews" on={config.previews} set={(v) => onPatch({ previews: v })} />
           <Toggle label="Dynamic Island notch (top-center live activities)" on={config.dynamicIsland} set={(v) => onPatch({ dynamicIsland: v })} />

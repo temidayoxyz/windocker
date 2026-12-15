@@ -29,8 +29,18 @@ input, textarea { user-select: text; }
   height: fit-content;
   gap: 10px;
   color: var(--text);
+  --dock-lift-dir: -1;
 }
 .stage[data-edge="top"] { flex-direction: column-reverse; padding: 4px 14px 56px; }
+/* Magnified edge icons overflow the pill sideways; reserve stage headroom
+   (symmetric, so the centred pill does not move) only when magnification
+   is on. The window grows, the pill's screen position does not. */
+.stage[data-mag="1"] { padding-inline: 30px; }
+/* Permanent preview space: when live previews are enabled the stage always
+   reserves room for the preview popover, so showing/hiding a preview never
+   resizes the native window (the old hover-"dancing" root cause). */
+.stage[data-previews="1"] { padding-top: calc(56px + var(--preview-reserve, 150px)); }
+.stage[data-previews="1"][data-edge="top"] { padding-bottom: calc(56px + var(--preview-reserve, 150px)); }
 .stage[data-layout="full"] { width: calc(var(--screen, 1280px) - 16px); }
 .stage > * { flex: 0 0 auto; }
 
@@ -118,11 +128,16 @@ input, textarea { user-select: text; }
 }
 .app-hit > .app {
   pointer-events: none;
-  transform: translateY(var(--dock-icon-lift, 0px)) scale(var(--dock-icon-scale, 1));
-  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Transform is driven per-frame by the spring loop in App.tsx
+     (translateX = resting-gap-preserving shift, lift away from the edge,
+     scale = cursor-distance falloff). No CSS transition: the spring owns
+     the motion and is time-based, so rapid cursor movement cannot chase
+     stale targets. */
+  transform: translateX(var(--dock-icon-shift, 0px)) translateY(calc(var(--dock-icon-lift, 0px) * var(--dock-lift-dir, -1))) scale(var(--dock-icon-scale, 1));
   transform-origin: bottom center;
 }
 .stage[data-edge="top"] .app-hit > .app { transform-origin: top center; --dock-bounce-direction: 1; }
+.stage[data-edge="top"] { --dock-lift-dir: 1; }
 .app-hit[data-label]:hover::before {
   content: attr(data-label);
   position: absolute;

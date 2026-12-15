@@ -10,6 +10,10 @@
     "core:event:allow-unlisten",
     "allow-bootstrap",
     "allow-fit-island",
-    "allow-open-island-target"
+    "allow-media",
+    "allow-open-island-target",
+    "allow-set-volume",
+    "allow-timer-action",
+    "allow-toggle-mute"
   ]
 }

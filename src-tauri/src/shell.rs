@@ -10,8 +10,9 @@ use windows::Win32::Graphics::Dwm::{
 };
 use windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateRoundRectRgn, DeleteDC, DeleteObject,
-    GetDC, GetDIBits, ReleaseDC, SelectObject, SetWindowRgn, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-    DIB_RGB_COLORS, HBITMAP, HDC, HRGN, RGN_OR, SRCCOPY,
+    GetDC, GetDIBits, RedrawWindow, ReleaseDC, SelectObject, SetWindowRgn, BITMAPINFO,
+    BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HRGN, RDW_ALLCHILDREN, RDW_ERASE,
+    RDW_INVALIDATE, RDW_UPDATENOW, RGN_OR, SRCCOPY,
 };
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{
@@ -35,8 +36,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowRect, IsWindowVisible, SendMessageTimeoutW, SetWindowPos, SystemParametersInfoW,
     GWL_STYLE, HWND_BROADCAST, HWND_TOPMOST, MB_OK, SMTO_ABORTIFHUNG, SM_CXVIRTUALSCREEN,
     SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE,
-    SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNORMAL, WM_SETTINGCHANGE,
-    WS_CAPTION,
+    SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SWP_NOREDRAW, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNORMAL,
+    WM_SETTINGCHANGE, WS_CAPTION,
 };
 
 const ABM_GETSTATE: u32 = 4;
@@ -284,9 +285,20 @@ fn update_taskbar(backup: &mut TaskbarBackup, mode: TaskbarMode) {
                 .push((id, unsafe { IsWindowVisible(*hwnd) }.as_bool()));
         }
     }
+    let mut primary_current = None;
     if let Some(hwnd) = primary {
         let current = appbar_state(ABM_GETSTATE, hwnd, 0);
         backup.appbar_state.get_or_insert(current);
+        primary_current = Some(current);
+    }
+    // Write-ahead: persist the ORIGINAL visibility/appbar baseline BEFORE
+    // changing anything in Explorer. If this process is killed or aborts
+    // mid-change, the next launch adopts this file (init_taskbar_backup)
+    // and can restore the pre-Windocker state; persisting afterwards
+    // (the previous order) lost the baseline in exactly that window.
+    backup.mode = mode;
+    persist_taskbar_backup(backup);
+    if let (Some(hwnd), Some(current)) = (primary, primary_current) {
         if current & ABS_AUTOHIDE == 0 {
             appbar_state(ABM_SETSTATE, hwnd, current | ABS_AUTOHIDE);
         }
@@ -294,8 +306,6 @@ fn update_taskbar(backup: &mut TaskbarBackup, mode: TaskbarMode) {
     for hwnd in trays {
         taskbar_visibility(hwnd, mode == TaskbarMode::AutoHide);
     }
-    backup.mode = mode;
-    persist_taskbar_backup(backup);
 }
 
 pub fn apply_taskbar(mode: TaskbarMode) {
@@ -307,6 +317,18 @@ pub fn apply_taskbar(mode: TaskbarMode) {
 
 pub fn restore_taskbar() {
     apply_taskbar(TaskbarMode::Untouched);
+}
+
+/// Best-effort restore for the panic hook: try-lock only, never blocks. If
+/// the panicking thread itself held BACKUP, locking would deadlock instead
+/// of aborting; skipping is safe because the write-ahead persisted backup
+/// lets the next launch adopt and restore the baseline.
+pub fn restore_taskbar_best_effort() {
+    if let Ok(mut backup) = BACKUP.try_lock() {
+        if backup.mode != TaskbarMode::Untouched {
+            update_taskbar(&mut backup, TaskbarMode::Untouched);
+        }
+    }
 }
 
 pub fn ensure_taskbar_hidden() {
@@ -403,6 +425,10 @@ pub fn set_round_regions(hwnd: HWND, rects: &[WindowRegion]) {
 
 pub fn place_window(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
     unsafe {
+        // SWP_NOREDRAW defers painting until the RedrawWindow below, so the
+        // window never presents the blank/white frame Win32 otherwise
+        // erases to while a resized topmost dock settles (the flash seen
+        // whenever fit_window grows/shrinks the dock window).
         let _ = SetWindowPos(
             hwnd,
             Some(HWND_TOPMOST),
@@ -410,7 +436,13 @@ pub fn place_window(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
             y,
             w.max(40),
             h.max(24),
-            SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOREDRAW,
+        );
+        let _ = RedrawWindow(
+            Some(hwnd),
+            None,
+            None,
+            RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW | RDW_ALLCHILDREN,
         );
     }
 }

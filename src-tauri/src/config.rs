@@ -279,6 +279,9 @@ impl Store {
             if let Some(v) = patch.scale {
                 cfg.scale = v.clamp(0.75, 1.45);
             }
+            if let Some(v) = patch.magnification_amount {
+                cfg.magnification_amount = v.clamp(0.0, 1.6);
+            }
             if let Some(v) = patch.spacing {
                 cfg.spacing = v.min(24);
             }
@@ -491,6 +494,24 @@ mod tests {
         assert_eq!(saved.timer_paused_ms, Some(202));
         assert_eq!(saved.stopwatch_started_ms, None);
         assert_eq!(saved.pomo_deadline_ms, None);
+    }
+
+    #[test]
+    fn magnification_amount_defaults_to_one_and_clamps_to_the_supported_range() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().to_path_buf()).unwrap();
+        assert_eq!(store.snapshot_config().magnification_amount, 1.0);
+        for (given, expected) in [(2.5, 1.6), (-1.0, 0.0), (0.5, 0.5), (1.6, 1.6), (0.0, 0.0)] {
+            let saved = store
+                .apply_patch(
+                    serde_json::from_value(serde_json::json!({
+                        "magnificationAmount": given
+                    }))
+                    .unwrap(),
+                )
+                .unwrap();
+            assert_eq!(saved.magnification_amount, expected, "input {given}");
+        }
     }
 
     #[test]

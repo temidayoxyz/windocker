@@ -80,6 +80,7 @@ export interface Config {
   edgeDistance: number;
   autoHide: boolean;
   magnification: boolean;
+  magnificationAmount: number;
   showLabels: boolean;
   previews: boolean;
   dynamicIsland: boolean;

@@ -159,7 +159,9 @@ export function Tile(props: {
 }) {
   const { widget, config, snap, apps, netHistory, onOpen, onMenu, onCall, setPanel } = props;
   const common = { className: `tile ${widget.kind}`, onContextMenu: onMenu, onClick: onOpen };
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  // Magnification is owned by App.tsx (continuous cursor-distance wave in
+  // resting layout coordinates, applied via DOM transforms). This tile only
+  // reports hover for previews/labels.
   const [bouncing, setBouncing] = useState<string | null>(null);
   const bounceTimeout = useRef<number | null>(null);
   const pinDrag = useRef<{ id: string; pointer: number; x: number; y: number; moved: boolean } | null>(null);
@@ -289,28 +291,16 @@ export function Tile(props: {
         if (next) props.movePin(id, next.id);
       },
     });
-    const magFor = (idx: number): React.CSSProperties => {
-      if (!config.magnification || hoverIdx == null) return {};
-      const d = Math.abs(idx - hoverIdx);
-      if (d > 2) return {};
-      const scale = d === 0 ? 1.24 : d === 1 ? 1.12 : 1.04;
-      const lift = (d === 0 ? 7 : d === 1 ? 3 : 1) * (config.edge === "top" ? 1 : -1);
-      return { "--dock-icon-scale": scale, "--dock-icon-lift": `${lift}px`, zIndex: 3 - d } as React.CSSProperties;
-    };
-
     return (
       <div
         className="tile apps"
         onContextMenu={onMenu}
-        onMouseLeave={() => setHoverIdx(null)}
       >
         <button
           className="app-hit"
           data-label={config.showLabels ? "Launchpad" : undefined}
           aria-label="Launchpad"
           aria-expanded={props.launchpadOpen}
-          style={magFor(0)}
-          onMouseEnter={() => setHoverIdx(0)}
           onClick={props.onToggleLaunchpad}
           onContextMenu={(e) => {
             e.preventDefault();
@@ -330,7 +320,6 @@ export function Tile(props: {
         </button>
 
         {uniquePins.map((pin, index) => {
-          const itemIdx = index + 1;
           return (
             <PinButton
               key={pin.type + pin.id}
@@ -346,9 +335,7 @@ export function Tile(props: {
               movePin={props.movePin}
               onPinMenu={props.openMenu}
               nextAppId={uniquePins.slice(index + 1).find((item) => item.type === "app")?.id}
-              magStyle={magFor(itemIdx)}
               bouncing={bouncing === pin.id}
-              onHover={() => setHoverIdx(itemIdx)}
               onBounce={() => triggerBounce(pin.id)}
               onPreviewHover={props.onPreviewHover}
               onPreviewLeave={props.onPreviewLeave}
@@ -359,8 +346,7 @@ export function Tile(props: {
         {extraRunning.length > 0 && (
           <>
             {config.dockDivider && <span className="apps-sep" aria-hidden />}
-            {extraRunning.map((win, rIdx) => {
-              const itemIdx = 1 + uniquePins.length + rIdx;
+            {extraRunning.map((win) => {
               const matches = snap.running.filter((r) => executableKey(r.exe) === executableKey(win.exe));
               const catalogMatch = [...apps.values()].find((a) => executableKey(a.exe) === executableKey(win.exe));
               return (
@@ -369,9 +355,7 @@ export function Tile(props: {
                   className={`app-hit ${bouncing === win.exe ? "bounce" : ""}`}
                   data-label={config.showLabels ? (catalogMatch?.name || win.name) : undefined}
                   aria-label={catalogMatch?.name || win.name}
-                  style={magFor(itemIdx)}
                   onMouseEnter={() => {
-                    setHoverIdx(itemIdx);
                     props.onPreviewHover?.(catalogMatch?.name || win.name, matches);
                   }}
                   onMouseLeave={() => props.onPreviewLeave?.()}
@@ -1146,9 +1130,7 @@ function PinButton(props: {
   movePin: (from: string, to: string) => void;
   onPinMenu: (event: React.MouseEvent, items: MenuItem[]) => void;
   nextAppId?: string;
-  magStyle: React.CSSProperties;
   bouncing: boolean;
-  onHover: () => void;
   onBounce: () => void;
   onPreviewHover?: (title: string, windows: RunningWindow[]) => void;
   onPreviewLeave?: () => void;
@@ -1169,8 +1151,6 @@ function PinButton(props: {
         className="app-hit"
         data-label={config.showLabels ? pin.name : undefined}
         aria-label={pin.name}
-        style={props.magStyle}
-        onMouseEnter={props.onHover}
         {...props.reorder}
         onClick={() => setPanel(`stack:${pin.id}`)}
         onContextMenu={(event) => {
@@ -1202,8 +1182,6 @@ function PinButton(props: {
             { label: "Ungroup Apps", run: () => onCall("ungroup_apps", { id: pin.id }) },
           ]);
         }}
-        style={props.magStyle}
-        onMouseEnter={props.onHover}
         {...props.reorder}
         onClick={() => setPanel(`group:${pin.id}`)}
       >
@@ -1221,9 +1199,7 @@ function PinButton(props: {
       className={`app-hit ${props.bouncing ? "bounce" : ""}`}
       data-label={config.showLabels ? app?.name || fallbackLabel : undefined}
       aria-label={app?.name || fallbackLabel}
-      style={props.magStyle}
       onMouseEnter={() => {
-        props.onHover();
         if (windows.length > 0) {
           props.onPreviewHover?.(app?.name || pin.id, windows);
         }

@@ -42,13 +42,22 @@ test("Windows notification content is scoped to the bridge window", () => {
   assert.ok(!bridge.permissions.includes("core:event:allow-emit"));
 });
 
-test("Dynamic Island is a read-only notch scoped to its own window", () => {
+test("Dynamic Island is scoped to its own window with an exact capability allow-list", () => {
   assert.deepEqual(island.windows, ["island"]);
+  assert.deepEqual([...island.permissions].sort(), [
+    "allow-bootstrap",
+    "allow-fit-island",
+    "allow-media",
+    "allow-open-island-target",
+    "allow-set-volume",
+    "allow-timer-action",
+    "allow-toggle-mute",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+  ]);
   for (const id of ["allow-fit-island", "allow-open-island-target"]) {
-    assert.ok(island.permissions.includes(id), id);
     assert.ok(roles.filter((role) => role !== island).every((role) => !role.permissions.includes(id)), id);
   }
-  assert.ok(island.permissions.includes("allow-bootstrap"));
   for (const id of ["allow-patch-config", "allow-quit", "allow-set-dock-paused", "allow-fit-window", "allow-launch-app"]) {
     assert.ok(!island.permissions.includes(id), id);
   }

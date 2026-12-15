@@ -720,6 +720,26 @@ fn apply_taskbar(core: &Core) {
     }
 }
 
+/// Installs (once) a panic hook that restores the Windows taskbar before
+/// the previously installed hook runs. Release builds set
+/// `panic = "abort"` (Cargo.toml): the hook still executes before the
+/// process aborts, so this is the last chance to undo a taskbar
+/// hide/autohide if any thread panics. Without it an abort strands
+/// Explorer with the tray hidden (recovery would need a relaunch
+/// adopting taskbar-backup.json). The AtomicBool guard keeps re-entry
+/// from chaining hooks onto themselves.
+fn install_taskbar_restore_panic_hook() {
+    static INSTALLED: AtomicBool = AtomicBool::new(false);
+    if INSTALLED.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        shell::restore_taskbar_best_effort();
+        previous(info);
+    }));
+}
+
 pub fn run() {
     let application = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
@@ -735,6 +755,7 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             shell::init_taskbar_backup(dir.clone());
+            install_taskbar_restore_panic_hook();
             let store = Store::open(dir.clone()).map_err(std::io::Error::other)?;
             if !store.path.exists() {
                 let guess = services::default_city_for_timezone();
@@ -795,9 +816,9 @@ pub fn run() {
                 apply_visuals(&core, &window);
                 place(&core, &window);
             }
-            if let Err(error) = lifecycle::ensure_island_window(app.handle()) {
-                log_error(&core, "could not create Dynamic Island", &error);
-            }
+            // No Dynamic Island window here: it is created lazily by
+            // place_island the first time the island is enabled, so
+            // installs that never enable it pay no extra WebView.
             let fallback_icon = [10u8, 132, 255, 255].repeat(16 * 16);
             let tray_icon = app
                 .default_window_icon()
@@ -1456,6 +1477,10 @@ fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
     std::thread::spawn(move || {
         let _apartment = system::WinRtApartment::enter();
         let mut metrics = system::Metrics::new();
+        // Reused across ticks instead of reopening the MMDevice
+        // enumerator every second. Reopened when the previous open
+        // failed or the built snapshot reports no audio output (below).
+        let mut cached_audio: Option<shell::Audio> = None;
         while core.running.load(Ordering::Acquire) {
             let cfg = core.store.snapshot_config();
             let placements = core
@@ -1469,8 +1494,19 @@ fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
                     .values()
                     .any(|placement| placement.render_ready && !placement.fullscreen)
             {
-                let audio = shell::Audio::open().ok();
-                let snapshot = build_snapshot(&core, &mut metrics, &cfg, audio.as_ref());
+                if cached_audio.is_none() {
+                    cached_audio = shell::Audio::open().ok();
+                }
+                let snapshot = build_snapshot(&core, &mut metrics, &cfg, cached_audio.as_ref());
+                if !snapshot.audio_available {
+                    // No (working) output endpoint in the cached
+                    // enumerator: drop it so the next tick reopens.
+                    // This is also how a newly available default device
+                    // is picked up. Switching between two available
+                    // endpoints keeps the old one until it disappears;
+                    // acceptable for a 1s status read.
+                    cached_audio = None;
+                }
                 let want_brightness = cfg.widgets.iter().any(|widget| widget.kind == "brightness");
                 let mut brightness_by_monitor = HashMap::new();
                 for window in dock_windows(&app) {
@@ -1478,6 +1514,14 @@ fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
                         continue;
                     };
                     if !placement.render_ready || placement.fullscreen {
+                        continue;
+                    }
+                    // Collapsed (auto-hide tip only) docks get no 1s
+                    // snapshot: nothing is visible to update, and the
+                    // reveal tick refreshes within a second. Panels are
+                    // never collapsed by the poll, but check anyway so an
+                    // open panel always stays live.
+                    if placement.collapsed && !placement.panel_open {
                         continue;
                     }
                     let mut snapshot = snapshot.clone();
@@ -1504,7 +1548,7 @@ fn start_native_snapshots(app: AppHandle, core: Arc<Core>) {
                             island_snapshot.screen_css_width = placement.screen_w;
                             island_snapshot.screen_css_height = placement.screen_h;
                             island_snapshot.monitor_scale = placement.scale;
-                            island_snapshot.fullscreen = false;
+                            island_snapshot.fullscreen = placement.fullscreen;
                         }
                         let _ = core_event(&island, "snapshot", island_snapshot);
                     }
@@ -3076,6 +3120,10 @@ struct IslandState {
     reported_visible: bool,
     shown: bool,
     applied: Option<(i32, i32, i32, i32)>,
+    /// When lazy island-window creation was last requested; used to
+    /// retry a failed/slow build after 5s instead of respawning a
+    /// creation attempt on every place_island call.
+    create_requested_at: Option<Instant>,
 }
 
 impl Default for IslandState {
@@ -3086,12 +3134,14 @@ impl Default for IslandState {
             reported_visible: false,
             shown: false,
             applied: None,
+            create_requested_at: None,
         }
     }
 }
 
 /// Positions the Dynamic Island notch at the top-center of the selected
 /// monitor and shows/hides it according to reported live activities.
+/// Hidden while the main dock reports a fullscreen app on its monitor.
 fn place_island(app: &AppHandle, core: &Core) {
     let cfg = core.store.snapshot_config();
     let enabled = cfg.dynamic_island
@@ -3110,10 +3160,38 @@ fn place_island(app: &AppHandle, core: &Core) {
             state.shown,
         )
     };
+    let main_fullscreen = core
+        .placements
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .get("main")
+        .map(|placement| placement.fullscreen)
+        .unwrap_or(false);
     let Some(window) = app.get_webview_window(lifecycle::ISLAND) else {
+        // Lazy creation (replaces the unconditional setup-time creation):
+        // build the window only once the island is enabled and not under
+        // a fullscreen app. Its frontend then reports via fit_island,
+        // which re-enters place_island and places/shows it. `reported`
+        // cannot gate creation — it is only set by fit_island, which
+        // needs the window to exist.
+        if enabled && !main_fullscreen {
+            let now = Instant::now();
+            let mut state = core
+                .island
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            let due = state
+                .create_requested_at
+                .is_none_or(|at| now.duration_since(at) >= Duration::from_secs(5));
+            if due {
+                state.create_requested_at = Some(now);
+                drop(state);
+                lifecycle::open_background(app, lifecycle::ensure_island_window);
+            }
+        }
         return;
     };
-    if !enabled || !reported {
+    if !enabled || !reported || main_fullscreen {
         if shown {
             let _ = window.hide();
             core.island
@@ -3153,7 +3231,12 @@ fn place_island(app: &AppHandle, core: &Core) {
     if moved {
         if let Some(hwnd) = hwnd_of(&window) {
             shell::place_window(hwnd, x, y, width, height);
-            shell::set_round_regions(hwnd, &[(0, 0, width, height, height / 2)]);
+            // No SetWindowRgn here: the window surface is a fixed 440x220
+            // transparent canvas and the pill's notch shape is owned by CSS.
+            // A full-window round region clipped the pill's square top
+            // corners and fought layered transparency (white artifact
+            // outside the pill). Click-through outside the pill comes from
+            // the frontend's pointer-events:none root.
         }
     }
 }
