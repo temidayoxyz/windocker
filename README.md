@@ -1,122 +1,236 @@
-# Windocker
+<div align="center">
+  
+<img width="50%" height="617" alt="77b5777d-673c-4f5a-86d0-add3f9eb9087" src="https://github.com/user-attachments/assets/f35f4e8a-b0e3-404a-9f08-52dc8670ccde" />
 
-Windocker is a macOS-inspired dock for Windows 10 and Windows 11. It sits on the top or bottom edge of the screen, launches and switches apps, and shows live tiles for the things you actually use. It runs locally. There is no Windocker account and no Windocker server.
+### A lightweight, macOS-inspired dock for Windows 10 and 11
+
+  Muelle replaces the Windows taskbar with a customizable dock and an optional
+  macOS-style menu bar.
+
+  **English** · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md) · [Deutsch](README.de.md)
+
+</div>
+
+<img width="1500" height="436" alt="Frame 1116606780" src="https://github.com/user-attachments/assets/3c91b488-214d-453d-a8c2-a9e0dc7f245e" />
+
+<img width="1000" height="259" alt="ezgif-6345057d171e16ef" src="https://github.com/user-attachments/assets/e5b2ce63-cec1-4d1d-8ef1-a4fa1c668c40" />
+
+| Clawd Pet | Genie Effect on Minimize |
+| :---: | :---: |
+| ![GIF showing mascot the Dock and Menu Bar](https://github.com/user-attachments/assets/580b235e-6141-493a-a333-8f2b96f3acca) | ![GIF showing a window minimizing into the Dock with the Genie effect](https://github.com/user-attachments/assets/878503a8-7286-445d-826b-41c18da013bc) |
+| **Usage preview** | **Usage detail** |
+| ![GIF showing the Dock and Menu Bar automatically hiding and reappearing](https://github.com/user-attachments/assets/60a8f7c0-20fc-429b-977f-d5b4b7d97d88) | ![GIF showing a window minimizing into the Dock with the Genie effect](https://github.com/user-attachments/assets/fbf21cf6-c1c0-4173-9d68-ae883f0d2a45) |
+
+## Features
+
+- Glass-style dock with smooth, cursor-based icon magnification.
+- Choose the dock's screen edge in Settings → Dock → *Position on screen*:
+  left, bottom, or right. Bottom is the default.
+- In Settings → Dock → *Apps shown*, show all displays' running apps or only
+  this display's. Pinned apps stay available on every Dock.
+- Launch, pin, reorder, and manage apps, including recent apps and open windows.
+- Group pinned apps into a single dock icon: drop one app onto another, click
+  the group to fan its apps out, and drag one out of the fan to take it back.
+- Hover over a running app to show live, titled previews of its windows
+  (Settings → Windows shows them for every app, only for apps with several
+  windows, or never); hover a preview to inspect the window at full size without activating it;
+  click a preview to switch to that window. Scroll over the previews for more
+  windows, or press Escape to dismiss it.
+- Minimized windows fold into their app's icon with the Genie effect; turn on
+  Settings → Windows → *Show minimized windows* to keep them as live thumbnails
+  on the right side of the dock instead.
+- Click the app already in front to minimize it, as on the Windows taskbar.
+- Right-click an app to see its jump list, with icons, as on the Windows
+  taskbar: pinned and recent items, the app's own categories and its tasks.
+- Drag and drop files onto apps, Downloads, or the Recycle Bin.
+- An optional clock at the end of the dock, beside the weather: the time and
+  a short date in your regional format. Turn it on in Settings → Dock; drag it
+  along the dock to put it before or after the weather.
+- A shortcuts folder at the right of the dock: its contents open as a menu,
+  with a submenu for each folder inside, like a Windows 10 taskbar toolbar.
+- Dock and menu bar visibility: always visible, automatic, or intelligent
+  (hidden only while the active window reaches under them).
+- Appearance: follow Windows, or pick Light, Dark, Frosted glass, Clear or
+  Liquid Glass; plus a wallpaper gallery with optional automatic changes.
+  Previews are bundled; originals download once and Windows handles rotation offline.
+- An optional system monitor in the menu bar: CPU, memory and network speed.
+- A search window, opened with Win+S or the menu bar's Search button. Win+S
+  replaces Windows Search in Spotlight and Both styles; Launchpad-only leaves
+  Windows Search available:
+  apps, Windows settings, files by name and by content (through the Windows
+  Search index), a calculator, web and keyword searches, and offline
+  definitions. Chips, or Ctrl+1 to Ctrl+4, narrow the results to one category.
+  It follows the dock's theme and language; configure it, or turn
+  it off, in Settings → Search. Definitions are English only and need the
+  [WordNet 3.1](https://wordnet.princeton.edu/) dictionary: from a copy of
+  this repository, run `scripts\Get-Dictionary.ps1` once.
+- Optional music bars follow recent levels of the default audio output; no
+  audio capture, and no sampling while paused, hidden or muted.
+- A pixel-art mascot for moments worth it: AI plans, the battery, the network,
+  the recycle bin and a daily hello. Santa is the default; Claude's crab, a cat,
+  a fox, a capybara, a mochi and a girl remain available. Saved choices are kept;
+  an optional break reminder is off by default.
+- Optional battery levels for compatible connected mice and headsets. Enable
+  Settings → Menu bar → *Show accessory battery*; it is off by default.
+- A top menu bar with the app in front, clock, network, volume and battery, the
+  input language, microphone/camera in use, the hidden tray icons, plus
+  the Search and Task View buttons if enabled on the Windows taskbar. The
+  Widgets button is off by default and can be enabled in Settings. With more
+  than one display, each display shows the bar.
+  Promoted tray icons use Windows' cached images and may not reflect live
+  animations or speaking/mute states; the hidden-icons flyout remains native.
+- A hollow circle before the app's name that opens a menu like macOS's Apple
+  menu: about this PC, settings, recent apps, Force Quit, sleep, restart, shut
+  down, lock and sign out, asking first before anything that can lose work.
+  The ring fills as the menu springs out of it. It can be Windows' logo or your
+  own picture instead: PNG (best, transparent), ICO, JPG or BMP; square, 32 to
+  1024 pixels, up to 1 MB. Settings → Menu bar turns it off, or only its menu
+  or its movement.
+- A curved island in the menu bar for usage limits from Claude Code, Codex,
+  OpenCode Go, Z.ai GLM Coding Plan, Gemini CLI, and Antigravity. Z.ai shows
+  its 5-hour and weekly limits; Gemini Pro and Flash quotas appear separately
+  when available.
+  Claude uses its Code sign-in, with a local Desktop fallback when account and
+  organization can be verified and its saved quota is at most 20 minutes old.
+  A web-only sign-in is not read.
+- A shelf on the island: drop files on the menu bar to keep a copy, then drag
+  them into any app. Up to 512 MB per file; it empties when Muelle quits.
+- Separate Settings app with live changes and a configurable Genie animation.
+  Thirteen languages: English, Spanish, French, German, Simplified Chinese, Hindi,
+  Arabic, Bengali, Portuguese, Russian, Korean, Persian and Turkish. Pick a language or follow Windows automatically.
+
+The Genie effect is **on by default** and can be turned off in Settings → Windows.
+While enabled, Muelle temporarily disables Windows window transitions for
+tracked windows so its minimize animation can run; those transitions are
+restored when Muelle exits.
 
 ## Install
 
-Download the installer or the portable program from the [Windocker releases](https://github.com/temidayoxyz/windocker/releases).
+**[Download Muelle-Setup.exe](https://github.com/crafter-station/Muelle/releases/latest/download/Muelle-Setup.exe)**
+(Windows 10 version 1903 or later, or Windows 11; 64-bit) or pick a version from
+[Releases](https://github.com/crafter-station/Muelle/releases).
 
-1. Run the Windows setup program from the release.
-2. Launch Windocker and choose how it should work with the Windows taskbar.
-3. Choose whether Windocker should start when you sign in, then select **Start using Windocker** to apply your choices and show the dock.
+1. Run `Muelle-Setup.exe`. It installs for your user only: no administrator
+   rights, no wizard, about two seconds.
+2. Muelle is new, so Windows SmartScreen may not recognize it yet and say it
+   protected your PC. Choose **More info → Run anyway**. See the
+   [code-signing policy](https://muelle.crafter.run/code-signing-policy).
+3. Open **Muelle** from the Start menu, then choose **Dock** to
+   personalize the dock and top menu bar.
 
-Windows 11 includes the WebView2 runtime. On Windows 10, the installer can download it if needed. The portable `Windocker.exe` requires WebView2 and shares the installed app’s settings folder.
+## Try it on Windows
 
-## Use the dock
+### Prerequisites
 
-Right-click the bar for Widgets, Settings, moving the dock, and Quit.
+- Windows 10 (version 1903 or later) or Windows 11. On Windows 10, Muelle uses
+  the system host backdrop blur when Windows Transparency effects are on and
+  falls back to solid panels otherwise.
+- Rust with the MSVC toolchain and Visual Studio C++ Build Tools
+- Node.js and pnpm
 
-Open **Spotlight** from the system tray or press **Ctrl+Alt+Space** to find installed apps, run Windows commands, or calculate. If that shortcut is taken, Windocker tries **Ctrl+Shift+Space**. Settings shows the active shortcut.
+### Run the dock
 
-Open **Windows Notifications & Tray** from the dock menu or add its tile from the Widget Gallery. The panel reads notifications on request when Windows grants access. System tray entries open the native controls that Windows exposes. [Windocker brand guidelines](docs/brand-guidelines.md)
-
-Use **Pause dock** from the tray or Settings to hide the dock and restore the taskbar temporarily. Choose **Show dock** to resume it.
-
-- Click a pinned app to launch it. Click it again to switch to it, or to minimize it if it is already in front.
-- If an app has several windows, the click opens the list.
-- Right-click a pin to unpin it, group it with the next pin, close a window, or end the task. Windocker will not end Explorer or itself.
-- Drag a pin sideways to reorder it.
-- Drop an `.exe` or a Start menu shortcut onto the dock to pin it.
-- Scroll the volume tile to change the output volume. Click it to mute.
-- Click the microphone tile to mute the mic.
-- Open a tile for the larger card: weather city, timer, tasks, notes, calendar, GitHub, and the rest.
-
-## Settings
-
-Settings covers appearance, size, spacing, padding, distance from the screen edge, top or bottom, pill or full width, taskbar behavior, which display the dock uses, auto-hide, magnification, the 24-hour clock, and launch at startup.
-
-Styles:
-
-- **glass**, **ios**, and **midnight** use Windows acrylic blur behind the bar.
-- **black** and **white** are solid.
-- **clear** removes the bar so the tiles sit on the desktop.
-
-Choose Primary for one dock on the main display, Follow Pointer for a dock that moves between displays, or All Monitors for one dock per logical display. Windows Duplicate mode uses one logical desktop.
-
-Auto-hide collapses the window to a thin strip until the pointer reaches that edge.
-
-While a borderless fullscreen app or game covers the display, Windocker hides and stops the regular updates. Maximized windows with a title bar are left alone.
-
-## Widgets
-
-Every included tile reads something real. If a source is missing, the tile says so.
-
-| Area | Tiles |
-| --- | --- |
-| Apps | Apps, Search, Commands, Recycle Bin, Storage |
-| System | CPU, Memory, Network, Top apps, Battery, Brightness, Quick toggles |
-| Media | Volume, Microphone, Now playing |
-| Clocks | Clock, Date, World clocks, Day progress |
-| Productivity | Timer, Stopwatch, Focus, To-dos, Notes, Calendar, Screen Time |
-| Weather | Current conditions, the next hours, and the day ahead, from Open-Meteo |
-| Developer | GitHub contributions, with a personal access token stored only on this PC |
-| Finance | Currency conversion from the Frankfurter ECB feed |
-
-Quick toggles cover Wi-Fi, Bluetooth, the Windows light and dark theme, notification toasts, show desktop, the touch keyboard, and a screenshot saved under `Pictures\Windocker`.
-
-Calendar can take an `https` iCal link. Screen Time counts the foreground app on this PC and ignores idle time after five minutes.
-
-## Where settings live
-
-Settings, notes, and tasks are in `%APPDATA%\com.windocker.app\config.json`. Startup and runtime errors are recorded in `windocker.log` in that same folder. Settings are written atomically. Windocker can recover the last valid backup and preserves damaged files in a Windows-protected archive. Provider credentials and private calendar URLs are encrypted for the current Windows user.
-
-Quit from the tray icon, the dock menu, or Settings. Quitting puts the taskbar back.
-
-## If the taskbar stays hidden
-
-That can happen if Windocker is killed while the taskbar is hidden, before it can restore it. Run:
+From the repository root:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\restore-taskbar.ps1
+cargo run -p muelle
 ```
 
-Close Windocker before running the script. It shows the taskbar windows and preserves the Windows auto-hide preference.
-
-## Updates
-
-There is no update server. Quit Windocker from the tray, then run the newer setup program. Settings stay in your AppData folder.
-
-## Build
-
-Use Windows, a current stable MSVC Rust toolchain, Node.js 22.18 or newer, and the WebView2 runtime. The Windows workflow checks TypeScript, Rust formatting and lint, tests, advisories, and installer packaging.
+The dock hides the taskbar while it is running. Press **Ctrl+C** in the
+terminal to exit; Muelle should restore the taskbar automatically. If you need
+to restore it manually:
 
 ```powershell
-npm ci
-npm run check
-npm test
-cargo test --manifest-path src-tauri/Cargo.toml --locked
-npm run tauri dev
-npm run tauri build
+cargo run -p muelle -- --restore
 ```
 
-The installer is written to `src-tauri\target\release\bundle\nsis\Windocker_<version>_x64-setup.exe`. The portable executable is `src-tauri\target\release\Windocker.exe`. Attach both files to the GitHub release instead of committing them.
+### Run Settings
 
-Release builds use thin LTO, `opt-level = s`, and stripped symbols.
+Keep the dock running, open a second terminal, and run:
 
-## What this version does not do
+```powershell
+cd apps\settings
+pnpm install
+pnpm tauri dev
+```
 
-These are left out on purpose, rather than shown as if they worked.
+This opens the native Settings window. Frontend changes hot-reload; after
+changing the Rust backend, restart `tauri dev`. Settings changes are applied to
+the running dock.
 
-- Live desktop refraction. Glass styles use the Windows acrylic blur.
-- Full Windows jump lists.
-- A per-app volume mixer.
-- Hosting icons from the system tray inside the dock. Windows does not provide a supported API for that.
-- Accounts and statistics for Stripe, Shopify, and social networks.
-- A signed auto-update feed.
-- Changing Windows system files. Taskbar changes are the normal auto-hide setting, or hiding the taskbar window until Windocker quits.
+## Build and test
 
-Brightness only changes when the display exposes a Windows brightness control. External monitors often do not. Wi-Fi and Bluetooth use the Windows radio API and open Settings if that radio cannot be switched from an app.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution requirements and PR evidence.
 
-## Performance
+From the repository root:
 
-On this PC (12 logical processors, 125% display scaling), the release build used about **0.16% of total CPU** and **58 MB** of working set over a 15 second sample while the welcome card was open and the default tiles were updating about once a second. Private memory was about **19 MB**. A debug build on the same machine was about 0.2% and 62 MB. That is one sample, not a promise for every PC. Widgets that are not on the dock are not polled, and a borderless fullscreen app pauses the regular updates.
+```powershell
+cargo fmt --all -- --check
+cargo test --workspace --locked
+```
+
+To build the Settings frontend:
+
+```powershell
+cd apps\settings
+pnpm build
+```
+
+## Project layout
+
+| Path | Purpose |
+|---|---|
+| `apps/dock` | Native Windows dock |
+| `apps/settings` | Tauri desktop settings app |
+| `crates/muelle-core` | Platform-independent layout and animation logic |
+| `crates/muelle-shell` | Windows shell integration |
+| `crates/muelle-config` | Shared settings and persistence |
+| `crates/muelle-search` | Search window, run by the dock as a process of its own |
+| `muelle` | Astro website |
+
+## Privacy
+
+Muelle collects no data, has no telemetry and never sends anything to the
+project. Its network features are optional:
+
+- **Updates:** Settings asks GitHub Releases for a newer version when it
+  opens, and once a day, a couple of minutes after you turn on the computer,
+  Muelle does the same in the background and installs what it finds. Turn off
+  the installing in Settings → System
+  → *Install updates automatically*, or everything with *Check for updates
+  automatically*.
+- **AI provider usage:** while a supported client is running, Muelle reads its
+  existing local sign-in and asks that provider for available plan limits
+  every five minutes while visible, or when you press Refresh. For Gemini CLI
+  and Antigravity, Gemini Pro and Flash quotas are shown separately when
+  available; Antigravity is queried through its local service. Credentials stay
+  in memory and are never stored by Muelle.
+  Claude Desktop's optional fallback reads only local account metadata and
+  saved quota observations; it never decrypts Desktop credentials or adds HTTP
+  requests. Missing, ambiguous or expired observations are not displayed.
+  For Z.ai Coding Plan, Muelle reads
+  the key from OpenCode's local `auth.json` or `ZAI_API_KEY` /
+  `ZHIPU_API_KEY`, then sends it to Z.ai's quota service. Turn usage queries
+  off in Settings → Menu bar → *Show AI provider usage*.
+
+- **Weather:** when enabled, approximate Windows coordinates are sent to
+  Open-Meteo for a cached forecast (every 30 minutes while visible, or 60 in
+  energy saver). Settings resolves the current device's city through
+  BigDataCloud after Windows location consent, caching the name at the same
+  approximate coordinates. No IP fallback is used. BigDataCloud may use
+  anonymous location/IP pairings to improve its geolocation data. Manual city
+  search uses Open-Meteo only when submitted. Turning weather off stops these
+  requests.
+
+Weather data: [Open-Meteo](https://open-meteo.com/) · location search:
+[GeoNames](https://www.geonames.org/) via Open-Meteo ·
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Temperatures are rounded and hourly values grouped for display.
+Automatic city names: [BigDataCloud](https://www.bigdatacloud.com/docs/free-api/free-reverse-geocode-to-city-api).
+
+Search happens on your PC: what you type is not sent anywhere, and a web search
+opens your browser only when you choose that result. What you open from it is
+remembered in `%APPDATA%\Muelle\search-history.tsv` to rank it higher; turn that
+off, or clear it, in Settings → Search.
+
+Details: [muelle.crafter.run/privacy](https://muelle.crafter.run/privacy).
