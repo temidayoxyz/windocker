@@ -276,7 +276,6 @@ pub fn run() -> Result<()> {
         let (visual, target) = create_visual_surface(&gfx, false)?;
 
         windocker_shell::log::line("inicio: configuración y servicios de Windows");
-        windocker_config::migrate_legacy_folder();
         let config = load_config();
         strings::set_language(config.language);
         crate::appearance::set(config.appearance);

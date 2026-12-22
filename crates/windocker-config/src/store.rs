@@ -32,31 +32,6 @@ pub enum ConfigError {
     Serialize(#[from] serde_json::Error),
 }
 
-/// Moves the settings folder from before the app was renamed to Windocker.
-///
-/// The app was Muelle before this name, and WinDock before that. The newest
-/// existing folder wins: Muelle first, then WinDock, and only when no
-/// Windocker folder exists yet. Nothing is deleted: a failed rename leaves
-/// the old folder in place for the next launch.
-pub fn migrate_legacy_folder() {
-    let roaming = PathBuf::from(env::var_os("APPDATA").unwrap_or_default());
-    migrate_from(&roaming);
-}
-
-fn migrate_from(roaming: &Path) {
-    let new = roaming.join("Windocker");
-    if new.exists() {
-        return;
-    }
-    for old in ["Muelle", "WinDock"] {
-        let old = roaming.join(old);
-        if old.is_dir() {
-            let _ = fs::rename(old, &new);
-            return;
-        }
-    }
-}
-
 #[must_use]
 pub fn default_path() -> PathBuf {
     PathBuf::from(env::var_os("APPDATA").unwrap_or_default())

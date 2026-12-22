@@ -508,38 +508,3 @@ fn dock_position_by_display_resolves_sanitizes_and_updates_via_settings() -> Res
     let _ = fs::remove_dir_all(&dir);
     Ok(())
 }
-
-#[test]
-fn migrate_from_should_move_the_newest_old_folder_only_when_needed() {
-    let root = env::temp_dir().join(format!("windocker-migrate-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-
-    // Muelle is the immediate predecessor and wins over the older WinDock.
-    fs::create_dir_all(root.join("Muelle")).ok();
-    fs::create_dir_all(root.join("WinDock")).ok();
-    fs::write(root.join("Muelle").join("config.json"), "{}").ok();
-    migrate_from(&root);
-    assert!(root.join("Windocker").join("config.json").exists());
-    assert!(!root.join("Muelle").exists());
-    assert!(root.join("WinDock").exists());
-
-    // An existing Windocker folder is never touched or replaced.
-    fs::write(root.join("Windocker").join("config.json"), "keep").ok();
-    fs::create_dir_all(root.join("Muelle")).ok();
-    migrate_from(&root);
-    assert_eq!(
-        fs::read_to_string(root.join("Windocker").join("config.json")).ok(),
-        Some("keep".to_owned())
-    );
-    assert!(root.join("Muelle").exists());
-
-    // Without Muelle, the older WinDock folder still migrates.
-    let other = root.join("second");
-    fs::create_dir_all(other.join("WinDock")).ok();
-    fs::write(other.join("WinDock").join("config.json"), "{}").ok();
-    migrate_from(&other);
-    assert!(other.join("Windocker").join("config.json").exists());
-    assert!(!other.join("WinDock").exists());
-
-    let _ = fs::remove_dir_all(&root);
-}

@@ -33,13 +33,6 @@ Var WindockerDockStopped
   ; Preserve the calling installer's registers; the result has its own variable.
   System::Store "S"
   StrCpy $WindockerTaskbarRestored 1
-  ; An earlier Muelle install may still hold the pre-dock taskbar state:
-  ; adopt a copy before restoring so an upgrade never strands a hidden taskbar.
-  ${IfNot} ${FileExists} "$LOCALAPPDATA\Windocker\taskbar-original"
-  ${AndIf} ${FileExists} "$LOCALAPPDATA\Muelle\taskbar-original"
-    CreateDirectory "$LOCALAPPDATA\Windocker"
-    CopyFiles /SILENT "$LOCALAPPDATA\Muelle\taskbar-original" "$LOCALAPPDATA\Windocker\taskbar-original"
-  ${EndIf}
   ; No record means Windocker never took over, or its verified restorer already
   ; completed. Do not alter another desktop tool's styles or guess a preference.
   ${If} ${FileExists} "$LOCALAPPDATA\Windocker\taskbar-original"

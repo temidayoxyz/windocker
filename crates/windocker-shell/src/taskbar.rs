@@ -72,28 +72,11 @@ fn state_file() -> PathBuf {
         .join("taskbar-original")
 }
 
-/// An install from before the Windocker name may still hold the pre-dock
-/// taskbar state. Adopt a copy so an upgrade never strands a hidden
-/// taskbar; the old file stays for the older app's own restore.
-fn adopt_legacy_state_file() {
-    let local = PathBuf::from(env::var_os("LOCALAPPDATA").unwrap_or_default());
-    let new = local.join("Windocker").join("taskbar-original");
-    let old = local.join("Muelle").join("taskbar-original");
-    if new.exists() || !old.exists() {
-        return;
-    }
-    if let Some(parent) = new.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
-    let _ = fs::copy(old, new);
-}
-
 /// Hides the taskbar on all monitors.
 ///
 /// Idempotent; can be called again after Explorer restarts or Windows redraws
 /// the taskbar.
 pub fn take_over() -> bool {
-    adopt_legacy_state_file();
     take_over_taskbars(&taskbars(), &state_file())
 }
 
@@ -178,7 +161,6 @@ pub fn give_back_on_exit() {
 /// Restores and verifies the saved preference before removing the backup.
 /// Without a backup, reveal the taskbar but preserve Windows' current preference.
 pub fn give_back() -> bool {
-    adopt_legacy_state_file();
     restore_saved(&state_file(), |saved| {
         let bars = taskbars();
         // SAFETY: Read-only lookup of Explorer's primary taskbar.

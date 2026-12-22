@@ -43,10 +43,7 @@ Function WindockerPrivacyPage
   ${NSD_OnClick} $R0 WindockerOpenPrivacyPolicy
   ${NSD_CreateCheckbox} 0 74% 100% 12% "$(WindockerPrivacyOfflineLabel)"
   Pop $WindockerPrivacyCheckbox
-  ; A settings folder from before the Windocker name counts as existing:
-  ; the app migrates it on first launch.
   ${If} ${FileExists} "$APPDATA\Windocker\config.json"
-  ${OrIf} ${FileExists} "$APPDATA\Muelle\config.json"
     EnableWindow $WindockerPrivacyCheckbox 0
     ${NSD_CreateLabel} 0 87% 100% 12% "$(WindockerPrivacyExisting)"
     Pop $R0

@@ -447,7 +447,6 @@ fn show_window(app: &AppHandle, point: Option<(i32, i32)>) {
 }
 
 fn main() {
-    windocker_config::migrate_legacy_folder();
     let background = env::args().any(|arg| arg == UPDATE_ARG);
     // The Start menu entry opens this app: it also brings back a dock the user quit.
     if !background
