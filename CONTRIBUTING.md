@@ -1,6 +1,6 @@
-# Contributing to Muelle
+# Contributing to Windocker
 
-Keep Muelle lightweight, responsive, and respectful of the user's Windows settings.
+Keep Windocker lightweight, responsive, and respectful of the user's Windows settings.
 
 ## Before you start
 
@@ -15,7 +15,7 @@ Use this structure in your issue or PR:
 
 | Part | Include |
 | --- | --- |
-| Problem | Reproduction steps, expected/actual behavior, Muelle version and Windows build. For bugs, Settings → Copy diagnostics, or your `%APPDATA%\Muelle\config.json` with your location and user name removed (the bug report form says how). Link the issue in a PR. |
+| Problem | Reproduction steps, expected/actual behavior, Windocker version and Windows build. For bugs, Settings → Copy diagnostics, or your `%APPDATA%\Windocker\config.json` with your location and user name removed (the bug report form says how). Link the issue in a PR. |
 | Solution | What changes, why this approach, and any limitations or compatibility impact. |
 | Verification | Exact test commands and results, plus relevant manual checks. State what you could not test. |
 | Evidence | Before/after screenshots for visual changes; a short video for hover, dragging or animation issues. For logic changes, test results or relevant logs are sufficient. |
@@ -31,7 +31,7 @@ when relevant. Remove credentials and personal information from logs and media.
 - Disabled features must stop their unnecessary work. Release timers, hooks,
   subscriptions, handles and GPU resources when they are no longer needed.
 - Preserve Windows preferences and other apps' behavior. Restore any system state
-  Muelle temporarily changes, including relevant exit and uninstall paths.
+  Windocker temporarily changes, including relevant exit and uninstall paths.
 - Handle errors without crashing or silently inventing data. Keep shared logic in
   the appropriate module and update existing translations when changing UI text.
 
@@ -58,6 +58,6 @@ Add a regression test for bug fixes where practical; test observable behavior.
 Use focused tests while developing. Documentation-only changes need link and
 wording checks, not a full application rebuild.
 
-For website changes, also run `pnpm --dir muelle install --frozen-lockfile` and
-`pnpm --dir muelle build`. Update the changelog for user-visible app changes.
+For website changes, also run `pnpm --dir windocker install --frozen-lockfile` and
+`pnpm --dir windocker build`. Update the changelog for user-visible app changes.
 For installer or release changes, run the relevant PowerShell checks listed in CI.

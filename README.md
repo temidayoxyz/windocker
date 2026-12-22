@@ -1,10 +1,10 @@
 <div align="center">
   
-<img width="50%" height="617" alt="77b5777d-673c-4f5a-86d0-add3f9eb9087" src="https://github.com/user-attachments/assets/f35f4e8a-b0e3-404a-9f08-52dc8670ccde" />
+<img width="50%" height="617" alt="77b5777d-673c-4f5a-86d0-add3f9eb9087" src="assets/brand/windocker-hero.png" />
 
 ### A lightweight, macOS-inspired dock for Windows 10 and 11
 
-  Muelle replaces the Windows taskbar with a customizable dock and an optional
+  Windocker replaces the Windows taskbar with a customizable dock and an optional
   macOS-style menu bar.
 
   **English** · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md) · [Deutsch](README.de.md)
@@ -94,35 +94,35 @@
   organization can be verified and its saved quota is at most 20 minutes old.
   A web-only sign-in is not read.
 - A shelf on the island: drop files on the menu bar to keep a copy, then drag
-  them into any app. Up to 512 MB per file; it empties when Muelle quits.
+  them into any app. Up to 512 MB per file; it empties when Windocker quits.
 - Separate Settings app with live changes and a configurable Genie animation.
   Thirteen languages: English, Spanish, French, German, Simplified Chinese, Hindi,
   Arabic, Bengali, Portuguese, Russian, Korean, Persian and Turkish. Pick a language or follow Windows automatically.
 
 The Genie effect is **on by default** and can be turned off in Settings → Windows.
-While enabled, Muelle temporarily disables Windows window transitions for
+While enabled, Windocker temporarily disables Windows window transitions for
 tracked windows so its minimize animation can run; those transitions are
-restored when Muelle exits.
+restored when Windocker exits.
 
 ## Install
 
-**[Download Muelle-Setup.exe](https://github.com/crafter-station/Muelle/releases/latest/download/Muelle-Setup.exe)**
+**[Download Windocker-Setup.exe](https://github.com/temidayoxyz/windocker/releases/latest/download/Windocker-Setup.exe)**
 (Windows 10 version 1903 or later, or Windows 11; 64-bit) or pick a version from
-[Releases](https://github.com/crafter-station/Muelle/releases).
+[Releases](https://github.com/temidayoxyz/windocker/releases).
 
-1. Run `Muelle-Setup.exe`. It installs for your user only: no administrator
+1. Run `Windocker-Setup.exe`. It installs for your user only: no administrator
    rights, no wizard, about two seconds.
-2. Muelle is new, so Windows SmartScreen may not recognize it yet and say it
+2. Windocker is new, so Windows SmartScreen may not recognize it yet and say it
    protected your PC. Choose **More info → Run anyway**. See the
-   [code-signing policy](https://muelle.crafter.run/code-signing-policy).
-3. Open **Muelle** from the Start menu, then choose **Dock** to
+   [code-signing policy](https://github.com/temidayoxyz/windocker/blob/main/CODE-SIGNING.md).
+3. Open **Windocker** from the Start menu, then choose **Dock** to
    personalize the dock and top menu bar.
 
 ## Try it on Windows
 
 ### Prerequisites
 
-- Windows 10 (version 1903 or later) or Windows 11. On Windows 10, Muelle uses
+- Windows 10 (version 1903 or later) or Windows 11. On Windows 10, Windocker uses
   the system host backdrop blur when Windows Transparency effects are on and
   falls back to solid panels otherwise.
 - Rust with the MSVC toolchain and Visual Studio C++ Build Tools
@@ -133,15 +133,15 @@ restored when Muelle exits.
 From the repository root:
 
 ```powershell
-cargo run -p muelle
+cargo run -p windocker
 ```
 
 The dock hides the taskbar while it is running. Press **Ctrl+C** in the
-terminal to exit; Muelle should restore the taskbar automatically. If you need
+terminal to exit; Windocker should restore the taskbar automatically. If you need
 to restore it manually:
 
 ```powershell
-cargo run -p muelle -- --restore
+cargo run -p windocker -- --restore
 ```
 
 ### Run Settings
@@ -182,33 +182,33 @@ pnpm build
 |---|---|
 | `apps/dock` | Native Windows dock |
 | `apps/settings` | Tauri desktop settings app |
-| `crates/muelle-core` | Platform-independent layout and animation logic |
-| `crates/muelle-shell` | Windows shell integration |
-| `crates/muelle-config` | Shared settings and persistence |
-| `crates/muelle-search` | Search window, run by the dock as a process of its own |
-| `muelle` | Astro website |
+| `crates/windocker-core` | Platform-independent layout and animation logic |
+| `crates/windocker-shell` | Windows shell integration |
+| `crates/windocker-config` | Shared settings and persistence |
+| `crates/windocker-search` | Search window, run by the dock as a process of its own |
+| `windocker` | Astro website |
 
 ## Privacy
 
-Muelle collects no data, has no telemetry and never sends anything to the
+Windocker collects no data, has no telemetry and never sends anything to the
 project. Its network features are optional:
 
 - **Updates:** Settings asks GitHub Releases for a newer version when it
   opens, and once a day, a couple of minutes after you turn on the computer,
-  Muelle does the same in the background and installs what it finds. Turn off
+  Windocker does the same in the background and installs what it finds. Turn off
   the installing in Settings → System
   → *Install updates automatically*, or everything with *Check for updates
   automatically*.
-- **AI provider usage:** while a supported client is running, Muelle reads its
+- **AI provider usage:** while a supported client is running, Windocker reads its
   existing local sign-in and asks that provider for available plan limits
   every five minutes while visible, or when you press Refresh. For Gemini CLI
   and Antigravity, Gemini Pro and Flash quotas are shown separately when
   available; Antigravity is queried through its local service. Credentials stay
-  in memory and are never stored by Muelle.
+  in memory and are never stored by Windocker.
   Claude Desktop's optional fallback reads only local account metadata and
   saved quota observations; it never decrypts Desktop credentials or adds HTTP
   requests. Missing, ambiguous or expired observations are not displayed.
-  For Z.ai Coding Plan, Muelle reads
+  For Z.ai Coding Plan, Windocker reads
   the key from OpenCode's local `auth.json` or `ZAI_API_KEY` /
   `ZHIPU_API_KEY`, then sends it to Z.ai's quota service. Turn usage queries
   off in Settings → Menu bar → *Show AI provider usage*.
@@ -230,7 +230,7 @@ Automatic city names: [BigDataCloud](https://www.bigdatacloud.com/docs/free-api/
 
 Search happens on your PC: what you type is not sent anywhere, and a web search
 opens your browser only when you choose that result. What you open from it is
-remembered in `%APPDATA%\Muelle\search-history.tsv` to rank it higher; turn that
+remembered in `%APPDATA%\Windocker\search-history.tsv` to rank it higher; turn that
 off, or clear it, in Settings → Search.
 
-Details: [muelle.crafter.run/privacy](https://muelle.crafter.run/privacy).
+Details: [github.com/temidayoxyz/windocker](https://github.com/temidayoxyz/windocker).

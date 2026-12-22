@@ -35,7 +35,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
-- Telegram Desktop and AyuGram open from the Dock again. Muelle started apps
+- Telegram Desktop and AyuGram open from the Dock again. Windocker started apps
   with their path in lowercase, and apps that tell their running copy by its
   exact path, as Telegram does, took it for another one and failed to start.
   Apps now start with their path as it is on disk (#300, #302).
@@ -46,11 +46,11 @@ copia la sección de la versión que se publica a la release de GitHub.
   as its window opens (#301).
 
 - Typing in Start no longer moves the search panel far to the right. With
-  Start aligned to the left, Muelle centred Windows Search on the display;
+  Start aligned to the left, Windocker centred Windows Search on the display;
   it now opens where Windows puts it, next to Start.
 
 - The menu bar no longer stays a flat dark colour after signing in. When the
-  lock screen still covered the desktop as Muelle started, the bar's glass
+  lock screen still covered the desktop as Windocker started, the bar's glass
   sampled nothing; it is sampled again once the desktop shows.
 
 - The reversible scene in the website is clearer on phones: fewer Dock icons
@@ -62,7 +62,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### Español
 
-- Telegram Desktop y AyuGram vuelven a abrirse desde el Dock. Muelle abría
+- Telegram Desktop y AyuGram vuelven a abrirse desde el Dock. Windocker abría
   las apps con su ruta en minúsculas, y las apps que reconocen su copia
   abierta por la ruta exacta, como Telegram, la tomaban por otra y no
   llegaban a abrirse. Ahora se abren con la ruta tal como está en el disco
@@ -74,11 +74,11 @@ copia la sección de la versión que se publica a la release de GitHub.
   de rebotar en cuanto se abre su ventana (#301).
 
 - Escribir en Inicio ya no desplaza el panel de búsqueda muy a la derecha.
-  Con Inicio alineado a la izquierda, Muelle centraba la Búsqueda de Windows
+  Con Inicio alineado a la izquierda, Windocker centraba la Búsqueda de Windows
   en la pantalla; ahora se abre donde la pone Windows, junto a Inicio.
 
 - La barra superior ya no se queda de un color oscuro plano al iniciar
-  sesión. Si la pantalla de bloqueo aún tapaba el escritorio cuando Muelle
+  sesión. Si la pantalla de bloqueo aún tapaba el escritorio cuando Windocker
   arrancaba, el cristal de la barra no captaba el fondo; ahora vuelve a
   captarlo en cuanto se ve el escritorio.
 
@@ -100,10 +100,10 @@ copia la sección de la versión que se publica a la release de GitHub.
   one: the search results stay on Start's display.
 
 - The menu bar's hidden icons arrow opens them on the first click again.
-  Muelle could not find Windows' own arrow and fell back to keyboard
+  Windocker could not find Windows' own arrow and fell back to keyboard
   shortcuts, which often did nothing the first time (#291).
 
-- Desktop icons no longer move to another display when Muelle starts or
+- Desktop icons no longer move to another display when Windocker starts or
   updates. The dock reserved its space while the Windows taskbar still held
   the bottom edge, and Windows moved the icons that no longer fit (#292).
 
@@ -126,11 +126,11 @@ copia la sección de la versión que se publica a la release de GitHub.
   principal: los resultados de búsqueda se quedan en la pantalla de Inicio.
 
 - La flecha de iconos ocultos de la barra superior vuelve a abrirlos al
-  primer clic. Muelle no encontraba la flecha de Windows y recurría a atajos
+  primer clic. Windocker no encontraba la flecha de Windows y recurría a atajos
   de teclado, que a menudo no hacían nada la primera vez (#291).
 
 - Los iconos del escritorio ya no se pasan a otra pantalla al iniciar o
-  actualizar Muelle. El Dock reservaba su espacio mientras la barra de
+  actualizar Windocker. El Dock reservaba su espacio mientras la barra de
   Windows aún ocupaba el borde inferior, y Windows movía los iconos que ya no
   cabían (#292).
 
@@ -156,7 +156,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - The dock starts much sooner after signing in to Windows. Checking that
   pinned Store apps are still installed asked the Windows shell, which can
   take seconds per app while it starts; it now asks Windows' package list,
-  which answers at once. Icons also appear right away from what Muelle
+  which answers at once. Icons also appear right away from what Windocker
   saved last time, and are checked afterwards: they no longer stay grey
   while the first app reads the Start menu's shortcuts.
 
@@ -173,7 +173,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   las apps de la Store fijadas siguen instaladas preguntaba al shell de
   Windows, que mientras arranca puede tardar segundos por app; ahora se
   pregunta a la lista de paquetes de Windows, que responde al instante. Los
-  iconos también salen enseguida con lo que Muelle guardó la última vez y
+  iconos también salen enseguida con lo que Windocker guardó la última vez y
   se comprueban después: ya no se quedan grises mientras la primera app
   lee los accesos directos del menú Inicio.
 
@@ -184,7 +184,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
-- Updating no longer fails with "Failed to kill Muelle" when Settings is
+- Updating no longer fails with "Failed to kill Windocker" when Settings is
   still running: the installer now closes it itself, right after the dock
   (issue #286, thanks @ShreecharanDhandapani for the diagnosis).
 
@@ -202,7 +202,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - The menu bar shows the battery of the Razer DeathAdder V3 HyperSpeed. Its
   battery report sits on the last of its 12 USB connections Windows lists,
-  and Muelle only looked at the first 8 (issue #263, thanks @nishantawasthi
+  and Windocker only looked at the first 8 (issue #263, thanks @nishantawasthi
   for finding it).
 
 - The island has a shelf: drop files on the menu bar and it keeps a copy of
@@ -210,13 +210,13 @@ copia la sección de la versión que se publica a la release de GitHub.
   many it holds and the newest one's thumbnail; click it to see them all.
   Click a file to open it, drag it out to copy it somewhere else, or remove
   it with its ×. Files up to 512 MB each, 2 GB and 16 files in all; folders
-  are not kept. The copies live in `%LOCALAPPDATA%\Muelle\Shelf` and are
-  deleted when Muelle quits. It can be turned off in Settings → Island →
+  are not kept. The copies live in `%LOCALAPPDATA%\Windocker\Shelf` and are
+  deleted when Windocker quits. It can be turned off in Settings → Island →
   Shelf.
 
 ### Español
 
-- Actualizar ya no falla con «Failed to kill Muelle» cuando Ajustes sigue
+- Actualizar ya no falla con «Failed to kill Windocker» cuando Ajustes sigue
   abierto: el instalador ahora lo cierra él mismo, justo después del dock
   (issue #286, gracias a @ShreecharanDhandapani por el diagnóstico).
 
@@ -235,7 +235,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - La barra superior muestra la batería del Razer DeathAdder V3 HyperSpeed.
   Su informe de batería está en la última de las 12 conexiones USB que
-  Windows anuncia, y Muelle solo miraba las 8 primeras (issue #263, gracias
+  Windows anuncia, y Windocker solo miraba las 8 primeras (issue #263, gracias
   a @nishantawasthi por encontrarlo).
 
 - La isla tiene una estantería: suelta archivos sobre la barra superior y
@@ -244,8 +244,8 @@ copia la sección de la versión que se publica a la release de GitHub.
   del último; haz clic en ella para verlos todos. Haz clic en un archivo para
   abrirlo, arrástralo fuera para copiarlo a otro sitio o quítalo con su ×.
   Hasta 512 MB por archivo, 2 GB y 16 archivos en total; las carpetas no se
-  guardan. Las copias se guardan en `%LOCALAPPDATA%\Muelle\Shelf` y se borran
-  al salir de Muelle. Se puede desactivar en Ajustes → Isla → Estantería.
+  guardan. Las copias se guardan en `%LOCALAPPDATA%\Windocker\Shelf` y se borran
+  al salir de Windocker. Se puede desactivar en Ajustes → Isla → Estantería.
 
 ## [0.1.44]
 
@@ -258,7 +258,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   before the animation starts, on any refresh rate (#249). Thanks to
   @ManojMharana for the approach and to the testers who confirmed it. The dock now hears
   of a minimize before Windows hides the window, through a small hook
-  (`muelle_hook.dll`) that Windows loads into the programs on the desktop
+  (`windocker_hook.dll`) that Windows loads into the programs on the desktop
   while the genie is on: the window waits a few milliseconds for its
   stand-in. Turning the genie off removes the hook. Programs run as
   administrator are not hooked and keep the earlier behavior.
@@ -287,7 +287,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   antes de que empiece la animación, con cualquier frecuencia de pantalla
   (#249). Gracias a @ManojMharana por el enfoque y a quienes lo probaron. El dock
   se entera de la minimización antes de que Windows oculte la ventana,
-  mediante un pequeño gancho (`muelle_hook.dll`) que Windows carga en los
+  mediante un pequeño gancho (`windocker_hook.dll`) que Windows carga en los
   programas del escritorio mientras el genio está activado: la ventana espera
   unos milisegundos a su sustituta. Al desactivar el genio se quita el
   gancho. Los programas ejecutados como administrador no llevan el gancho y
@@ -419,7 +419,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   appearances.
 - The Start menu is positioned relative to the menu bar without overlapping it
   on Windows 10.
-- Weather and clock cards remain visible while Muelle recovers the desktop
+- Weather and clock cards remain visible while Windocker recovers the desktop
   backdrop (#242).
 
 ### Español
@@ -442,7 +442,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   claras y oscuras ajustadas por separado.
 - El menú Inicio se posiciona respecto a la barra superior sin superponerse
   con ella en Windows 10.
-- Las tarjetas del clima y del reloj siguen visibles mientras Muelle recupera
+- Las tarjetas del clima y del reloj siguen visibles mientras Windocker recupera
   el fondo de escritorio (#242).
 
 ## [0.1.40]
@@ -467,19 +467,19 @@ copia la sección de la versión que se publica a la release de GitHub.
   detected city appears in Settings, the Dock and the forecast.
 - With "All displays" selected, the Dock appears on each display. Secondary
   Docks now hide around full-screen apps and reveal from their own screen edge.
-- A small target in the bottom-right corner shows the desktop while Muelle hides
+- A small target in the bottom-right corner shows the desktop while Windocker hides
   the Windows taskbar (#211).
 - The Windows taskbar no longer stays on screen beside the Dock after a cold
   start, which happened now and then on slower Windows 10 sign-ins until
-  Muelle was restarted (#230). As soon as it shows, by taking the focus or
+  Windocker was restarted (#230). As soon as it shows, by taking the focus or
   sliding in, the Dock hides it again, with no timers or polling.
 - With the Dock on "All displays" and automatic or intelligent hiding, the
   Docks on the other displays hide as the main one does and come out at their edge.
   They stayed out and covered the windows under them, which could not be
   reached (#235).
-- Quitting or uninstalling Muelle gives the Windows taskbar back as you had
+- Quitting or uninstalling Windocker gives the Windows taskbar back as you had
   it. If the Dock had to hide it again while running, its own auto-hide could
-  be kept as yours, and the taskbar stayed set to hide on its own after Muelle
+  be kept as yours, and the taskbar stayed set to hide on its own after Windocker
   was gone.
 
 ### Español
@@ -506,20 +506,20 @@ copia la sección de la versión que se publica a la release de GitHub.
   secundarios ahora se ocultan ante aplicaciones a pantalla completa y vuelven
   a aparecer desde el borde de su propia pantalla.
 - Una pequeña zona en la esquina inferior derecha muestra el escritorio cuando
-  Muelle oculta la barra de tareas de Windows (#211).
+  Windocker oculta la barra de tareas de Windows (#211).
 - La barra de tareas de Windows ya no se queda a la vista junto al Dock tras un
   arranque en frío, lo que pasaba de vez en cuando en inicios de sesión lentos
-  de Windows 10 hasta reiniciar Muelle (#230). En cuanto aparece, porque toma
+  de Windows 10 hasta reiniciar Windocker (#230). En cuanto aparece, porque toma
   el foco o se desliza, el Dock la vuelve a ocultar, sin temporizadores ni
   sondeos.
 - Con el Dock en «Todas las pantallas» y la ocultación automática o
   inteligente, los Docks de las otras pantallas se ocultan como el principal y salen en su
   borde. Se quedaban a la vista y tapaban las ventanas de debajo, que no se
   podían usar (#235).
-- Al salir de Muelle o desinstalarlo, la barra de tareas de Windows vuelve
+- Al salir de Windocker o desinstalarlo, la barra de tareas de Windows vuelve
   como la tenías. Si el Dock tenía que volver a ocultarla mientras funcionaba,
   su propia ocultación automática podía guardarse como la tuya, y la barra
-  seguía ocultándose sola cuando Muelle ya no estaba.
+  seguía ocultándose sola cuando Windocker ya no estaba.
 
 ## [0.1.39]
 
@@ -571,16 +571,16 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Launchpad opens over your wallpaper, animated ones such as Wallpaper
   Engine's included, blurred or sharp and dimmed to taste: Settings → Search.
 - Programs opened from the Dock or its jump lists, and uninstallers started
-  from Launchpad, start in their own folder, as from the Windows taskbar, instead of in Muelle's. Programs
-  that look for their files where they start now find them, and Muelle's
+  from Launchpad, start in their own folder, as from the Windows taskbar, instead of in Windocker's. Programs
+  that look for their files where they start now find them, and Windocker's
   folder is no longer kept in use by everything it opened.
-- Copy diagnostics, in Settings next to Updates: copies the Muelle version,
+- Copy diagnostics, in Settings next to Updates: copies the Windocker version,
   Windows build, displays and settings, without your location or user name,
   to paste into a bug report. Import settings takes such a report, or a
   config.json, and applies its settings; pinned and recent apps stay, and the
   previous settings are kept in config.json.before-import.
 - When Windows blocks location, the Weather settings name the switch to turn on,
-  “Let desktop apps access your location” (Muelle has no entry of its own
+  “Let desktop apps access your location” (Windocker has no entry of its own
   there), and points to choosing a city instead.
 - The menu bar clock shows seconds when Windows shows them in the taskbar
   clock (Settings → Time & language → Date & time, or Taskbar behaviors on
@@ -649,19 +649,19 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - Los programas que se abren desde el Dock o sus listas de accesos, y los
   desinstaladores que se inician desde Launchpad, empiezan en su propia carpeta, como desde la barra de tareas de
-  Windows, en lugar de en la de Muelle. Los programas que buscan sus archivos
-  donde empiezan ya los encuentran, y la carpeta de Muelle deja de quedar en
+  Windows, en lugar de en la de Windocker. Los programas que buscan sus archivos
+  donde empiezan ya los encuentran, y la carpeta de Windocker deja de quedar en
   uso por todo lo que abrió.
   
 - Copiar diagnóstico, en Ajustes junto a Actualizaciones: copia la versión de
-  Muelle, la compilación de Windows, las pantallas y los ajustes, sin tu
+  Windocker, la compilación de Windows, las pantallas y los ajustes, sin tu
   ubicación ni tu nombre de usuario, para pegarlos en un reporte de error.
   Importar ajustes toma un reporte así, o un config.json, y aplica sus ajustes;
   las aplicaciones ancladas y recientes se mantienen y los ajustes anteriores
   quedan en config.json.before-import.
 - Cuando Windows bloquea la ubicación, los ajustes de Clima nombran el
   interruptor que hay que activar, «Permitir que las aplicaciones de escritorio accedan a tu
-  ubicación» (Muelle no tiene una entrada propia allí), y sugiere elegir una
+  ubicación» (Windocker no tiene una entrada propia allí), y sugiere elegir una
   ciudad.
 - El reloj de la barra de menús muestra los segundos cuando Windows los
   muestra en el reloj de la barra de tareas (Configuración → Hora e idioma →
@@ -772,12 +772,12 @@ copia la sección de la versión que se publica a la release de GitHub.
   notch as one piece with the top row, each side shows its own content (player or
   AI usage) and the music takes the predominant colour of the cover art.
 - AI usage keeps showing the last reading when a quota query is rejected or
-  Muelle restarts, until that period resets or you sign out.
+  Windocker restarts, until that period resets or you sign out.
 - An AI indicator only appears while it has a percentage to show; without one
   the island stands alone.
 - New option "Claude notices" in Settings → Island, off by default: while you
   are in another application, the bar shows when Claude Code finishes or needs
-  your answer, with a button to open it. Turning it on adds Muelle's hooks to
+  your answer, with a button to open it. Turning it on adds Windocker's hooks to
   Claude Code's settings (a backup is kept); turning it off removes them.
 
 ### Español
@@ -822,13 +822,13 @@ copia la sección de la versión que se publica a la release de GitHub.
   arriba, cada lado muestra su propio contenido (reproductor o uso de IA) y la
   música toma el color predominante de la carátula.
 - El uso de IA sigue mostrando la última lectura si se rechaza una consulta o
-  si Muelle se reinicia, hasta que el período se renueve o cierres sesión.
+  si Windocker se reinicia, hasta que el período se renueve o cierres sesión.
 - Cada indicador de IA aparece solo cuando tiene un porcentaje que mostrar;
   sin él, la isla queda sola.
 - Nueva opción «Avisos de Claude» en Ajustes → Isla, desactivada por defecto:
   si estás en otra aplicación, la barra muestra cuando Claude Code termina o
   necesita tu respuesta, con un botón para abrirlo. Al activarla agrega los
-  avisos de Muelle a la configuración de Claude Code (guarda una copia); al
+  avisos de Windocker a la configuración de Claude Code (guarda una copia); al
   apagarla los quita.
 
 ## [0.1.36]
@@ -927,10 +927,10 @@ copia la sección de la versión que se publica a la release de GitHub.
   right-clicking a tray icon, and roughly halved its opening delay (with
   instant reveal when Windows animations are off) (#169).
 - Detached the watchdog (`--guard`) from the dock's process tree and job object
-  so ending Muelle from Task Manager still restores the Windows taskbar, and
+  so ending Windocker from Task Manager still restores the Windows taskbar, and
   flushed cleared layered window styles on restore (#169).
-- Prevented internal `muelle.exe` helper dialogs (such as Recycle Bin or file
-  operations) from spawning a separate Muelle icon in the Dock (#170).
+- Prevented internal `windocker.exe` helper dialogs (such as Recycle Bin or file
+  operations) from spawning a separate Windocker icon in the Dock (#170).
 
 ### Español
 
@@ -957,11 +957,11 @@ copia la sección de la versión que se publica a la release de GitHub.
   apertura (apertura inmediata si las animaciones de Windows están
   desactivadas) (#169).
 - El guardián (`--guard`) ahora se lanza desacoplado del árbol de procesos y
-  del Job Object del dock para que finalizar Muelle desde el Administrador de
+  del Job Object del dock para que finalizar Windocker desde el Administrador de
   tareas siga restaurando la barra de tareas de Windows, aplicando además
   `SWP_FRAMECHANGED` al limpiar los estilos de ventana (#169).
-- Los diálogos auxiliares internos de `muelle.exe` (como la Papelera o cuadros
-  de archivos) ya no crean un icono fantasma de Muelle en el Dock (#170).
+- Los diálogos auxiliares internos de `windocker.exe` (como la Papelera o cuadros
+  de archivos) ya no crean un icono fantasma de Windocker en el Dock (#170).
 
 ## [0.1.34]
 
@@ -1012,16 +1012,16 @@ copia la sección de la versión que se publica a la release de GitHub.
   (#152): right-click a pinned app or group → Add Separator After. Drag a
   separator to move it, like an app, and drag it out of the Dock or
   right-click it → Remove from Dock to remove it.
-- Releases include an SBOM (CycloneDX) of the packages Muelle is built from,
+- Releases include an SBOM (CycloneDX) of the packages Windocker is built from,
   and the installer can be checked with
-  `gh attestation verify Muelle-Setup.exe --repo crafter-station/Muelle`
-  to confirm it was built by Muelle's release workflow from the tagged
+  `gh attestation verify Windocker-Setup.exe --repo temidayoxyz/windocker`
+  to confirm it was built by Windocker's release workflow from the tagged
   commit (#149).
 - Settings → Dock → Distance from windows sets the space between the Dock and
   maximized windows (0–32 px, 8 by default). At 0, windows reach the Dock, as
   on macOS.
 
-- Muelle has its own search window, opened with Alt+Space or the menu bar's
+- Windocker has its own search window, opened with Alt+Space or the menu bar's
   search button: apps, Windows settings, files by name and by content, a
   calculator, web and keyword searches, and offline definitions once the
   dictionary is added. It follows the dock's theme and language, and Settings →
@@ -1047,7 +1047,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   off, or remove the icon.
 - Menu-bar system panels receive the clicked display's origin (#145); new
   supported native flyouts are anchored there, while existing windows keep their
-  position. New Muelle Settings windows open on the requesting display. Fixed
+  position. New Windocker Settings windows open on the requesting display. Fixed
   early/stale anchoring and hidden-instance selection in the `^` flyout.
 
 - Fixed weather remaining on “Checking weather…” after startup: the glass
@@ -1079,7 +1079,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Window moves that arrive while the dock is busy, in bursts when the PC wakes,
   unlocks or changes displays, are no longer dropped. With Apps shown set to
   "From the Dock’s display", a window moved to another display then still
-  leaves this dock, and muelle.log gets far fewer "el dock estaba ocupado"
+  leaves this dock, and windocker.log gets far fewer "el dock estaba ocupado"
   lines.
 - The menu bar's app name is centred on the icon before it; it sat a little
   low.
@@ -1098,15 +1098,15 @@ copia la sección de la versión que se publica a la release de GitHub.
   separador después. Se mueven arrastrándolos, como una app, y se quitan
   sacándolos del Dock o con clic derecho → Quitar del Dock.
 - Cada versión incluye un SBOM (CycloneDX) de los paquetes con los que se
-  compila Muelle, y el instalador se puede comprobar con
-  `gh attestation verify Muelle-Setup.exe --repo crafter-station/Muelle`
-  para confirmar que lo compiló el flujo de publicación de Muelle desde el
+  compila Windocker, y el instalador se puede comprobar con
+  `gh attestation verify Windocker-Setup.exe --repo temidayoxyz/windocker`
+  para confirmar que lo compiló el flujo de publicación de Windocker desde el
   commit de la etiqueta (#149).
 - Configuración → Dock → Distancia a las ventanas ajusta el espacio entre el Dock
   y las ventanas maximizadas (0–32 px, 8 por defecto). En 0, las ventanas llegan
   hasta el Dock, como en macOS.
 
-- Muelle tiene su propia ventana de búsqueda, que se abre con Alt+Espacio o con
+- Windocker tiene su propia ventana de búsqueda, que se abre con Alt+Espacio o con
   el botón de búsqueda de la barra superior: aplicaciones, configuración de
   Windows, archivos por nombre y por contenido, calculadora, búsquedas web y por
   palabra clave, y definiciones sin conexión una vez añadido el diccionario.
@@ -1129,7 +1129,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   1 MB), desactivar el menú o el movimiento, o quitar el icono.
 - Los paneles del sistema reciben la pantalla del clic en la barra superior
   (#145); los paneles nativos nuevos compatibles se colocan allí y las ventanas
-  existentes conservan su posición. Ajustes de Muelle se abre en la pantalla de
+  existentes conservan su posición. Ajustes de Windocker se abre en la pantalla de
   origen. Corregidos el anclaje anticipado y la selección de paneles ocultos de `^`.
 
 - Corregido el clima atascado en «Consultando clima…» tras arrancar: el
@@ -1162,7 +1162,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Los movimientos de ventanas que llegan mientras el dock está ocupado, en
   ráfagas al reanudar, desbloquear o cambiar de pantallas, ya no se descartan.
   Con Apps que se muestran en "De la pantalla del Dock", una ventana movida a
-  otra pantalla sale de este dock, y muelle.log tiene muchas menos líneas "el
+  otra pantalla sale de este dock, y windocker.log tiene muchas menos líneas "el
   dock estaba ocupado".
 - El nombre de la aplicación en la barra superior queda centrado con el icono
   que lo precede; estaba un poco más bajo.
@@ -1312,10 +1312,10 @@ copia la sección de la versión que se publica a la release de GitHub.
   with a different routine for each character. They use the Dock's own artwork,
   including its hand-aligned lifting rig, pause outside the visible area and respect reduced motion.
 
-- Fixed Muelle closing by itself every few minutes or hours with a heap
+- Fixed Windocker closing by itself every few minutes or hours with a heap
   corruption error (0xC0000374, issue #114). Every crash happened inside
   Windows' UI Automation, while it delivered a property change of a taskbar
-  icon to Muelle. Muelle no longer subscribes to those changes: the menu bar's
+  icon to Windocker. Windocker no longer subscribes to those changes: the menu bar's
   tray icons still follow icons being added, removed, hidden or changed,
   through the taskbar's structure changes and Windows' icon settings.
 
@@ -1370,7 +1370,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   4 seconds instead of closing the popup and emptying the bar.
 
 - Appearance's wallpaper gallery offers an opt-in automatic rotation switch
-  and a 1–10 minute interval selector. Windows schedules changes even with Muelle closed,
+  and a 1–10 minute interval selector. Windows schedules changes even with Windocker closed,
   using verified originals downloaded once. Disabling keeps the visible image;
   selecting a still image stops rotation. No background polling is added.
   Preparation now reports verified-image progress; retry resumes the failed
@@ -1386,7 +1386,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   paused in a debugger is never closed.
 
 - Clicks or animation ends discarded while the Dock was busy are now written
-  to muelle.log with a running count, instead of only to a console a release
+  to windocker.log with a running count, instead of only to a console a release
   build doesn't have.
 
 - Russian now works everywhere: choosing Русский in Settings no longer falls
@@ -1400,7 +1400,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - At startup the Dock checks whether each pinned app still exists once
   instead of twice.
 
-- Settings writes errors it recovers from quietly to muelle.log, so bug
+- Settings writes errors it recovers from quietly to windocker.log, so bug
   reports include them.
 
 - The code-signing guide referenced by the release and WinGet workflows is
@@ -1422,10 +1422,10 @@ copia la sección de la versión que se publica a la release de GitHub.
   fuera del área visible y respetan la opción de reducir movimiento. Las pesas
   usan la misma animación del Dock, con las manos alineadas sobre la barra.
 
-- Se corrigió que Muelle se cerrara solo cada pocos minutos u horas con un
+- Se corrigió que Windocker se cerrara solo cada pocos minutos u horas con un
   error de corrupción del heap (0xC0000374, issue #114). Todos los cierres
-  ocurrían dentro de UI Automation de Windows, mientras entregaba a Muelle un
-  cambio de propiedad de un icono de la barra de tareas. Muelle ya no se
+  ocurrían dentro de UI Automation de Windows, mientras entregaba a Windocker un
+  cambio de propiedad de un icono de la barra de tareas. Windocker ya no se
   suscribe a esos cambios: los iconos de la bandeja en la barra superior
   siguen reflejando los que se añaden, quitan, ocultan o cambian, a través de
   los cambios de estructura de la barra de tareas y de los ajustes de iconos
@@ -1487,7 +1487,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - La galería de Apariencia incluye cambio automático opcional cada 1–10 minutos.
   Windows alterna los originales verificados descargados una vez, incluso con
-  Muelle cerrado. Apagarlo conserva la imagen visible; elegir un fondo fijo
+  Windocker cerrado. Apagarlo conserva la imagen visible; elegir un fondo fijo
   detiene la rotación. No se añaden consultas periódicas.
   La preparación muestra el progreso de imágenes verificadas y Reintentar
   reanuda la operación desde la caché. Un fallo al leer la previsualización ya
@@ -1503,7 +1503,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   Dock detenido en un depurador nunca se cierra.
 
 - Los clics o finales de animación descartados mientras el Dock estaba ocupado
-  se anotan en muelle.log con un recuento, no solo en una consola que la
+  se anotan en windocker.log con un recuento, no solo en una consola que la
   versión publicada no tiene.
 
 - El ruso funciona en todas partes: elegir Русский en Ajustes ya no vuelve al
@@ -1517,7 +1517,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Al iniciar, el Dock comprueba una sola vez, no dos, si cada app anclada
   sigue instalada.
 
-- Ajustes anota en muelle.log los errores de los que se recupera sin avisar,
+- Ajustes anota en windocker.log los errores de los que se recupera sin avisar,
   para que los informes de errores los incluyan.
 
 - La guía de firma de código que citan los flujos de publicación y WinGet
@@ -1551,7 +1551,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   while Windows signs in. The Windows taskbar is still hidden only once the
   watchdog is watching. Windows' own input, Start and Search hosts no longer
   count as a full-screen app; their empty screen-sized window hid the Dock for
-  12 s after sign-in. The log now notes how long Windows took to run Muelle
+  12 s after sign-in. The log now notes how long Windows took to run Windocker
   and which program was in front when the Dock hid.
 
 - Weather temperatures can be displayed in Celsius or Fahrenheit from
@@ -1624,7 +1624,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   de Windows de entrada de texto, Inicio y Búsqueda ya no cuentan como app a
   pantalla completa; su ventana vacía del tamaño de la pantalla ocultaba el
   Dock 12 s tras iniciar sesión. El registro anota ahora cuánto tardó Windows
-  en ejecutar Muelle y qué programa estaba al frente cuando el Dock se ocultó.
+  en ejecutar Windocker y qué programa estaba al frente cuando el Dock se ocultó.
 
 - El clima permite elegir Celsius o Fahrenheit en Ajustes → Dock → Clima.
   La unidad se aplica a la tarjeta, popup, horas, días y sensación térmica con
@@ -1749,7 +1749,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   preserving existing settings. Public policies describe weather, city lookup and
   wallpaper downloads. Production signing still requires SignPath activation.
 
-- Windows-visible tray icons appear beside Muelle’s caret and keep their native
+- Windows-visible tray icons appear beside Windocker’s caret and keep their native
   left/right-click actions. Windows controls visibility; no extra setting.
   The caret keeps its overflow popup without revealing the Windows taskbar.
   Background event handling and shared snapshots avoid periodic tray polling.
@@ -1907,13 +1907,13 @@ copia la sección de la versión que se publica a la release de GitHub.
   apps installed from Edge, and of apps such as Telegram (Unigram) or
   WhatsApp. A count shows in a red pill (99+ past 99), a glyph as a red dot.
   Unlike the overlay icons of Teams or Slack, these never reach the Dock as
-  calls: Muelle reads them, read-only and without notification text, with
+  calls: Windocker reads them, read-only and without notification text, with
   the SQLite that ships with Windows, and checks for changes once a second
   in microseconds. They follow Windows' "Show badges on taskbar apps"
   (issue #74).
 - Firefox web apps (Firefox 143+) get their own Dock icon, as on the taskbar,
   instead of joining Firefox: their shortcuts open Firefox itself with
-  `-taskbar-tab`, which Muelle now recognizes. A Firefox window that gets its
+  `-taskbar-tab`, which Windocker now recognizes. A Firefox window that gets its
   private-browsing identity after it opens moves to the Private Browsing icon
   when focused, instead of staying under Firefox. Clicking Firefox no longer
   brings up a web app window. Also for LibreWolf, Waterfox, Floorp and Zen
@@ -1932,7 +1932,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   instalación nueva, conservando los ajustes existentes. Las políticas describen clima,
   ciudad y fondos. La firma de producción sigue pendiente de activación por SignPath.
 
-- Los iconos visibles de la bandeja de Windows aparecen junto al caret de Muelle
+- Los iconos visibles de la bandeja de Windows aparecen junto al caret de Windocker
   y conservan sus acciones de clic izquierdo/derecho. Windows controla cuáles
   aparecen, sin ajustes adicionales. El caret mantiene su popup de iconos
   ocultos sin mostrar la barra nativa; eventos y lectura compartida evitan sondeos periódicos.
@@ -2100,13 +2100,13 @@ copia la sección de la versión que se publica a la release de GitHub.
   Telegram (Unigram) o WhatsApp. Un número va en una píldora roja (99+ a
   partir de 99) y un glifo, como un punto rojo. A diferencia de los iconos
   superpuestos de Teams o Slack, estas nunca llegan al Dock como llamadas:
-  Muelle las lee, solo lectura y sin el texto de las notificaciones, con el
+  Windocker las lee, solo lectura y sin el texto de las notificaciones, con el
   SQLite que trae Windows, y comprueba si cambian una vez por segundo en
   microsegundos. Siguen el ajuste de Windows «Mostrar distintivos en las
   aplicaciones de la barra de tareas» (issue #74).
 - Las apps web de Firefox (Firefox 143+) tienen su propio icono en el Dock,
   como en la barra de tareas, en vez de unirse a Firefox: sus accesos directos
-  abren el propio Firefox con `-taskbar-tab`, que Muelle ahora reconoce. Una
+  abren el propio Firefox con `-taskbar-tab`, que Windocker ahora reconoce. Una
   ventana de Firefox que recibe su identidad de navegación privada después de
   abrirse pasa al icono de Navegación privada al enfocarla, en vez de quedarse
   en Firefox. Pulsar Firefox ya no trae una ventana de app web. También para
@@ -2141,7 +2141,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   existing cached workers, without Explorer interception or background polling.
 - Uninstall now waits for the Dock and watchdog to stop, restores the original
   Windows taskbar autohide preference and checks the result before deleting its
-  backup. The uninstaller can restore it even if muelle.exe is missing. Failed
+  backup. The uninstaller can restore it even if windocker.exe is missing. Failed
   verification stops uninstall before removing recovery data; an existing user
   preference for autohide remains enabled.
 - Four more selectable wallpapers: a lakeside sunset, the Golden Gate Bridge,
@@ -2173,7 +2173,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   Explorer ni añadir sondeos periódicos.
 - La desinstalación espera al cierre del Dock y su guardián, restaura el autohide
   original de Windows y comprueba el resultado antes de borrar el respaldo.
-  Puede restaurarlo aunque falte muelle.exe. Si no se confirma, se detiene antes
+  Puede restaurarlo aunque falte windocker.exe. Si no se confirma, se detiene antes
   de eliminar datos de recuperación; conserva el autohide si el usuario ya lo tenía.
 - Cuatro fondos más para elegir: un atardecer junto al lago, el puente Golden
   Gate, colinas verdes con niebla y ondas abstractas azules. Se incluyen
@@ -2201,14 +2201,14 @@ copia la sección de la versión que se publica a la release de GitHub.
   moves to another display, and why it did not when the pointer rested on
   another display's edge.
 - Store apps show their logo without the coloured square behind it, as their
-  taskbar button does (issue #73): Muelle uses the package's own logo, its light
+  taskbar button does (issue #73): Windocker uses the package's own logo, its light
   form on a light taskbar, and the shell's image only for apps without one.
 - Apps' unread indicators show on their Dock icons, as on the taskbar (issue
   #65): the red dot or count Slack, Zoom or Teams put on their taskbar button
-  appears at the top right of their icon, in place of the attention dot. Muelle
+  appears at the top right of their icon, in place of the attention dot. Windocker
   follows Windows' "Show badges on taskbar apps" setting, without a separate
   switch in Settings, and returns overlay handling to Explorer when badges are
-  disabled or Muelle exits. An app already open when Muelle starts may need a
+  disabled or Windocker exits. An app already open when Windocker starts may need a
   restart to show it.
 - Release verification now also checks the final installer with Windows
   Attachment Services using its HTTPS download origin. Rejection, unavailable
@@ -2233,17 +2233,17 @@ copia la sección de la versión que se publica a la release de GitHub.
   pantallas, cuándo el Dock pasa a otra y por qué no lo hizo al dejar el
   puntero en el borde de otra pantalla.
 - Las apps de la Tienda muestran su logo sin el cuadrado de color detrás, como
-  su botón de la barra de tareas (issue #73): Muelle usa el logo del paquete,
+  su botón de la barra de tareas (issue #73): Windocker usa el logo del paquete,
   su forma clara con la barra clara y la imagen del shell solo para las apps
   que no tienen logo propio.
 - Los indicadores de mensajes sin leer de las apps se ven en sus iconos del
   Dock, como en la barra de tareas (issue #65): el punto rojo o el número que
   Slack, Zoom o Teams ponen en su botón aparece arriba a la derecha de su
-  icono, en lugar del punto de atención. Muelle sigue la configuración de
+  icono, en lugar del punto de atención. Windocker sigue la configuración de
   Windows «Mostrar distintivos en las aplicaciones de la barra de tareas», sin
   un interruptor separado en Ajustes, y devuelve a Explorer la gestión de las
-  insignias al desactivarlas o cerrar Muelle. Una app ya abierta al iniciar
-  Muelle puede necesitar reiniciarse para mostrarlo.
+  insignias al desactivarlas o cerrar Windocker. Una app ya abierta al iniciar
+  Windocker puede necesitar reiniciarse para mostrarlo.
 - La verificación de releases comprueba además el instalador final con Windows
   Attachment Services y su origen HTTPS de descarga. Un rechazo, una comprobación
   no disponible o bytes cambiados/eliminados detienen la publicación antes de
@@ -2532,7 +2532,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
-- Removed Muelle's custom notification cards, notification CLI/IPC and banner
+- Removed Windocker's custom notification cards, notification CLI/IPC and banner
   settings. Windows notifications remain managed by Windows; native dock
   attention indicators and bounce are retained.
 - Added optional intelligent Dock hiding, disabled by default. When enabled,
@@ -2607,7 +2607,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   speeds. Existing appearance and edge activation delays remain the defaults.
 - Start, Downloads and Recycle Bin can also be hidden with "Remove from Dock"
   in their context menus. Settings refreshes their saved visibility on focus.
-- Removed Muelle's moon shortcut from the menu bar. Do Not Disturb remains in
+- Removed Windocker's moon shortcut from the menu bar. Do Not Disturb remains in
   Settings and clears queued banners while keeping unread badges.
 - Fixed the dock appearing over full-screen playback controls (#33). Full-screen
   detection now follows owned controls, distinguishes custom-frame maximized
@@ -2625,7 +2625,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Added red unread notification count badges on dock icons, cleared automatically when the app is focused or dismissed.
 - Added dock icon attention bounce on shell alert events (`HSHELL_FLASH`), respecting Windows reduced-motion settings.
 - Added Do Not Disturb (Focus) toggle in the menu bar to silence banners while preserving dock badges.
-- Added local notification CLI and IPC: `muelle notify --title <TITLE> --body <BODY> [--app <APP>] [--icon <PATH>] [--duration <SECS>]` via lightweight zero-polling `WM_COPYDATA`.
+- Added local notification CLI and IPC: `windocker notify --title <TITLE> --body <BODY> [--app <APP>] [--icon <PATH>] [--duration <SECS>]` via lightweight zero-polling `WM_COPYDATA`.
 - New Settings → Notifications section with toggles for banners, position, duration, badges, attention bounce, and Do Not Disturb.
 - Hover previews on dock icons now display a close button ("✕") at the top-left
   corner on hover, allowing individual windows to close gracefully via WM_CLOSE
@@ -2638,7 +2638,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - New setting in Settings → Windows: "Show close button on previews" (on by default).
 - Added macOS-style traffic light symbols (close ✕, minimize −, and zoom opposing diagonal expand triangles) to the Settings window controls, smoothly revealed upon hovering the buttons.
 - Notification banners now trigger automatically when desktop applications (such as WhatsApp, Slack, Telegram, or Discord) request attention in the background, smoothly displaying macOS glass banners with click-to-activate.
-- Suppressed redundant native Windows toast rectangular popups while Muelle is running, restoring Windows toast settings on exit.
+- Suppressed redundant native Windows toast rectangular popups while Windocker is running, restoring Windows toast settings on exit.
 
 ### Español
 
@@ -2668,7 +2668,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Incorporadas insignias rojas de contador de notificaciones pendientes en los iconos del dock, eliminadas automáticamente al enfocar la app o descartar sus avisos.
 - Incorporada animación de rebote de atención en el dock cuando una app solicita atención (`HSHELL_FLASH`), respetando las preferencias de movimiento reducido de Windows.
 - Incorporado conmutador de concentración / «No molestar» en la barra superior para silenciar avisos manteniendo las insignias en el dock.
-- Incorporada interfaz local por línea de comandos e IPC: `muelle notify --title <TÍTULO> --body <CUERPO> [--app <APP>] [--icon <RUTA>] [--duration <SEGS>]` mediante `WM_COPYDATA` ligero y sin sondeos.
+- Incorporada interfaz local por línea de comandos e IPC: `windocker notify --title <TÍTULO> --body <CUERPO> [--app <APP>] [--icon <RUTA>] [--duration <SEGS>]` mediante `WM_COPYDATA` ligero y sin sondeos.
 - Nueva sección Ajustes → Notificaciones con opciones de banners, posición, duración, insignias, rebote de atención y No molestar.
 - Las previsualizaciones al pasar el cursor sobre los iconos del dock ahora muestran
   un botón de cerrar («✕») en la esquina superior izquierda al posarse sobre ellas,
@@ -2682,7 +2682,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   (activado por defecto).
 - Incorporados símbolos estilo macOS en los botones de semáforo de la ventana de Ajustes (cerrar ✕, minimizar − y ampliar con triángulos opuestos en diagonal), mostrados con suavidad al posar el cursor.
 - Las alertas en banners ahora se activan automáticamente cuando las aplicaciones de escritorio (como WhatsApp, Slack, Telegram o Discord) solicitan atención en segundo plano, mostrando banners de cristal estilo macOS que se activan al hacer clic.
-- Supresión de los avisos rectangulares nativos de Windows mientras Muelle está en ejecución, restaurando el ajuste de Windows al salir.
+- Supresión de los avisos rectangulares nativos de Windows mientras Windocker está en ejecución, restaurando el ajuste de Windows al salir.
 
 ## [0.1.18]
 
@@ -2706,7 +2706,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   options and sliders have fewer icons, and the GitHub star is filled yellow.
 - Settings now illustrate Dock placement, island styles and Genie speeds, with
   native keyboard-selectable options, clearer icons and shorter descriptions.
-  A permanent sidebar link opens Muelle on GitHub to explore and star the project.
+  A permanent sidebar link opens Windocker on GitHub to explore and star the project.
 - Settings → Dock → Position on screen: Left, Bottom or Right, as on macOS.
   Bottom stays the default. On a side the dock runs top to bottom below the
   menu bar, icons grow and show their names inward, menus, groups and window
@@ -2719,7 +2719,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   Test-certificate trust is temporary and restricted to GitHub-hosted runners.
 - Settings → Menu bar → Show what's playing (issue #28). The music half of
   the island could not be turned off; now it can, and with AI usage off too
-  the menu bar shows no island at all. Off, Muelle also stops following media
+  the menu bar shows no island at all. Off, Windocker also stops following media
   sessions. On by default, as before.
 - Added "End task" beside "Quit" in a running app's context menu, including apps
   inside dock groups (issue #26). Force termination runs outside the UI thread
@@ -2761,7 +2761,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   saved Zen keys are not queried.
 - Fixed a blocking "Ordinal 381 Not Found" system dialog when launching applications
   with Uninstall Tool (`utshellext.dll`) or other third-party shell extensions installed
-  (issue #23). `muelle.exe` now embeds an application manifest declaring a dependency on
+  (issue #23). `windocker.exe` now embeds an application manifest declaring a dependency on
   `Microsoft.Windows.Common-Controls` 6.0.0.0 (along with PerMonitorV2 DPI awareness and
   Windows 10/11 compatibility), enabling shell extensions to resolve modern ComCtl32 exports
   such as `LoadIconWithScaleDown`.
@@ -2794,7 +2794,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   Se quitan iconos de subopciones y sliders; la estrella de GitHub es amarilla.
 - Ajustes incorpora vistas de la posición del Dock, los estilos de isla y la
   velocidad del genio, con selección por teclado, iconos y textos más breves.
-  Un enlace fijo al pie del sidebar abre Muelle en GitHub para conocer y apoyar
+  Un enlace fijo al pie del sidebar abre Windocker en GitHub para conocer y apoyar
   el proyecto con una estrella.
 - Ajustes → Dock → Posición en la pantalla: Izquierda, Abajo o Derecha, como
   en macOS. Abajo sigue siendo la predeterminada. En un lateral el dock va de
@@ -2809,7 +2809,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   de prueba es temporal y se limita a runners alojados de GitHub.
 - Ajustes → Barra superior → Mostrar lo que se reproduce (issue #28). La parte
   de música de la isla no se podía apagar; ahora sí, y si también desactivas el
-  uso de IA la barra superior no muestra ninguna isla. Apagado, Muelle deja
+  uso de IA la barra superior no muestra ninguna isla. Apagado, Windocker deja
   además de seguir las sesiones multimedia. Activado por defecto, como antes.
 - Añadido «Finalizar tarea» junto a «Salir» en el menú de una app abierta, también
   dentro de grupos del dock (issue #26). La finalización forzada se ejecuta fuera
@@ -2845,7 +2845,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   receptor lo sigue borrando al instante.
 - Corregido un diálogo de error bloqueante ("No se encuentra el ordinal 381") al abrir
   aplicaciones con Uninstall Tool (`utshellext.dll`) u otras extensiones del shell de
-  terceros instaladas (issue #23). `muelle.exe` ahora incrusta un manifiesto de aplicación
+  terceros instaladas (issue #23). `windocker.exe` ahora incrusta un manifiesto de aplicación
   que declara la dependencia de `Microsoft.Windows.Common-Controls` 6.0.0.0 (junto con
   reconocimiento DPI PerMonitorV2 y compatibilidad con Windows 10/11), permitiendo a las
   extensiones resolver funciones modernas de ComCtl32 como `LoadIconWithScaleDown`.
@@ -2881,7 +2881,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   future stable releases, with manual retries, native validation, final installer
   checksum checks, duplicate detection and explicit missing-token failures.
 - Added bounded graphics-device recovery and recovery of an existing dock when
-  Muelle is opened again. The watchdog closes the old instance before restarting;
+  Windocker is opened again. The watchdog closes the old instance before restarting;
   a blocked recovery close has an eight-second deadline. Repeated device loss
   within the first minute after recovery stops automatic restarts and restores
   the Windows taskbar. Graphics health reuses the existing watchdog heartbeat.
@@ -2906,7 +2906,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   publicación y las próximas releases estables, con reintentos manuales, validación
   nativa, comprobación del hash final, detección de duplicados y error si falta el token.
 - Añadida recuperación limitada ante pérdida del dispositivo gráfico y al abrir
-  Muelle de nuevo cuando ya existe una instancia. El guardián cierra la anterior
+  Windocker de nuevo cuando ya existe una instancia. El guardián cierra la anterior
   antes de reiniciarla; si el cierre de recuperación se bloquea, tiene un plazo de
   ocho segundos. Un nuevo fallo gráfico durante el primer minuto tras recuperar
   detiene los reinicios automáticos y devuelve la barra de Windows. La revisión
@@ -2942,7 +2942,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   Hardware compatibility still needs validation.
 - The menu bar now follows Windows' Battery percentage setting, showing the
   charge next to the battery icon when enabled. Preference changes apply
-  without restarting Muelle, through registry notifications rather than polling.
+  without restarting Windocker, through registry notifications rather than polling.
 - Fixed icons remaining over the desktop after dragging an app out of a dock
   group. Drag tracking now recovers missed pointer messages without taking
   focus, stops on release or Escape, and rejects late clicks after cancellation.
@@ -2950,7 +2950,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   horizontally. Recovered or collapsed groups no longer duplicate pinned apps
   in recent apps.
 - Fixed (issue #15): the Recycle Bin could keep its full icon after being
-  emptied, even after restarting Muelle. Right after a change, Explorer may
+  emptied, even after restarting Windocker. Right after a change, Explorer may
   still draw the previous state, and that icon was cached for the day under
   the other state. The empty and full icons now come from where Windows names
   them (`DefaultIcon`, including an icon you chose in Desktop icon settings),
@@ -2971,7 +2971,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   La compatibilidad con hardware real queda pendiente de validar.
 - La barra superior respeta la opción Porcentaje de batería de Windows y
   muestra la carga junto al icono cuando está activada. Los cambios se aplican
-  sin reiniciar Muelle, mediante notificaciones del registro, sin sondeo.
+  sin reiniciar Windocker, mediante notificaciones del registro, sin sondeo.
 - Corregido el icono que quedaba flotando sobre el escritorio al sacar una app
   de un grupo del dock. El arrastre recupera mensajes del puntero perdidos sin
   tomar el foco, termina al soltar o pulsar Escape y descarta clics tardíos tras
@@ -2979,7 +2979,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Agrupar requiere soltar sobre el icono también en vertical. Recuperar o
   reducir un grupo ya no duplica apps fijadas en las apps recientes.
 - Corregido (issue #15): la Papelera podía seguir con el icono de llena tras
-  vaciarla, incluso al reiniciar Muelle. Justo después de un cambio, Explorer
+  vaciarla, incluso al reiniciar Windocker. Justo después de un cambio, Explorer
   puede dibujar aún el estado anterior, y ese icono se guardaba en caché todo
   el día bajo el otro estado. Los iconos de vacía y llena se leen ahora de
   donde Windows los define (`DefaultIcon`, incluido un icono elegido en la
@@ -3006,7 +3006,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   open the folder, change it or remove it.
 - French: the dock, Settings and the installer are now also in French. Choose
   it in Settings → System, or leave Automatic to follow Windows. A language
-  Muelle does not know in the settings file now reads as Automatic instead of
+  Windocker does not know in the settings file now reads as Automatic instead of
   making the file invalid.
 - Mascot showcase: the website now previews the crab's reactions to AI limits,
   charging and energy saver, and the hero crab moves between the Notes window
@@ -3039,7 +3039,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   abrir la carpeta, cambiarla o quitarla.
 - Francés: el dock, Ajustes y el instalador también están en francés.
   Elígelo en Ajustes → Sistema, o deja Automático para seguir a Windows. Un
-  idioma que Muelle no conoce en el archivo de ajustes ahora se lee como
+  idioma que Windocker no conoce en el archivo de ajustes ahora se lee como
   Automático en lugar de invalidar el archivo.
 - Vista previa de la mascota: la web muestra las reacciones del cangrejo ante
   los límites de IA, la carga y el ahorro de energía; además, en la portada se
@@ -3064,7 +3064,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Automatic startup retries up to three times after a failed launch. Existing
   enabled tasks receive the recovery policy without enabling disabled tasks or
   changing the installation they launch. Settings checks the real registration.
-- If Explorer has not created its taskbar yet, Muelle retries taking it over
+- If Explorer has not created its taskbar yet, Windocker retries taking it over
   without blocking the interface or saving a false original taskbar setting.
 - Startup failures before graphics initialization are now recorded in the log.
 - Dock window previews keep their positions when switching or minimizing
@@ -3081,7 +3081,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - El inicio automático reintenta hasta tres veces si falla el arranque. Las
   tareas activadas reciben esta recuperación sin reactivar tareas deshabilitadas
   ni cambiar la instalación que ejecutan. Ajustes consulta el registro real.
-- Si Explorer todavía no ha creado su barra, Muelle vuelve a intentar ocultarla
+- Si Explorer todavía no ha creado su barra, Windocker vuelve a intentar ocultarla
   sin bloquear la interfaz ni guardar un estado original incorrecto.
 - El registro también recoge fallos anteriores a la inicialización gráfica.
 
@@ -3096,7 +3096,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - The menu bar's keyboard indicator opens a themed layout menu with the
   current keyboard marked and a link to Windows language settings. Changes
   are requested for the original typing window instead of simulating Win+Space.
-- Changing Muelle's language refreshes menu bar text even when its data has
+- Changing Windocker's language refreshes menu bar text even when its data has
   not changed. Menu bar controls retain the standard arrow cursor.
 - Menus return focus after a selection without overriding another app the
   user switched to while dismissing them. Auto-hide keeps the menu bar open
@@ -3125,10 +3125,10 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### Español
 
-- El indicador de teclado de la barra abre un menú con el estilo de Muelle,
+- El indicador de teclado de la barra abre un menú con el estilo de Windocker,
   marca el teclado activo y permite abrir los ajustes de idioma de Windows.
   El cambio se solicita a la ventana donde se escribía, sin simular Win+Espacio.
-- Cambiar el idioma de Muelle actualiza los textos de la barra aunque no
+- Cambiar el idioma de Windocker actualiza los textos de la barra aunque no
   cambien sus datos. Los controles de la barra mantienen el cursor de flecha.
 - Los menús devuelven el foco tras una selección sin imponerse a otra app
   elegida al cerrarlos. La barra permanece visible mientras se usa su
@@ -3164,14 +3164,14 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Unplugging the charger now plays a short mascot reaction above the dock,
   including when unplugging also enables energy saver. It replaces an ongoing
   charging reaction and temporarily reveals an auto-hidden dock.
-- The first interactive installation opens Muelle Settings when it completes.
+- The first interactive installation opens Windocker Settings when it completes.
 
 ### Español
 
 - Al desconectar el cargador, la mascota también aparece sobre el dock,
   incluso si se activa el ahorro de energía a la vez. Sustituye la reacción
   de carga si todavía está en curso y muestra temporalmente el dock oculto.
-- La primera instalación interactiva abre Ajustes de Muelle al terminar.
+- La primera instalación interactiva abre Ajustes de Windocker al terminar.
 
 ## [0.1.11]
 
@@ -3197,7 +3197,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Energy-saver notifications now update the dock and menu bar directly from
   the state sent by Windows. Standard and high-savings modes both disable
   glass, and turning the saver off restores the transparency preference.
-- Muelle uses an interactive logon task to avoid Windows' discretionary delay
+- Windocker uses an interactive logon task to avoid Windows' discretionary delay
   of `Run` entries. Windows still controls when the process can start.
   Registration uses the Task Scheduler API with normal priority, battery
   support and a `Run` fallback. Enabled registrations migrate only for the
@@ -3211,7 +3211,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   Search or the text input host), and the dock took it for a full-screen app.
   Hidden and cloaked windows no longer count as full screen.
 - Diagnostics are written off the UI thread through a bounded queue.
-  `%LOCALAPPDATA%\Muelle\muelle.log` and its rotated backup each hold up to
+  `%LOCALAPPDATA%\Windocker\windocker.log` and its rotated backup each hold up to
   256 KB. The log records errors, full-screen transitions and initialization
   time measured from entering the dock initialization routine.
 
@@ -3240,7 +3240,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   superior con el estado enviado por Windows. Tanto el modo estándar como
   el ahorro máximo desactivan el cristal. Al desactivarlos, se recupera la
   preferencia de transparencia del sistema.
-- Muelle usa una tarea de inicio de sesión interactiva para evitar el retraso
+- Windocker usa una tarea de inicio de sesión interactiva para evitar el retraso
   que Windows puede aplicar a las entradas `Run`. Windows sigue decidiendo
   cuándo puede arrancar el proceso. La tarea se registra con la API del
   Programador, prioridad normal, soporte para batería y respaldo mediante
@@ -3255,7 +3255,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   pantalla (Inicio, Búsqueda o el host de entrada de texto), y el dock la
   tomaba por una app a pantalla completa. Las ventanas ocultas ya no cuentan.
 - El registro de diagnóstico se escribe fuera del hilo de la interfaz mediante
-  una cola acotada. `%LOCALAPPDATA%\Muelle\muelle.log` y su copia anterior
+  una cola acotada. `%LOCALAPPDATA%\Windocker\windocker.log` y su copia anterior
   ocupan hasta 256 KB cada uno. Guarda errores, cambios de pantalla completa
   y el tiempo medido desde que comienza la inicialización del dock.
 
@@ -3282,7 +3282,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   as `wscript.exe "script.vbs"`, a browser profile or a web app, opened the
   program alone. They now open through their shortcut, exactly as from
   Explorer or the taskbar, and show the shortcut's name and icon. A shortcut
-  dropped on the dock is kept in `%APPDATA%\Muelle\Pins`, so the pin survives
+  dropped on the dock is kept in `%APPDATA%\Windocker\Pins`, so the pin survives
   deleting the original; shortcuts to scripts or documents can be pinned too.
 - Dragging a file over the dock reads a dropped shortcut once, not on every
   mouse move.
@@ -3311,7 +3311,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   app web, abrían solo el programa. Ahora se abren a través de su acceso
   directo, igual que desde el Explorador o la barra de tareas, y muestran su
   nombre e icono. Un acceso directo soltado en el dock se guarda en
-  `%APPDATA%\Muelle\Pins`, así que la app fijada sigue funcionando aunque se
+  `%APPDATA%\Windocker\Pins`, así que la app fijada sigue funcionando aunque se
   borre el original; también se pueden fijar accesos a scripts o documentos.
 - Al arrastrar un archivo sobre el dock, un acceso directo se lee una sola vez,
   no en cada movimiento del ratón.
@@ -3326,18 +3326,18 @@ copia la sección de la versión que se publica a la release de GitHub.
   Windows then places it behind the active window.
 - GitHub Copilot usage was removed from the menu bar island. Its sign-in is
   only stored encrypted, and decrypting another app's secrets is what made
-  antivirus programs flag Muelle; Muelle no longer reads the Windows
+  antivirus programs flag Windocker; Windocker no longer reads the Windows
   Credential Manager either.
-- Fixed: some antivirus programs flagged Muelle 0.1.6–0.1.8 as a trojan and
+- Fixed: some antivirus programs flagged Windocker 0.1.6–0.1.8 as a trojan and
   deleted it, often right after updating. Two things looked like malware: to
-  show GitHub Copilot and Cursor usage, Muelle decrypted VS Code's stored
+  show GitHub Copilot and Cursor usage, Windocker decrypted VS Code's stored
   secrets and read Cursor's database (what password stealers do), and since
   0.1.7 it set itself up to start with Windows by running `schtasks.exe`
-  hidden. Muelle no longer does either: it starts from the usual `Run`
+  hidden. Windocker no longer does either: it starts from the usual `Run`
   registry entry (an existing startup task is moved there once), Copilot
   usage comes only from the Copilot CLI sign-in or `GH_TOKEN`/`GITHUB_TOKEN`,
   and Cursor usage was removed. The dock is also 28% smaller.
-- Fixed: after choosing an item in the dock's menu (Muelle Settings, for
+- Fixed: after choosing an item in the dock's menu (Windocker Settings, for
   one), the dock could stay magnified and stop reacting to the pointer.
 - Alt+Tab: the hidden dock shows only for Alt+Tab, no longer for Task View,
   whose virtual desktops it covered at the bottom of the screen; and it no
@@ -3345,9 +3345,9 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Alt+Tab: moving the mouse or clicking an empty spot no longer stops the
   dock's magnifier from following the selection, and closing a window from
   the switcher keeps it on the right app. Only the arrow keys, which move the
-  selection in ways Muelle cannot see, make it step aside.
+  selection in ways Windocker cannot see, make it step aside.
 - Automatic updates: once a day, a couple of minutes after you turn on the
-  computer (or every 24 hours if it stays on), Muelle installs new versions by
+  computer (or every 24 hours if it stays on), Windocker installs new versions by
   itself; the dock restarts in a moment. Never while an app is full screen. It can be turned off in Settings → System → "Install
   updates automatically". The dock itself still never uses the network.
 - Windows 10: the menu bar no longer shows a Widgets button, which Windows
@@ -3364,29 +3364,29 @@ copia la sección de la versión que se publica a la release de GitHub.
   antes el foco, y Windows la coloca entonces detrás de la ventana activa.
 - Se quitó el uso de GitHub Copilot de la isla de la barra superior. Su sesión
   solo se guarda cifrada, y descifrar los secretos de otra app es lo que hacía
-  que los antivirus marcaran Muelle; Muelle tampoco lee ya el Administrador de
+  que los antivirus marcaran Windocker; Windocker tampoco lee ya el Administrador de
   credenciales de Windows.
-- Corregido: algunos antivirus marcaban Muelle 0.1.6–0.1.8 como troyano y lo
+- Corregido: algunos antivirus marcaban Windocker 0.1.6–0.1.8 como troyano y lo
   borraban, a menudo justo al actualizar. Dos cosas parecían malware: para
-  mostrar el uso de GitHub Copilot y Cursor, Muelle descifraba los secretos
+  mostrar el uso de GitHub Copilot y Cursor, Windocker descifraba los secretos
   guardados de VS Code y leía la base de datos de Cursor (lo que hacen los
   ladrones de contraseñas), y desde la 0.1.7 se configuraba para iniciar con
-  Windows ejecutando `schtasks.exe` oculto. Muelle ya no hace ninguna de las
+  Windows ejecutando `schtasks.exe` oculto. Windocker ya no hace ninguna de las
   dos: arranca desde la entrada habitual `Run` del registro (una tarea de
   inicio existente se traslada ahí una vez), el uso de Copilot sale solo de la
   sesión de Copilot CLI o de `GH_TOKEN`/`GITHUB_TOKEN`, y se quitó el uso de
   Cursor. Además, el dock ocupa un 28 % menos.
 - Corregido: tras elegir una opción del menú del dock (por ejemplo, Ajustes
-  de Muelle), el dock podía quedarse ampliado y dejar de responder al puntero.
+  de Windocker), el dock podía quedarse ampliado y dejar de responder al puntero.
 - Alt+Tab: el dock oculto aparece solo con Alt+Tab, ya no con la Vista de
   tareas, cuyos escritorios virtuales tapaba abajo; y ya no parpadea un
   momento después de cancelar Alt+Tab con Esc.
 - Alt+Tab: mover el ratón o hacer clic en un hueco ya no impide que la lupa
   del dock siga la selección, y cerrar una ventana desde el selector la
   mantiene en la app correcta. Solo las flechas, que mueven la selección de
-  formas que Muelle no ve, hacen que se aparte.
+  formas que Windocker no ve, hacen que se aparte.
 - Actualizaciones automáticas: una vez al día, un par de minutos después de
-  encender el ordenador (o cada 24 horas si sigue encendido), Muelle instala
+  encender el ordenador (o cada 24 horas si sigue encendido), Windocker instala
   las versiones nuevas por sí solo; el dock se reinicia en un momento. Nunca
   con una app a pantalla completa. Se puede desactivar en Ajustes →
   Sistema → «Instalar actualizaciones automáticamente». El dock en sí sigue
@@ -3493,9 +3493,9 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
-- Faster startup: Muelle now uses a Windows sign-in task instead of the Run
+- Faster startup: Windocker now uses a Windows sign-in task instead of the Run
   key, and keeps the taskbar hidden when Windows shuts down or restarts.
-- Taskbar pins stay in sync with the dock, including changes made while Muelle
+- Taskbar pins stay in sync with the dock, including changes made while Windocker
   is closed. Imported pins keep their order and include Store apps; removed
   apps no longer remain as broken dock icons.
 - The dock menu can import apps pinned to the Windows taskbar. Unchecking
@@ -3511,11 +3511,11 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### Español
 
-- Inicio más rápido: Muelle ahora usa una tarea de Windows al iniciar sesión
+- Inicio más rápido: Windocker ahora usa una tarea de Windows al iniciar sesión
   en lugar de la clave Run y mantiene oculta la barra de tareas al apagar o
   reiniciar Windows.
 - Las apps fijadas en la barra de tareas se sincronizan con el dock, incluso
-  si el cambio ocurre mientras Muelle está cerrado. Las apps importadas
+  si el cambio ocurre mientras Windocker está cerrado. Las apps importadas
   conservan su orden e incluyen las de la Store; las desinstaladas ya no quedan
   como iconos rotos.
 - El menú del dock permite importar las apps fijadas en la barra de tareas.
@@ -3547,7 +3547,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   thumbnails on the right side of the dock remain available as an option.
 - The active-app click option was removed: clicking the app in front minimizes
   it, as on the Windows taskbar.
-- The dock's Muelle icon is sharper, and the Start button uses the Windows
+- The dock's Windocker icon is sharper, and the Start button uses the Windows
   logo.
 - Settings can turn off automatic update checks. The website adds privacy and
   code-signing policy pages.
@@ -3569,7 +3569,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   dock. Las miniaturas en vivo a la derecha siguen disponibles como opción.
 - Se quitó la opción de clic en la app activa: al hacer clic en la app que está
   delante, se minimiza, como en la barra de Windows.
-- El icono de Muelle se ve más nítido en el dock y el botón Inicio usa el logo
+- El icono de Windocker se ve más nítido en el dock y el botón Inicio usa el logo
   de Windows.
 - Ajustes permite desactivar la búsqueda automática de actualizaciones. La web
   incorpora páginas de privacidad y firma de código.

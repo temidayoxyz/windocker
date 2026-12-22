@@ -1,4 +1,4 @@
-// Crafter Station 3D camera, anti-halo DoF, specular sheen, rack focus, and deterministic easing primitives.
+// Temidayoxyz 3D camera, anti-halo DoF, specular sheen, rack focus, and deterministic easing primitives.
 if (window.CAPTURE?.root) {
   if (CAPTURE.root.htmlClass) document.documentElement.className = CAPTURE.root.htmlClass;
   if (CAPTURE.root.theme) document.documentElement.dataset.theme = CAPTURE.root.theme;

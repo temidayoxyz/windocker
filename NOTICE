@@ -1,0 +1,24 @@
+Windocker
+Copyright (c) 2026 Windocker contributors
+
+Upstream attribution
+--------------------
+
+Windocker is a rebrand of Muelle, a lightweight macOS-inspired dock for
+Windows by the Muelle contributors:
+
+    Muelle
+    https://github.com/crafter-station/Muelle
+    Copyright (c) 2026 Muelle contributors
+    Licensed under the MIT License (see LICENSE)
+
+The rebrand baseline is upstream commit 1c091aa ("Add download page and guide
+for making Windows 11 look like macOS", v0.1.48).
+
+Only the product identity changed: the name, icon, crate and package names,
+configuration namespace and Windows-facing identifiers. The application's
+features, user interface, behaviour, architecture and implementation are the
+upstream project's.
+
+The Windocker name and icon identify this distribution. They do not remove or
+replace the upstream copyright notice, which is preserved in LICENSE.

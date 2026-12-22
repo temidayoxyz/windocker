@@ -1,10 +1,10 @@
 <div align="center">
 
-<img width="50%" height="617" alt="Muelle" src="https://github.com/user-attachments/assets/f35f4e8a-b0e3-404a-9f08-52dc8670ccde" />
+<img width="50%" height="617" alt="Windocker" src="assets/brand/windocker-hero.png" />
 
 ### Ein schlankes, von macOS inspiriertes Dock für Windows 10 und 11
 
-  Muelle ersetzt die Windows-Taskleiste durch ein anpassbares Dock und eine
+  Windocker ersetzt die Windows-Taskleiste durch ein anpassbares Dock und eine
   optionale Menüleiste im macOS-Stil.
 
   [English](README.md) · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md) · **Deutsch**
@@ -108,7 +108,7 @@
   Code, Codex, OpenCode Go, Z.ai GLM Coding Plan, Gemini CLI und Antigravity.
   Z.ai zeigt das 5-Stunden- und das Wochenlimit; für Gemini Pro und Flash
   werden die Kontingente getrennt angezeigt, sofern verfügbar.
-  Claude verwendet die Code-Anmeldung; alternativ kann Muelle lokale
+  Claude verwendet die Code-Anmeldung; alternativ kann Windocker lokale
   Desktop-Daten nutzen, wenn Konto und Organisation überprüfbar sind und
   das gespeicherte Kontingent höchstens 20 Minuten alt ist. Eine reine
   Web-Anmeldung wird nicht gelesen.
@@ -120,24 +120,24 @@
 
 Der Genie-Effekt ist **standardmäßig aktiviert** und lässt sich unter
 Einstellungen → Fenster deaktivieren. Solange er aktiviert ist, deaktiviert
-Muelle vorübergehend die Windows-Fensterübergänge für überwachte Fenster,
+Windocker vorübergehend die Windows-Fensterübergänge für überwachte Fenster,
 damit die Minimierungsanimation ausgeführt werden kann. Beim Beenden stellt
-Muelle die Übergänge wieder her.
+Windocker die Übergänge wieder her.
 
 ## Installation
 
-**[Muelle-Setup.exe herunterladen](https://github.com/crafter-station/Muelle/releases/latest/download/Muelle-Setup.exe)**
+**[Windocker-Setup.exe herunterladen](https://github.com/temidayoxyz/windocker/releases/latest/download/Windocker-Setup.exe)**
 (Windows 10 ab Version 1903 oder Windows 11; 64-Bit) oder eine Version aus den
-[Releases](https://github.com/crafter-station/Muelle/releases) wählen.
+[Releases](https://github.com/temidayoxyz/windocker/releases) wählen.
 
-1. Starte `Muelle-Setup.exe`. Die Installation erfolgt nur für dein
+1. Starte `Windocker-Setup.exe`. Die Installation erfolgt nur für dein
    Benutzerkonto: ohne Administratorrechte, ohne Assistenten und in etwa
    zwei Sekunden.
-2. Muelle ist neu, deshalb erkennt Windows SmartScreen die Anwendung
+2. Windocker ist neu, deshalb erkennt Windows SmartScreen die Anwendung
    möglicherweise noch nicht und zeigt eine Schutzmeldung an. Wähle **Weitere Informationen →
    Trotzdem ausführen**. Beachte die
-   [Richtlinie zur Codesignatur](https://muelle.crafter.run/code-signing-policy).
-3. Öffne **Muelle** über das Startmenü und wähle dann **Dock**, um das
+   [Richtlinie zur Codesignatur](https://github.com/temidayoxyz/windocker/blob/main/CODE-SIGNING.md).
+3. Öffne **Windocker** über das Startmenü und wähle dann **Dock**, um das
    Dock und die obere Menüleiste anzupassen.
 
 ## Unter Windows ausprobieren
@@ -145,7 +145,7 @@ Muelle die Übergänge wieder her.
 ### Voraussetzungen
 
 - Windows 10 ab Version 1903 oder Windows 11. Unter Windows 10 verwendet
-  Muelle die systemeigene Hintergrundunschärfe, wenn die Transparenzeffekte
+  Windocker die systemeigene Hintergrundunschärfe, wenn die Transparenzeffekte
   von Windows aktiviert sind; andernfalls werden deckende Flächen verwendet.
 - Rust mit der MSVC-Toolchain und Visual Studio C++ Build Tools
 - Node.js und pnpm
@@ -155,15 +155,15 @@ Muelle die Übergänge wieder her.
 Im Stammverzeichnis des Repositorys:
 
 ```powershell
-cargo run -p muelle
+cargo run -p windocker
 ```
 
 Das Dock blendet die Taskleiste aus, solange es läuft. Drücke **Strg+C** im
-Terminal, um es zu beenden; Muelle sollte die Taskleiste automatisch
+Terminal, um es zu beenden; Windocker sollte die Taskleiste automatisch
 wiederherstellen. Falls du die Taskleiste manuell wiederherstellen musst:
 
 ```powershell
-cargo run -p muelle -- --restore
+cargo run -p windocker -- --restore
 ```
 
 ### Einstellungen starten
@@ -205,35 +205,35 @@ pnpm build
 |---|---|
 | `apps/dock` | Natives Windows-Dock |
 | `apps/settings` | Tauri-Einstellungs-App für den Desktop |
-| `crates/muelle-core` | Plattformunabhängige Layout- und Animationslogik |
-| `crates/muelle-shell` | Windows-Shell-Integration |
-| `crates/muelle-config` | Gemeinsame Einstellungen und Speicherung |
-| `crates/muelle-search` | Suchfenster, vom Dock als eigener Prozess gestartet |
-| `muelle` | Astro-Website |
+| `crates/windocker-core` | Plattformunabhängige Layout- und Animationslogik |
+| `crates/windocker-shell` | Windows-Shell-Integration |
+| `crates/windocker-config` | Gemeinsame Einstellungen und Speicherung |
+| `crates/windocker-search` | Suchfenster, vom Dock als eigener Prozess gestartet |
+| `windocker` | Astro-Website |
 
 ## Datenschutz
 
-Muelle sammelt keine Daten, verwendet keine Telemetrie und sendet nichts
+Windocker sammelt keine Daten, verwendet keine Telemetrie und sendet nichts
 an das Projekt. Netzwerkfunktionen sind optional:
 
-- **Updates:** Beim Öffnen der Einstellungen fragt Muelle GitHub Releases
+- **Updates:** Beim Öffnen der Einstellungen fragt Windocker GitHub Releases
   nach einer neueren Version. Einmal täglich, einige Minuten nach dem
-  Einschalten deines Computers, prüft Muelle außerdem im Hintergrund auf
+  Einschalten deines Computers, prüft Windocker außerdem im Hintergrund auf
   Updates und installiert gefundene Versionen. Deaktiviere die Installation
   unter Einstellungen → System → *Automatisch installieren* oder die
   gesamte Update-Prüfung mit *Automatisch prüfen*.
 - **KI-Anbieternutzung:** Solange ein unterstützter Client läuft, liest
-  Muelle dessen bestehende lokale Anmeldung und fragt den Anbieter alle
+  Windocker dessen bestehende lokale Anmeldung und fragt den Anbieter alle
   fünf Minuten bei sichtbarer Anzeige oder beim Klick auf Aktualisieren
   nach verfügbaren Tariflimits. Für Gemini CLI und Antigravity werden
   Gemini-Pro- und Flash-Kontingente getrennt angezeigt, sofern verfügbar.
   Antigravity wird über seinen lokalen Dienst abgefragt. Anmeldedaten bleiben
-  im Arbeitsspeicher und werden von Muelle niemals gespeichert.
+  im Arbeitsspeicher und werden von Windocker niemals gespeichert.
   Die optionale Ausweichlösung für Claude Desktop liest ausschließlich
   lokale Kontometadaten und gespeicherte Kontingentwerte. Sie entschlüsselt
   keine Desktop-Anmeldedaten und erzeugt keine zusätzlichen HTTP-Anfragen.
   Fehlende, mehrdeutige oder abgelaufene Werte werden nicht angezeigt.
-  Für Z.ai Coding Plan liest Muelle den Schlüssel aus der lokalen
+  Für Z.ai Coding Plan liest Windocker den Schlüssel aus der lokalen
   `auth.json` von OpenCode oder aus `ZAI_API_KEY` / `ZHIPU_API_KEY` und
   sendet ihn an den Kontingentdienst von Z.ai. Die Abfragen lassen sich
   unter Einstellungen → Menüleiste → KI-Nutzung deaktivieren.
@@ -257,8 +257,8 @@ Automatische Ortsnamen: [BigDataCloud](https://www.bigdatacloud.com/docs/free-ap
 Die Suche findet auf deinem PC statt: Deine Eingaben werden nirgendwohin
 gesendet. Erst wenn du ein Websuchergebnis auswählst, öffnet sich dein Browser.
 Was du aus der Suche öffnest, wird in
-`%APPDATA%\Muelle\search-history.tsv` gespeichert, um es weiter oben
+`%APPDATA%\Windocker\search-history.tsv` gespeichert, um es weiter oben
 anzuzeigen. Dies lässt sich unter Einstellungen → Suche deaktivieren oder
 löschen.
 
-Details: [muelle.crafter.run/privacy](https://muelle.crafter.run/privacy).
+Details: [github.com/temidayoxyz/windocker](https://github.com/temidayoxyz/windocker).

@@ -1,11 +1,11 @@
-# Muelle for Linux — Development Plan
+# Windocker for Linux — Development Plan
 
 | | |
 |---|---|
-| **Document** | Plan for porting Muelle (the macOS-style dock and menu bar) to Linux |
+| **Document** | Plan for porting Windocker (the macOS-style dock and menu bar) to Linux |
 | **Owner** | Ismail |
 | **Plan date** | 2026-12-15 |
-| **Base version** | Muelle 0.1.40 (Windows), workspace at commit `26c90aa` |
+| **Base version** | Windocker 0.1.40 (Windows), workspace at commit `26c90aa` |
 | **Status** | Draft 1: a starting point for discussion |
 | **Companion document** | `plan.md` (Windows development plan, in Spanish, not versioned) |
 
@@ -37,7 +37,7 @@ A few points are marked **Strongly recommended**. They protect users and the Win
 
 ## 1. Summary
 
-Muelle today is a Rust workspace of about 117,000 lines that replaces the Windows taskbar. It contains:
+Windocker today is a Rust workspace of about 117,000 lines that replaces the Windows taskbar. It contains:
 - a dock that is always running, about 16 MB of private memory and 0 % CPU at rest;
 - an optional top menu bar;
 - a search window and Launchpad;
@@ -69,15 +69,15 @@ It rewrites the platform layer: windows, rendering, app tracking, launching, sys
 
 ### 2.1 Goals
 
-1. A dock on Linux that feels like Muelle on Windows: magnification, springs, glass, labels, bounce, indicators, pins, groups, folders, auto-hide and multi-monitor.
+1. A dock on Linux that feels like Windocker on Windows: magnification, springs, glass, labels, bounce, indicators, pins, groups, folders, auto-hide and multi-monitor.
 2. The same resource discipline as Windows: 0 % CPU and no wake-ups at rest, a small memory footprint, and no GPU context in the always-running process.
 3. One codebase: the shared logic and the Settings front end are used by both platforms. The Windows release is never slowed down or broken by the Linux work.
-4. Reversible always: quitting, crashing or uninstalling Muelle leaves the desktop as the user had it.
+4. Reversible always: quitting, crashing or uninstalling Windocker leaves the desktop as the user had it.
 5. Native citizenship: follow the freedesktop specifications (desktop entries, icon themes, Trash, autostart, XDG directories) and the Wayland security model instead of working around them.
 
 ### 2.2 Non-goals (for now)
 
-- Replacing a whole desktop environment. Muelle is a dock and a menu bar inside the user's desktop, not a shell.
+- Replacing a whole desktop environment. Windocker is a dock and a menu bar inside the user's desktop, not a shell.
 - Patching compositors, injecting code into other processes, or requiring root at runtime.
 - Supporting every compositor on day one (see the tiers in section 4).
 - A Flatpak or Snap of the dock (see section 13.2).
@@ -89,7 +89,7 @@ It rewrites the platform layer: windows, rendering, app tracking, launching, sys
 |---|---|
 | One-step install, no admin | A package from the distribution's tools, or an AppImage for the user. Root only for the package manager itself, never at runtime. |
 | Default behavior like macOS | Unchanged. |
-| Always reversible | No persistent change to the user's desktop configuration without a backup and an automatic restore. Prefer changes that vanish on their own when Muelle is not running (section 14). |
+| Always reversible | No persistent change to the user's desktop configuration without a backup and an automatic restore. Prefer changes that vanish on their own when Windocker is not running (section 14). |
 | 0 % CPU at rest, no polling | Everything is a file descriptor in one event loop. There are no periodic timers except those the Windows plan already allows (the clock, once per minute; quota refresh, at most every 5 min). |
 | Don't touch the system | Only public Wayland protocols, D-Bus APIs and freedesktop files. Privileged compositor interfaces only through their documented opt-in. |
 
@@ -99,7 +99,7 @@ It rewrites the platform layer: windows, rendering, app tracking, launching, sys
 
 ### 3.1 Facts
 
-| Fact | Consequence for Muelle |
+| Fact | Consequence for Windocker |
 |---|---|
 | GNOME 50 (March 2026) removed the X11 session. Plasma 6.7 was the last Plasma with an X11 session, and Plasma 6.8 is Wayland-only. X11 *apps* still run through XWayland. | Wayland is the platform. An X11 backend would serve only Xfce, Cinnamon and MATE users and long-term-support distributions. |
 | On Wayland a normal app cannot position its window, stay above others, reserve screen space, list other apps' windows, read the global pointer position or grab global shortcuts. | A dock needs protocols that compositors offer specifically to shell components: `wlr-layer-shell`, and foreign-toplevel or KDE window management. Without them, a dock is impossible as a plain client. |
@@ -112,7 +112,7 @@ It rewrites the platform layer: windows, rendering, app tracking, launching, sys
 
 ### 3.2 What this means
 
-- **Muelle on Linux is a "shell component".** It must be installed system-wide or per user with a proper desktop file and a stable executable. It must talk to the compositor through shell protocols, and it must accept that some features exist only on some desktops.
+- **Windocker on Linux is a "shell component".** It must be installed system-wide or per user with a proper desktop file and a stable executable. It must talk to the compositor through shell protocols, and it must accept that some features exist only on some desktops.
 - **Feature availability is per session.** The dock detects the protocols and D-Bus services at startup, publishes a *capability set*, and Settings shows only what works (section 7.6).
 
 ---
@@ -131,7 +131,7 @@ It rewrites the platform layer: windows, rendering, app tracking, launching, sys
 ### 4.2 Why KDE Plasma first (recommended, Open to change)
 
 1. **Protocol completeness:** layer-shell, full window management, the standard blur, live previews through its screencast interface, and a native minimize animation driven by the dock icon's geometry (`set_minimized_geometry`).
-2. **Audience:** KDE is the default on the distributions that grew most in 2025–2026 (CachyOS, Fedora KDE Edition, Nobara, Bazzite, SteamOS desktop mode, Kubuntu). Gamers and former Windows users are a natural audience for Muelle.
+2. **Audience:** KDE is the default on the distributions that grew most in 2025–2026 (CachyOS, Fedora KDE Edition, Nobara, Bazzite, SteamOS desktop mode, Kubuntu). Gamers and former Windows users are a natural audience for Windocker.
 3. **No extension treadmill:** unlike GNOME, a KDE integration does not break with every release.
 4. **Restore story:** the Plasma panel can be configured through the documented PlasmaShell scripting API, so the "hide the system taskbar and always give it back" promise can be kept (section 14.1).
 
@@ -143,7 +143,7 @@ GNOME is the largest Linux desktop (Ubuntu, Fedora Workstation, Debian), so it m
 
 | Option | Description | Cost / risk |
 |---|---|---|
-| **A. Companion extension "adopts" the Muelle window (recommended to evaluate first)** | Muelle runs as a normal Wayland toplevel. A small GNOME Shell extension (GJS):<br>- identifies the window by app id;<br>- positions it, keeps it above other windows and on all workspaces, and reserves screen space (struts);<br>- applies blur;<br>- exposes window list, activation and minimize geometry over D-Bus;<br>- optionally hides Ubuntu Dock or Dash to Dock while active. | A small extension, and the dock code is shared. It needs an extension update for each GNOME release and review on extensions.gnome.org. A precedent exists: other third-party docks already ship a companion extension. |
+| **A. Companion extension "adopts" the Windocker window (recommended to evaluate first)** | Windocker runs as a normal Wayland toplevel. A small GNOME Shell extension (GJS):<br>- identifies the window by app id;<br>- positions it, keeps it above other windows and on all workspaces, and reserves screen space (struts);<br>- applies blur;<br>- exposes window list, activation and minimize geometry over D-Bus;<br>- optionally hides Ubuntu Dock or Dash to Dock while active. | A small extension, and the dock code is shared. It needs an extension update for each GNOME release and review on extensions.gnome.org. A precedent exists: other third-party docks already ship a companion extension. |
 | B. Re-implement the dock inside GNOME Shell (GJS/St) | A full extension like Dash to Dock. | The dock is duplicated in another language. Rejected unless A fails. |
 | C. Run the dock under XWayland as an X11 "dock" window | `_NET_WM_WINDOW_TYPE_DOCK` plus struts. | **Verify** how Mutter treats X11 dock windows in a Wayland session. Likely fragile. Last resort. |
 
@@ -219,7 +219,7 @@ Memory rule: load fonts through fontconfig matching for the UI family and the fa
   The current theme comes from the portal or KDE settings and changes are followed live.
 - **SVG:** `resvg`, rasterized at the exact size needed.
 - **PNG:** the `png` crate (already a dependency).
-- **Disk cache:** `$XDG_CACHE_HOME/muelle/icons/`, keyed by icon path, mtime, size and scale, the same idea as the Windows icon cache (`plan.md` §8.2.7, startup 851 → 150 ms).
+- **Disk cache:** `$XDG_CACHE_HOME/windocker/icons/`, keyed by icon path, mtime, size and scale, the same idea as the Windows icon cache (`plan.md` §8.2.7, startup 851 → 150 ms).
 - **Off the UI thread:** decoding and rasterizing run on a bounded worker, as on Windows (`assets.rs`).
 
 ### 5.6 Event loop and threads
@@ -285,7 +285,7 @@ Add a dependency only after measuring its cost in memory, startup time and binar
 ### 6.1 Repository layout (current, December 2026)
 
 ```
-windock/                               # repository root (product name: Muelle)
+windock/                               # repository root (product name: Windocker)
 ├─ Cargo.toml                          # workspace: crates/*, apps/dock, apps/settings/src-tauri, spikes
 ├─ Cargo.lock
 ├─ rust-toolchain.toml                 # stable + rustfmt + clippy
@@ -304,15 +304,15 @@ windock/                               # repository root (product name: Muelle)
 ├─ .agents/skills/ · .claude/skills/   # project skills (rust-best-practices, perspective-shots)
 ├─ .signpath/                          # code-signing configuration (Windows)
 ├─ crates/
-│  ├─ muelle-core/                     # PURE logic, no OS calls (≈2.3k lines)
+│  ├─ windocker-core/                     # PURE logic, no OS calls (≈2.3k lines)
 │  │  └─ src/ attention.rs bounce.rs frame.rs genie.rs layout.rs magnify.rs
 │  │          preview.rs roster.rs spring.rs lib.rs
-│  ├─ muelle-config/                   # PURE settings schema + safe storage (≈3.2k lines)
+│  ├─ windocker-config/                   # PURE settings schema + safe storage (≈3.2k lines)
 │  │  └─ src/ lib.rs config.rs config/tests.rs dock.rs widgets.rs weather.rs
 │  │          look.rs menu_icon.rs search.rs store.rs store/tests.rs
-│  ├─ muelle-weather/                  # PURE weather client: MET Norway adapter, failover routing (≈2.2k)
+│  ├─ windocker-weather/                  # PURE weather client: MET Norway adapter, failover routing (≈2.2k)
 │  │  └─ src/ client.rs met.rs model.rs policy.rs routing.rs (+ tests)
-│  ├─ muelle-shell/                    # WINDOWS platform layer (≈22.8k lines, 48/53 files use windows-rs)
+│  ├─ windocker-shell/                    # WINDOWS platform layer (≈22.8k lines, 48/53 files use windows-rs)
 │  │  └─ src/ taskbar.rs appbar.rs tracker.rs launcher.rs (+flyouts, panels) icons.rs
 │  │          icon_cache.rs pins.rs start_pins.rs jumplist.rs recycle_bin.rs files.rs
 │  │          folder.rs autostart.rs session.rs status.rs power.rs power_mode.rs
@@ -320,12 +320,12 @@ windock/                               # repository root (product name: Muelle)
 │  │          screen.rs sample.rs tiles.rs taskband.rs app_badges.rs end_task.rs
 │  │          browser_profiles.rs control_panel.rs dock_link.rs search_link.rs
 │  │          watch.rs updates.rs log.rs names.rs imagery.rs system.rs (+displays) …
-│  └─ muelle-search/                   # search window + Launchpad (≈11.1k lines; 16/34 files Windows)
+│  └─ windocker-search/                   # search window + Launchpad (≈11.1k lines; 16/34 files Windows)
 │     └─ src/ search.rs calc.rs history.rs launchpad.rs state.rs textfield.rs strings/*  ← PURE
 │             app.rs render.rs surface.rs index.rs contents.rs dictionary.rs
 │             hotkey.rs ime.rs mirror.rs shell.rs icons.rs uninstall.rs …           ← Windows
 ├─ apps/
-│  ├─ dock/                            # muelle.exe: dock + menu bar + guard (≈75.6k lines, 109/147 files Windows)
+│  ├─ dock/                            # windocker.exe: dock + menu bar + guard (≈75.6k lines, 109/147 files Windows)
 │  │  └─ src/
 │  │     ├─ main.rs                    # modes: dock, --guard, --restore, --quit, --autostart, workers
 │  │     ├─ app.rs + app/              # coordinator: lifecycle, events, rendering, input, drag, menus,
@@ -347,7 +347,7 @@ windock/                               # repository root (product name: Muelle)
 │  │     ├─ tray.rs + tray/            # promoted notification-area icons
 │  │     ├─ strings.rs + strings/      # dock UI text in 10 languages                       ← portable
 │  │     └─ moments.rs claude.rs clock.rs bluetooth.rs overlays.rs drop.rs shell_work.rs …
-│  └─ settings/                        # muelle-settings.exe (Tauri 2 + React 19 + Vite)
+│  └─ settings/                        # windocker-settings.exe (Tauri 2 + React 19 + Vite)
 │     ├─ src/                          # App.tsx, sections, controls, i18n/*.json (10 langs) ← portable
 │     ├─ tests/                        # node tests: app, i18n, mascot-motion
 │     ├─ wallpapers/                   # bundled previews + catalog
@@ -361,7 +361,7 @@ windock/                               # repository root (product name: Muelle)
 │                                      # Test-TaskbarRestore.ps1, Get-Dictionary.ps1, signing & winget checks
 ├─ packaging/winget/                   # winget manifests and templates
 ├─ assets/                             # brand (ico/png), usage provider logos, screenshots
-├─ muelle/                             # website (Astro): pages, components, data, Vercel api/downloads.ts
+├─ windocker/                             # website (Astro): pages, components, data, Vercel api/downloads.ts
 ├─ ejemplos/                           # reference CSS docks + battery monitor (git-ignored)
 └─ output/ · target/                   # local build outputs (not versioned)
 ```
@@ -370,11 +370,11 @@ windock/                               # repository root (product name: Muelle)
 
 | Part | Lines | Portable today? | Plan |
 |---|---|---|---|
-| `muelle-core` | 2.3k | **Yes** (no OS calls) | Reuse as is. Extend with logic extracted from `apps/dock` when Linux needs it. |
-| `muelle-config` | 3.2k | **Almost** | Paths use `%APPDATA%`. Some store tests depend on Windows sharing violations. The search hotkey is stored as Windows virtual-key codes. Fix all three in Phase 1. |
-| `muelle-weather` | 2.2k | **Yes** (reqwest + rustls) | Reuse. |
-| `muelle-search` pure modules (`search.rs`, `calc.rs`, `history.rs`, `launchpad.rs`, `state.rs`, `textfield.rs`, `strings/`) | ≈3k | **Yes**, but they live in a Windows crate | Move them to a `muelle-search-core` crate when Phase 8 starts. |
-| `muelle-shell` | 22.8k | **No** | Windows only. Its *role* is mirrored by the new Linux crates (section 7). |
+| `windocker-core` | 2.3k | **Yes** (no OS calls) | Reuse as is. Extend with logic extracted from `apps/dock` when Linux needs it. |
+| `windocker-config` | 3.2k | **Almost** | Paths use `%APPDATA%`. Some store tests depend on Windows sharing violations. The search hotkey is stored as Windows virtual-key codes. Fix all three in Phase 1. |
+| `windocker-weather` | 2.2k | **Yes** (reqwest + rustls) | Reuse. |
+| `windocker-search` pure modules (`search.rs`, `calc.rs`, `history.rs`, `launchpad.rs`, `state.rs`, `textfield.rs`, `strings/`) | ≈3k | **Yes**, but they live in a Windows crate | Move them to a `windocker-search-core` crate when Phase 8 starts. |
+| `windocker-shell` | 22.8k | **No** | Windows only. Its *role* is mirrored by the new Linux crates (section 7). |
 | `apps/dock` | 75.6k | **Mostly no.** Portable islands: `usage/`, `strings/`, `moments.rs`, mascot scripts and timing, weather text and data, `recent_dedup.rs`, and the `display_apps` and `visibility` rules | Extract each island into a shared crate **just in time**, in the phase that needs it. Never as a big-bang refactor. |
 | `apps/settings` front end | — | **Yes** | Add platform filtering and Linux-specific options. |
 | `apps/settings/src-tauri` | 3.3k | Partly | Move the Windows code behind `#[cfg(windows)]` and add `platform/linux.rs`. |
@@ -392,15 +392,15 @@ windock/                               # repository root (product name: Muelle)
                     └───────────────┬───────────────────────────────┬──────────────┘
           platform layer            │                               │
           ┌─────────────────────────▼─────┐   ┌─────────────────────▼──────────────────┐
-          │ muelle-shell, muelle-search   │   │ muelle-wayland   (compositor protocols)│
-          │ (Windows only)                │   │ muelle-desktop   (D-Bus services)      │
-          └─────────────────────────┬─────┘   │ muelle-xdg       (freedesktop specs,   │
+          │ windocker-shell, windocker-search   │   │ windocker-wayland   (compositor protocols)│
+          │ (Windows only)                │   │ windocker-desktop   (D-Bus services)      │
+          └─────────────────────────┬─────┘   │ windocker-xdg       (freedesktop specs,   │
                                     │         │                   pure, any OS)        │
                                     │         └─────────────────────┬──────────────────┘
           shared, platform-free     │                               │
           ┌─────────────────────────▼───────────────────────────────▼──────────────────┐
-          │ muelle-core · muelle-config · muelle-weather · (later) muelle-i18n,         │
-          │ muelle-usage, muelle-search-core, muelle-companion                          │
+          │ windocker-core · windocker-config · windocker-weather · (later) windocker-i18n,         │
+          │ windocker-usage, windocker-search-core, windocker-companion                          │
           └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -413,19 +413,19 @@ Rules:
 
 | Crate / app | Content | OS |
 |---|---|---|
-| `crates/muelle-xdg` | Desktop Entry parsing (localized names, `Exec` field codes, `Actions`, `StartupWMClass`, `NoDisplay`/`Hidden`/`OnlyShowIn`), the app-id → desktop-entry matcher, the Icon Theme lookup, the Trash specification, `user-dirs.dirs`, `recently-used.xbel`, XDG base directories, autostart files | **Any** (pure file parsing, so Windows CI tests it too) |
-| `crates/muelle-wayland` | Registry and capability detection, layer-shell surfaces per output, the frame scheduler, shm buffer pool, blur, input region, the `ToplevelBackend` trait with `kde` and `wlr` (+ `cosmic`) implementations, DnD, activation tokens, capture (Phase 7) | Linux |
-| `crates/muelle-desktop` | D-Bus integrations (section 5.7), each a small module with subscribe and unsubscribe | Linux |
-| `apps/dock-linux` | The Linux dock binary: coordinator, scene drawing (tiny-skia), menus, popups, menu bar (Phase 6). Cargo binary name `muelle-linux`, installed as `/usr/bin/muelle` (section 7.3). | Linux |
+| `crates/windocker-xdg` | Desktop Entry parsing (localized names, `Exec` field codes, `Actions`, `StartupWMClass`, `NoDisplay`/`Hidden`/`OnlyShowIn`), the app-id → desktop-entry matcher, the Icon Theme lookup, the Trash specification, `user-dirs.dirs`, `recently-used.xbel`, XDG base directories, autostart files | **Any** (pure file parsing, so Windows CI tests it too) |
+| `crates/windocker-wayland` | Registry and capability detection, layer-shell surfaces per output, the frame scheduler, shm buffer pool, blur, input region, the `ToplevelBackend` trait with `kde` and `wlr` (+ `cosmic`) implementations, DnD, activation tokens, capture (Phase 7) | Linux |
+| `crates/windocker-desktop` | D-Bus integrations (section 5.7), each a small module with subscribe and unsubscribe | Linux |
+| `apps/dock-linux` | The Linux dock binary: coordinator, scene drawing (tiny-skia), menus, popups, menu bar (Phase 6). Cargo binary name `windocker-linux`, installed as `/usr/bin/windocker` (section 7.3). | Linux |
 
 ### 7.3 Building one workspace on two systems
 
 | Item | How |
 |---|---|
-| Windows-only crates (`muelle-shell`, `muelle-search`, `spikes`) | `windows` dependencies move under `[target.'cfg(windows)'.dependencies]`, and `#![cfg(windows)]` goes at the top of `lib.rs`. The crate compiles empty on Linux. |
+| Windows-only crates (`windocker-shell`, `windocker-search`, `spikes`) | `windows` dependencies move under `[target.'cfg(windows)'.dependencies]`, and `#![cfg(windows)]` goes at the top of `lib.rs`. The crate compiles empty on Linux. |
 | `apps/dock` on Linux | Its `mod` declarations get `#[cfg(windows)]`, and a `#[cfg(not(windows))] fn main()` prints "Windows only". This is a small, one-time diff in `main.rs`, coordinated with the Windows maintainers. |
 | Linux-only crates | Dependencies under `[target.'cfg(target_os = "linux")'.dependencies]`, and `#![cfg(target_os = "linux")]`. |
-| **Binary name collision (Strongly recommended)** | The Linux dock's Cargo binary is **`muelle-linux`**, not `muelle`. If both packages declared `muelle`, `cargo build --workspace` on Windows would produce two `muelle.exe` in the same target directory, and one could overwrite the real dock. Packaging installs it as `/usr/bin/muelle`. |
+| **Binary name collision (Strongly recommended)** | The Linux dock's Cargo binary is **`windocker-linux`**, not `windocker`. If both packages declared `windocker`, `cargo build --workspace` on Windows would produce two `windocker.exe` in the same target directory, and one could overwrite the real dock. Packaging installs it as `/usr/bin/windocker`. |
 | Settings | Windows code behind `#[cfg(windows)]`; Linux code in `src/platform/linux.rs`. Bundle targets per OS: `nsis` on Windows; `deb`, `rpm` and `appimage` on Linux. |
 | Local cargo config | `.cargo/config.toml` is local and git-ignored, and it sets a Windows target path. On Linux, don't copy it; use your own or none. |
 
@@ -433,20 +433,20 @@ Rules:
 
 | Process | Windows today | Linux plan |
 |---|---|---|
-| Dock | `muelle.exe` (UI thread + workers) | `muelle` (one UI thread on calloop + ≤ 5 workers) |
-| Watchdog | `muelle.exe --guard` (≈1.7 MB): restores the taskbar after a crash or hang, and restarts the dock | **systemd user service** (`Restart=on-failure`, `ExecStopPost=muelle --restore`), so no resident watchdog is needed. Fallback where there is no systemd user manager (Alpine, Void, Gentoo/OpenRC): the same small guard process as on Windows. |
+| Dock | `windocker.exe` (UI thread + workers) | `windocker` (one UI thread on calloop + ≤ 5 workers) |
+| Watchdog | `windocker.exe --guard` (≈1.7 MB): restores the taskbar after a crash or hang, and restarts the dock | **systemd user service** (`Restart=on-failure`, `ExecStopPost=windocker --restore`), so no resident watchdog is needed. Fallback where there is no systemd user manager (Alpine, Void, Gentoo/OpenRC): the same small guard process as on Windows. |
 | Shell workers | Disposable `--shell-worker` processes for slow COM/shell calls | Not needed: launching goes through systemd or D-Bus calls on a worker thread. Keep the idea for any call that can block (e.g., NFS stats). |
-| Search | Separate process (`muelle --search`) | Keep it separate, started on demand (Phase 8), so that the dock stays small. |
-| Settings | `muelle-settings.exe` on demand | `muelle-settings` on demand |
+| Search | Separate process (`windocker --search`) | Keep it separate, started on demand (Phase 8), so that the dock stays small. |
+| Settings | `windocker-settings.exe` on demand | `windocker-settings` on demand |
 
 ### 7.5 Data locations
 
 | Data | Windows | Linux |
 |---|---|---|
-| Settings | `%APPDATA%\Muelle\config.json` | `$XDG_CONFIG_HOME/muelle/config.json` (default `~/.config/muelle/`) |
-| Caches (icons, weather, artwork) | `%LOCALAPPDATA%\Muelle\…` | `$XDG_CACHE_HOME/muelle/` |
-| Logs, restore backups, history | `%LOCALAPPDATA%\Muelle\…` | `$XDG_STATE_HOME/muelle/` (default `~/.local/state/muelle/`) |
-| Locks and sockets | named mutex `Local\Muelle.Dock` | D-Bus well-known name; `$XDG_RUNTIME_DIR/muelle/` for any lock file |
+| Settings | `%APPDATA%\Windocker\config.json` | `$XDG_CONFIG_HOME/windocker/config.json` (default `~/.config/windocker/`) |
+| Caches (icons, weather, artwork) | `%LOCALAPPDATA%\Windocker\…` | `$XDG_CACHE_HOME/windocker/` |
+| Logs, restore backups, history | `%LOCALAPPDATA%\Windocker\…` | `$XDG_STATE_HOME/windocker/` (default `~/.local/state/windocker/`) |
+| Locks and sockets | named mutex `Local\Windocker.Dock` | D-Bus well-known name; `$XDG_RUNTIME_DIR/windocker/` for any lock file |
 
 The configuration **schema stays shared**:
 - Windows-only keys are kept and ignored on Linux.
@@ -462,7 +462,7 @@ At startup (and on compositor or D-Bus changes) the dock computes a `Capabilitie
 
 ### 7.7 App identity (the hardest everyday problem)
 
-Windows groups windows by AUMID or executable. On Linux a window has an `app_id` (Wayland) or `WM_CLASS` (XWayland), which usually but not always matches a desktop file. The matcher in `muelle-xdg` (pure, heavily unit-tested) tries, in order:
+Windows groups windows by AUMID or executable. On Linux a window has an `app_id` (Wayland) or `WM_CLASS` (XWayland), which usually but not always matches a desktop file. The matcher in `windocker-xdg` (pure, heavily unit-tested) tries, in order:
 1. `app_id` = desktop-file ID (with and without the reverse-DNS suffix).
 2. `StartupWMClass`.
 3. Case-insensitive and `-`/`_` variants.
@@ -490,31 +490,31 @@ Pins are stored as desktop-file IDs. For apps without a desktop file, they are s
 windock/
 ├─ plan-linux.md
 ├─ crates/
-│  ├─ muelle-xdg/                    # NEW: freedesktop specs, pure (desktop entries, icons, trash, dirs)
+│  ├─ windocker-xdg/                    # NEW: freedesktop specs, pure (desktop entries, icons, trash, dirs)
 │  │  ├─ src/ lib.rs desktop_entry.rs exec.rs matcher.rs icon_theme.rs trash.rs user_dirs.rs
 │  │  │       recent.rs base_dirs.rs autostart.rs
 │  │  └─ tests/fixtures/             # sample .desktop files, icon themes, Steam/PWA/Flatpak/Snap cases
-│  ├─ muelle-wayland/                # NEW: Linux compositor layer
+│  ├─ windocker-wayland/                # NEW: Linux compositor layer
 │  │  └─ src/ lib.rs registry.rs capabilities.rs output.rs layer.rs frame.rs buffer.rs blur.rs
 │  │          input.rs dnd.rs activation.rs toplevel/{mod.rs, kde.rs, wlr.rs, cosmic.rs} capture/ (Phase 7)
-│  ├─ muelle-desktop/                # NEW: D-Bus services
+│  ├─ windocker-desktop/                # NEW: D-Bus services
 │  │  └─ src/ lib.rs bus.rs portal.rs plasma_shell.rs login1.rs systemd.rs upower.rs network.rs
 │  │          sni.rs mpris.rs bluez.rs geoclue.rs shortcuts.rs
-│  ├─ muelle-i18n/                   # LATER (just in time): dock strings shared by both docks
-│  ├─ muelle-usage/                  # LATER: AI quota providers, extracted from apps/dock/src/usage
-│  └─ muelle-search-core/            # LATER (Phase 8): pure search/launchpad logic from muelle-search
+│  ├─ windocker-i18n/                   # LATER (just in time): dock strings shared by both docks
+│  ├─ windocker-usage/                  # LATER: AI quota providers, extracted from apps/dock/src/usage
+│  └─ windocker-search-core/            # LATER (Phase 8): pure search/launchpad logic from windocker-search
 ├─ apps/
-│  ├─ dock-linux/                    # NEW: muelle-linux binary
+│  ├─ dock-linux/                    # NEW: windocker-linux binary
 │  │  └─ src/ main.rs app.rs app/{lifecycle,events,input,visibility,menus,drag,…}.rs scene.rs
 │  │          draw/{glass,icons,labels,indicators}.rs menu.rs popups/ menubar/ (Phase 6) strings.rs
 │  └─ settings/src-tauri/src/platform/{mod.rs, windows.rs, linux.rs}   # NEW split
 ├─ packaging/
 │  ├─ winget/                        # existing
 │  └─ linux/                         # NEW
-│     ├─ <app-id>.desktop            # Exec=/usr/bin/muelle, X-KDE-Wayland-Interfaces=…
+│     ├─ <app-id>.desktop            # Exec=/usr/bin/windocker, X-KDE-Wayland-Interfaces=…
 │     ├─ <app-id>-settings.desktop
 │     ├─ <app-id>.metainfo.xml       # AppStream (software centers)
-│     ├─ muelle.service              # systemd user unit
+│     ├─ windocker.service              # systemd user unit
 │     ├─ icons/hicolor/…             # generated from assets/brand
 │     ├─ aur/PKGBUILD                # Arch / CachyOS / Manjaro
 │     ├─ rpm/ · deb/                 # extra metadata if the Tauri bundler isn't enough
@@ -522,7 +522,7 @@ windock/
 ├─ scripts/linux/                    # NEW: bash, shellcheck-clean
 │  ├─ dev.sh                         # build + run dock and settings from the tree
 │  ├─ measure.sh                     # the measure.ps1 equivalent (section 10.3)
-│  ├─ restore-desktop.sh             # lifeline: restore the Plasma panel and anything Muelle changed
+│  ├─ restore-desktop.sh             # lifeline: restore the Plasma panel and anything Windocker changed
 │  └─ test-headless.sh               # run protocol tests inside a headless compositor
 ├─ spikes/linux/                     # NEW: Phase 0 prototypes (or a separate `spikes-linux` crate)
 └─ .github/workflows/
@@ -539,14 +539,14 @@ Tier column: **K** = KDE, **W** = wlroots family, **C** = COSMIC, **G** = GNOME 
 | Feature (Windows) | Linux mechanism | Phase | K | W | C | G |
 |---|---|---|---|---|---|---|
 | Dock window, glass, shadow, rounded corners | layer-shell surface per output + background-effect blur; the blur region is built from rectangles to follow rounded corners | 2 | ✓ | ✓ | ✓* | 10 |
-| Magnification, springs, labels, bounce | `muelle-core` + frame callbacks | 2 | ✓ | ✓ | ✓ | 10 |
+| Magnification, springs, labels, bounce | `windocker-core` + frame callbacks | 2 | ✓ | ✓ | ✓ | 10 |
 | Light/dark theme, accent | Settings portal (`color-scheme`, `accent-color`), live | 2 | ✓ | ✓ | ✓ | 10 |
 | Reserve screen space (AppBar) | layer-shell `exclusive_zone` | 2 | ✓ | ✓ | ✓ | 10 (struts) |
 | Running apps, grouping, indicators | `ToplevelBackend` + app-id matcher | 3 | ✓ | ✓ | ✓ | 10 |
-| Launch apps (`ShellExecute`) | Desktop Entry `Exec` (spec-correct quoting, no shell) in a systemd transient scope `app-muelle-<id>-<rand>.scope`; `xdg-activation` token; `DBusActivatable` apps through D-Bus | 3 | ✓ | ✓ | ✓ | ✓ |
+| Launch apps (`ShellExecute`) | Desktop Entry `Exec` (spec-correct quoting, no shell) in a systemd transient scope `app-windocker-<id>-<rand>.scope`; `xdg-activation` token; `DBusActivatable` apps through D-Bus | 3 | ✓ | ✓ | ✓ | ✓ |
 | Activate, click-front-app-to-minimize, close | Toplevel requests | 3 | ✓ | ✓ | ✓ | 10 |
 | Attention bounce | KDE `demands_attention` state. **Verify** the wlr equivalent (urgency is often absent). | 3 | ✓ | ~ | ~ | 10 |
-| Pins, reorder, groups, folders | `muelle-config` + `muelle-core` roster (shared) | 3 / 5 | ✓ | ✓ | ✓ | 10 |
+| Pins, reorder, groups, folders | `windocker-config` + `windocker-core` roster (shared) | 3 / 5 | ✓ | ✓ | ✓ | 10 |
 | Hide the system taskbar | Plasma panel: opt-in takeover with backup and restore (section 14.1). wlroots: the user's bar (Waybar…) is left alone. GNOME: the extension hides Dash/Ubuntu Dock. | 4 | ✓ | — | ? | 10 |
 | Auto-hide | `exclusive_zone = 0` plus a 1–2 px **edge-trigger layer surface** with an input region. Pointer-enter wakes the dock, with **no polling** (the Windows version samples the cursor every 80 ms). | 4 | ✓ | ✓ | ✓ | 10 |
 | Intelligent hide (a window reaches under the dock) | KDE window geometry. wlr: degrade to "hide while a window is maximized or fullscreen on this output" (states only); Hyprland: optional geometry from its IPC socket. | 4 | ✓ | ~ | ~ | 10 |
@@ -562,7 +562,7 @@ Tier column: **K** = KDE, **W** = wlroots family, **C** = COSMIC, **G** = GNOME 
 | Recycle Bin | freedesktop Trash spec (`~/.local/share/Trash` + per-mount `.Trash-$uid`), inotify for full/empty state, empty and restore | 5 | ✓ | ✓ | ✓ | ✓ |
 | Downloads stack, shortcuts folder | `XDG_DOWNLOAD_DIR` + inotify | 5 | ✓ | ✓ | ✓ | ✓ |
 | Settings app | Tauri on WebKitGTK | 5 | ✓ | ✓ | ✓ | ✓ |
-| Minimize animation (Genie) | **Compositor-native:** report the icon rectangle (`set_minimized_geometry` / `set_rectangle`); KWin's Magic Lamp effect then animates into the dock icon at no client cost. A custom Genie is possible only for minimizes Muelle starts itself (Phase 7, optional). | 3 / 7 | ✓ | ~ | ? | 10 |
+| Minimize animation (Genie) | **Compositor-native:** report the icon rectangle (`set_minimized_geometry` / `set_rectangle`); KWin's Magic Lamp effect then animates into the dock icon at no client cost. A custom Genie is possible only for minimizes Windocker starts itself (Phase 7, optional). | 3 / 7 | ✓ | ~ | ? | 10 |
 | Live window previews, multi-window view | KDE screencast (privileged) + PipeWire; wlr/Hyprland image-copy-capture | 7 | ✓ | ✓ | ? | — |
 | Minimized windows as thumbnails | Same capture path (only while visible, bounded) | 7 | ✓ | ✓ | ? | — |
 | Menu bar: app in front, clock | Layer surface (top); active toplevel title and app; `timerfd` aligned to the minute with `TFD_TIMER_CANCEL_ON_SET` | 6 | ✓ | ✓ | ✓ | 10 |
@@ -574,8 +574,8 @@ Tier column: **K** = KDE, **W** = wlroots family, **C** = COSMIC, **G** = GNOME 
 | Search window (Win+S), Launchpad | Layer surface with exclusive keyboard while open; hotkey through the portal or kglobalaccel; sources: desktop entries, calculator, WordNet, files (Baloo on KDE, LocalSearch/Tracker on GNOME, filename fallback); KDE System Settings modules as "settings" results | 8 | ✓ | ✓ | ✓ | ✓ |
 | Media card and controls (GSMTC) | MPRIS; artwork from `mpris:artUrl` (file or https, fetched off-thread, cached) | 9 | ✓ | ✓ | ✓ | ✓ |
 | Music visualizer | PipeWire monitor of the default sink: **this is audio capture**, so opt-in with a privacy note, paused when hidden or muted | 9 | ✓ | ✓ | ✓ | ✓ |
-| Weather card and popup | `muelle-weather` (shared); location: manual city or GeoClue2 (opt-in, coarse) | 9 | ✓ | ✓ | ✓ | ✓ |
-| AI usage island | `usage/` providers moved to `muelle-usage`; Linux credential paths (`~/.claude`, `~/.codex`, `~/.gemini`…); the Claude Desktop fallback is Windows-only | 9 | ✓ | ✓ | ✓ | ✓ |
+| Weather card and popup | `windocker-weather` (shared); location: manual city or GeoClue2 (opt-in, coarse) | 9 | ✓ | ✓ | ✓ | ✓ |
+| AI usage island | `usage/` providers moved to `windocker-usage`; Linux credential paths (`~/.claude`, `~/.codex`, `~/.gemini`…); the Claude Desktop fallback is Windows-only | 9 | ✓ | ✓ | ✓ | ✓ |
 | Mascot, moments, clock card | Shared logic + Linux drawing; moments use UPower and NetworkManager events | 9 | ✓ | ✓ | ✓ | ✓ |
 | Accessory battery | **UPower first:** the kernel (`hid-logitech-hidpp`, BlueZ Battery1) already reports many devices, with no permissions needed and event-driven updates. hidraw adapters only if needed (they need a udev `uaccess` rule). | 9 | ✓ | ✓ | ✓ | ✓ |
 | Wallpapers in Settings | Per desktop: `plasma-apply-wallpaperimage`, GNOME `gsettings`, otherwise hidden | 9 | ✓ | — | ? | ✓ |
@@ -673,19 +673,19 @@ Spikes in `spikes/linux/`, each a small binary with a short written result:
 #### Phase 1 — Shared foundations (S–M)
 
 **Goal:** the shared crates work and are tested on Linux, with no behavior change on Windows.
-- `muelle-config`: per-OS default paths (XDG) and a platform-neutral search hotkey with migration. Gate the Windows-only store tests with `#[cfg(windows)]`, and add Linux tests for atomic replace and locking.
-- Create `muelle-xdg`: desktop entries, `Exec` field codes, base dirs, icon theme lookup and the app-id matcher, with fixtures (Steam, PWA, Flatpak, Snap, Wine, Electron).
-- Create the empty skeletons of `muelle-wayland`, `muelle-desktop` and `apps/dock-linux`, plus `scripts/linux/dev.sh`.
-- Logging: `$XDG_STATE_HOME/muelle/muelle.log`, the same format as Windows, and stderr when run under journald.
+- `windocker-config`: per-OS default paths (XDG) and a platform-neutral search hotkey with migration. Gate the Windows-only store tests with `#[cfg(windows)]`, and add Linux tests for atomic replace and locking.
+- Create `windocker-xdg`: desktop entries, `Exec` field codes, base dirs, icon theme lookup and the app-id matcher, with fixtures (Steam, PWA, Flatpak, Snap, Wine, Electron).
+- Create the empty skeletons of `windocker-wayland`, `windocker-desktop` and `apps/dock-linux`, plus `scripts/linux/dev.sh`.
+- Logging: `$XDG_STATE_HOME/windocker/windocker.log`, the same format as Windows, and stderr when run under journald.
 
 **Exit criteria:** `cargo test --workspace` passes on Ubuntu and Windows CI, and the Windows release build is byte-for-byte unaffected in behavior (its test suite is the gate).
 
 #### Phase 2 — The dock surface (M–L)
 
 **Goal:** a static, beautiful dock that magnifies smoothly on KDE Plasma.
-- Layer surface per output, anchored to the bottom (left and right edges through `muelle-core::frame`), with the exclusive zone.
-- Glass, shadow, border, separators, labels, indicators and the running dot, drawn from the shared appearance tokens (`muelle-config::look`). The Material choices (Standard, Frosted, Clear, Liquid Glass) map to blur plus tint.
-- Pinned apps from the config (desktop IDs) and icons through `muelle-xdg` + resvg + the disk cache.
+- Layer surface per output, anchored to the bottom (left and right edges through `windocker-core::frame`), with the exclusive zone.
+- Glass, shadow, border, separators, labels, indicators and the running dot, drawn from the shared appearance tokens (`windocker-config::look`). The Material choices (Standard, Frosted, Clear, Liquid Glass) map to blur plus tint.
+- Pinned apps from the config (desktop IDs) and icons through `windocker-xdg` + resvg + the disk cache.
 - Magnification, springs and labels with frame callbacks; input region equal to the dock silhouette; fractional scale; cursor shape.
 - Theme through the portal (light, dark, accent), live.
 
@@ -714,7 +714,7 @@ Spikes in `spikes/linux/`, each a small binary with a short written result:
 
 #### Phase 4 — Desktop integration and safety (M–L)
 
-**Goal:** Muelle can stay running all day, safely.
+**Goal:** Windocker can stay running all day, safely.
 - Visibility: always, automatic (edge trigger), and intelligent (KDE geometry, degraded on wlr); fullscreen; multi-monitor and hotplug; the "All displays" mirrors.
 - Single instance and D-Bus interface: `Quit`, `Restore`, `ReloadConfig`, `Capabilities`; CLI flags `--quit`, `--restore`.
 - Lifecycle:
@@ -742,9 +742,9 @@ Spikes in `spikes/linux/`, each a small binary with a short written result:
   - autostart toggle;
   - diagnostics (distribution, desktop, compositor, protocol list, capabilities).
   - All new strings in all 10 languages.
-- Packaging: `.deb` (Debian 12+/Ubuntu 24.04+), `.rpm` (Fedora 42+/openSUSE), AUR `muelle-bin` (and `-git`), AppImage (with its limits documented after spike 0c). Also SHA-256 sums with a signature, AppStream metainfo and desktop files.
+- Packaging: `.deb` (Debian 12+/Ubuntu 24.04+), `.rpm` (Fedora 42+/openSUSE), AUR `windocker-bin` (and `-git`), AppImage (with its limits documented after spike 0c). Also SHA-256 sums with a signature, AppStream metainfo and desktop files.
 - Documentation: README Linux section (install, supported desktops, known limits, how to report bugs), and a CHANGELOG entry.
-- A "Linux beta" note on the website (`muelle/`), if the maintainers agree.
+- A "Linux beta" note on the website (`windocker/`), if the maintainers agree.
 
 **Beta exit criteria:**
 - Install → dock on screen → autostart works on Fedora KDE and Kubuntu (or CachyOS), with no manual steps beyond the package manager.
@@ -769,13 +769,13 @@ These phases are independent enough to be reordered by user demand. Each one kee
 #### Phase 7 — Previews, multi-window view, minimized windows, Genie (L)
 
 - Capture backends: KDE screencast through PipeWire (privileged, the same desktop-file key), and `ext-image-copy-capture` on the wlr family. Capture **only while a preview is visible**, at the displayed size, with frame-rate limits.
-- Hover previews with titles; scroll; close buttons; peek (`muelle-core::preview` is shared).
+- Hover previews with titles; scroll; close buttons; peek (`windocker-core::preview` is shared).
 - Minimized windows as thumbnails (opt-in, as on Windows).
 - An optional custom Genie for minimizes started from the dock (capture → animate → minimize). The compositor-native animation stays the default.
 
 #### Phase 8 — Search and Launchpad (L)
 
-- Extract `muelle-search-core` (search, calculator, history, launchpad, state, textfield, strings).
+- Extract `windocker-search-core` (search, calculator, history, launchpad, state, textfield, strings).
 - The search window as a separate on-demand process, using a layer surface with exclusive keyboard, IME support (`zwp_text_input_v3`), and the global shortcut (portal or kglobalaccel; never by changing the user's Meta-key behavior without an explicit opt-in and restore).
 - Sources:
   - apps: desktop entries;
@@ -788,8 +788,8 @@ These phases are independent enough to be reordered by user demand. Each one kee
 
 #### Phase 9 — Widgets and companions (M–L)
 
-- Media card (MPRIS); weather card and popup (shared crate, GeoClue opt-in); clock card; mascot and moments; AI usage island (`muelle-usage`); app badges and progress (Unity LauncherEntry); accessory battery (UPower); music visualizer (opt-in); wallpapers in Settings (per desktop).
-- Extract `muelle-i18n` and `muelle-companion` (mascot scripts and timing) when the first of these needs shared strings or logic.
+- Media card (MPRIS); weather card and popup (shared crate, GeoClue opt-in); clock card; mascot and moments; AI usage island (`windocker-usage`); app badges and progress (Unity LauncherEntry); accessory battery (UPower); music visualizer (opt-in); wallpapers in Settings (per desktop).
+- Extract `windocker-i18n` and `windocker-companion` (mascot scripts and timing) when the first of these needs shared strings or logic.
 
 #### Phase 10 — Desktop coverage (L)
 
@@ -815,7 +815,7 @@ These phases are independent enough to be reordered by user demand. Each one kee
 
 | Level | What | Where |
 |---|---|---|
-| Unit (pure) | `muelle-core`, `muelle-config`, `muelle-xdg` (parsers, matcher, Exec quoting, Trash spec, icon lookup), `muelle-weather`, extracted crates | Ubuntu **and** Windows CI |
+| Unit (pure) | `windocker-core`, `windocker-config`, `windocker-xdg` (parsers, matcher, Exec quoting, Trash spec, icon lookup), `windocker-weather`, extracted crates | Ubuntu **and** Windows CI |
 | Rendering snapshots | Scene drawn to a buffer at 1×, 1.25× and 2×, light and dark, LTR and RTL. Compared with a tolerance, and reference PNGs are versioned. | Ubuntu CI |
 | Protocol integration | Run the dock against a **headless compositor**: Sway (`WLR_BACKENDS=headless`) in CI on every PR for layer-shell, wlr toplevels and DnD; KWin (`kwin_wayland --virtual`) in a container, nightly, for the KDE window management. Tests start real clients (e.g., `foot`) and assert the dock's model. | Ubuntu CI / nightly |
 | D-Bus | `dbus-run-session` with mock services (UPower, MPRIS, logind) built with zbus | Ubuntu CI |
@@ -849,22 +849,22 @@ Tests never change the developer's real desktop configuration: no real Plasma pa
 |---|---|---|
 | `.deb` | Debian, Ubuntu, Kubuntu, KDE neon, Pop!_OS, Mint | The Tauri bundler. Dependencies: WebKitGTK 4.1 (Settings), fontconfig. Build on the **oldest supported base** (e.g., Ubuntu 22.04 or Debian 12 container) for glibc compatibility. |
 | `.rpm` | Fedora, openSUSE, Nobara | The Tauri bundler. On immutable Fedora variants it needs `rpm-ostree install` (document it). |
-| AUR (`muelle-bin`, `muelle-git`) | Arch, CachyOS, EndeavourOS, Manjaro | Very relevant for KDE and Hyprland users. |
+| AUR (`windocker-bin`, `windocker-git`) | Arch, CachyOS, EndeavourOS, Manjaro | Very relevant for KDE and Hyprland users. |
 | AppImage | Any distribution, no root | **Verify** that KWin grants privileged interfaces to an AppImage (its executable path changes on every mount). If not, AppImage works only on Tier 2 or needs an installer step that copies the binary to `~/.local/bin` with a desktop file. |
 | Flatpak | — | **Not for the dock** (recommended). The sandbox would need host app launching (`flatpak-spawn --host`), wide D-Bus access and host filesystem reads for desktop entries and icons, which defeats the sandbox and would likely be rejected by Flathub. Reconsider for Settings alone only if a use appears. |
 | Nix | NixOS | Welcome as a community contribution. |
 
 ### 13.2 Installed files (native packages)
 
-- `/usr/bin/muelle` and `/usr/bin/muelle-settings`.
+- `/usr/bin/windocker` and `/usr/bin/windocker-settings`.
 - `/usr/share/applications/<app-id>.desktop`, with `X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,…`; final list in Phase 0c and Phase 7.
 - `/usr/share/applications/<app-id>-settings.desktop`.
-- `/usr/lib/systemd/user/muelle.service`. It is **not enabled globally:** the user enables it from the first run or from Settings, so a system install doesn't take over every account's desktop.
-- `/usr/share/metainfo/<app-id>.metainfo.xml`, `/usr/share/icons/hicolor/*/apps/<app-id>.png|svg`, `/usr/share/muelle/` (data, the WordNet download target is per user).
+- `/usr/lib/systemd/user/windocker.service`. It is **not enabled globally:** the user enables it from the first run or from Settings, so a system install doesn't take over every account's desktop.
+- `/usr/share/metainfo/<app-id>.metainfo.xml`, `/usr/share/icons/hicolor/*/apps/<app-id>.png|svg`, `/usr/share/windocker/` (data, the WordNet download target is per user).
 
 ### 13.3 App ID (Open)
 
-Use a reverse-DNS ID the project controls: `io.github.crafter_station.Muelle` (GitHub-based; underscores because hyphens are discouraged in D-Bus names), or a domain the project owns. Once released, it is hard to change: it names the desktop files, the D-Bus name and the config directory.
+Use a reverse-DNS ID the project controls: `io.github.temidayoxyz.Windocker` (GitHub-based; underscores because hyphens are discouraged in D-Bus names), or a domain the project owns. Once released, it is hard to change: it names the desktop files, the D-Bus name and the config directory.
 
 ### 13.4 Updates and signing
 
@@ -881,12 +881,12 @@ Use a reverse-DNS ID the project controls: `io.github.crafter_station.Muelle` (G
 
 This is the most important lesson from Windows. It was learned the hard way as recently as 2026-12-14: the Windows dock's own auto-hide was recorded as the user's preference, and the taskbar stayed hidden after uninstall.
 
-1. **Prefer changes that vanish on their own.** If Muelle's change exists only while it runs (a runtime hide, a stacking order, an inhibitor), a crash or uninstall cannot strand the user. Spike 0f looks for this first.
+1. **Prefer changes that vanish on their own.** If Windocker's change exists only while it runs (a runtime hide, a stacking order, an inhibitor), a crash or uninstall cannot strand the user. Spike 0f looks for this first.
 2. **If a persistent change is unavoidable** (e.g., setting the Plasma panel's visibility mode through PlasmaShell scripting):
    - **Opt-in**, with an explanation in Settings.
-   - Record the original values **once**, in `$XDG_STATE_HOME/muelle/desktop-original.json`, before the first change. **Never record a value that Muelle itself set.** Keep the first known value in memory too, in case the file is removed by another process.
+   - Record the original values **once**, in `$XDG_STATE_HOME/windocker/desktop-original.json`, before the first change. **Never record a value that Windocker itself set.** Keep the first known value in memory too, in case the file is removed by another process.
    - Restore before showing the panel again; restore on quit, SIGTERM, `ExecStopPost`, `--restore`, and from Settings ("Give back the Plasma panel").
-   - Distribution packages cannot run code inside user sessions at uninstall. So the **next login without Muelle** must still be correct. Either (a) the change is non-persistent, or (b) an autostart entry `muelle-restore.desktop` owned by the package restores the backup when the binary is gone. The package's removal removes that entry too, so (b) needs care. Prefer (a), and **verify**.
+   - Distribution packages cannot run code inside user sessions at uninstall. So the **next login without Windocker** must still be correct. Either (a) the change is non-persistent, or (b) an autostart entry `windocker-restore.desktop` owned by the package restores the backup when the binary is gone. The package's removal removes that entry too, so (b) needs care. Prefer (a), and **verify**.
    - `scripts/linux/restore-desktop.sh` documents the manual lifeline.
 3. **Never change other shared preferences silently:** the Meta key, the KWin minimize animation, the wallpaper, global shortcuts. When an option needs one, ask, back it up and restore it.
 
@@ -916,7 +916,7 @@ This is the most important lesson from Windows. It was learned the hard way as r
 ### 14.4 Privacy (same as Windows)
 
 - No telemetry.
-- The location is coarse and stored only if the user enables it (`muelle-config` already rounds it).
+- The location is coarse and stored only if the user enables it (`windocker-config` already rounds it).
 - Logs avoid user names and paths where possible, and diagnostics redact them.
 - The music visualizer and the microphone/camera indicator are opt-in and explained.
 
@@ -937,7 +937,7 @@ These are the project's existing conventions (`CONTRIBUTING.md`, `plan.md` §3.1
 | Changelog | Every user-visible change gets an entry in `CHANGELOG.md` → `[Unreleased]`, English and Spanish. Prefix Linux-only entries with "Linux:" / «Linux:». |
 | Translations | New UI text goes into all 10 languages (`apps/settings/src/i18n/*.json` and the dock strings). |
 | Plan updates | At the end of each phase, add a "Result of phase N" entry to section 20: date, what was done, measurements, deviations and decisions. This is the same habit as `plan.md` §7. |
-| Shared crates | Changes to `muelle-core`, `muelle-config`, `muelle-weather` or any extracted crate are reviewed by a Windows maintainer too. They must keep Windows behavior identical unless agreed. |
+| Shared crates | Changes to `windocker-core`, `windocker-config`, `windocker-weather` or any extracted crate are reviewed by a Windows maintainer too. They must keep Windows behavior identical unless agreed. |
 | Issues | Label Linux issues `platform: linux` and `desktop: kde` / `wlroots` / `gnome` …. The bug template asks for the distribution, desktop and version, compositor, GPU, scale, and Settings → Copy diagnostics. |
 | Testing on your machine | Use a nested compositor (`kwin_wayland --windowed`, or `sway` nested) or a separate user account for risky work such as the panel takeover, so a bug never breaks your own session. |
 
@@ -947,7 +947,7 @@ These are the project's existing conventions (`CONTRIBUTING.md`, `plan.md` §3.1
 
 | # | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|---|
-| R1 | KWin refuses `org_kde_plasma_window_management` for Muelle (packaging path, AppImage, future policy) | Medium | High | Spike 0c. Native packages with a stable path. Fallback: a KWin script (JS loaded through `org.kde.kwin.Scripting`) that exposes the window list over D-Bus. |
+| R1 | KWin refuses `org_kde_plasma_window_management` for Windocker (packaging path, AppImage, future policy) | Medium | High | Spike 0c. Native packages with a stable path. Fallback: a KWin script (JS loaded through `org.kde.kwin.Scripting`) that exposes the window list over D-Bus. |
 | R2 | CPU raster misses the frame budget at 4K/144 Hz | Medium | Medium | Spike 0b; design B (subsurfaces); damage-limited redraw; cached mip levels. |
 | R3 | No safe, non-persistent way to hide the Plasma panel | Medium | High | Opt-in persistent change with backup and restore (14.1), or no takeover at all: the dock coexists, and the user removes their panel by choice. |
 | R4 | GNOME extension maintenance burden | High | Medium | Tier 3; keep the extension tiny and mechanical; consider community co-maintainers. |
@@ -973,13 +973,13 @@ These are the project's existing conventions (`CONTRIBUTING.md`, `plan.md` §3.1
 9. **XWayland apps** have `WM_CLASS` instead of `app_id`, and some backends report them differently. Test old X11 apps (e.g., some Java and Wine apps).
 10. **Startup notification:** use `xdg-activation` tokens and the bounce until the window appears, with a timeout, so the dock never bounces forever.
 11. **Session restore:** Plasma restores apps at login. The dock must start fast and match restored windows without a launch bounce.
-12. **Locale and formats:** the clock uses `LC_TIME`; the language follows `LANG`/`LC_MESSAGES`, mapped to Muelle's languages (the existing "Auto").
+12. **Locale and formats:** the clock uses `LC_TIME`; the language follows `LANG`/`LC_MESSAGES`, mapped to Windocker's languages (the existing "Auto").
 13. **Packaging the WordNet dictionary:** keep the per-user download script, as on Windows; don't bundle large data into packages.
 14. **Licenses:** protocol XML files carry their own licenses (mostly MIT/X11, some LGPL in KDE's). Generated bindings are fine, but list them in `THIRD-PARTY` notices; `cargo deny` checks the crates.
 15. **ARM64** is growing on Linux (Asahi, Snapdragon X). Keep the code free of x86 assumptions; add builds in Phase 11.
 16. **Accessibility on Wayland** depends on AT-SPI through AccessKit. A custom-drawn dock is invisible to screen readers without it.
 17. **Touch and pen:** Steam Deck desktop mode and convertible laptops. A dock that ignores `wl_touch` is unusable there.
-18. **Do not compete with the desktop's own services.** Muelle must not become a notification daemon, a polkit agent or a screen locker. Leave those to Plasma or GNOME.
+18. **Do not compete with the desktop's own services.** Windocker must not become a notification daemon, a polkit agent or a screen locker. Leave those to Plasma or GNOME.
 19. **The Windows website and README promise "Windows 10 and 11".** Update public wording only when the beta is real, and label it beta.
 
 ---
@@ -991,7 +991,7 @@ These are the project's existing conventions (`CONTRIBUTING.md`, `plan.md` §3.1
 | §12.1 Restored windows opened behind ("it closes when I open it") | Always pass `xdg-activation` tokens when launching or activating. Test focus on every backend. |
 | §12.5 The dock took about 1 minute to appear at boot | Start with `graphical-session.target`; draw the dock before any slow work; load icons from the cache first. |
 | §12.6 Invisible or blocked dock: recovery | systemd restart policy, compositor-loss handling, `--restore` lifeline. |
-| #230 / 2026-12-14: a backup of the user's taskbar preference was overwritten with Muelle's own value | Record originals once; never record Muelle's own value; restore before un-hiding (14.1). |
+| #230 / 2026-12-14: a backup of the user's taskbar preference was overwritten with Windocker's own value | Record originals once; never record Windocker's own value; restore before un-hiding (14.1). |
 | #235: mirrors on secondary displays never hid and covered windows | Every per-output surface follows the same visibility rules. Add a test for each rule with several outputs. |
 | §8.2.4: an idempotent recomposition fixed a loop of 18 recompositions in 20 s at rest | Ignore the dock's own exclusive-zone and configure events; compare scene keys before re-laying out. |
 | §8.2.2: the GPU device cost 46 MB and WARP 1 MB | No GPU context in the always-on process unless measured otherwise. |
@@ -1017,11 +1017,11 @@ Initial entries (all **proposed**; Ismail confirms or replaces them):
 | D-03 | Native Wayland client (SCTK), no GUI toolkit in the dock | 5.2 |
 | D-04 | CPU raster (tiny-skia + shm) unless Phase 0 data favors subsurfaces | 5.3 |
 | D-05 | `zbus` on one background thread; `calloop` single UI loop | 5.6, 5.7 |
-| D-06 | Same workspace; cfg gating; Linux binary `muelle-linux` installed as `muelle` | 5.1, 7.3 |
+| D-06 | Same workspace; cfg gating; Linux binary `windocker-linux` installed as `windocker` | 5.1, 7.3 |
 | D-07 | Reuse the Tauri Settings app with capability filtering | 5.8 |
 | D-08 | Native packages + AUR first, AppImage portable, no Flatpak for the dock | 13 |
 | D-09 | systemd user service replaces the resident watchdog where available | 7.4 |
-| D-10 | App ID `io.github.crafter_station.Muelle` (or a project domain) | 13.3 |
+| D-10 | App ID `io.github.temidayoxyz.Windocker` (or a project domain) | 13.3 |
 | D-11 | Panel takeover is opt-in; non-persistent mechanism preferred | 14.1 |
 
 ---
