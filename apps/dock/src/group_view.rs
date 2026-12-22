@@ -7,8 +7,8 @@
 use std::time::Instant;
 
 use anyhow::Result;
-use muelle_core::frame::DockEdge;
-use muelle_shell::{system::animations_enabled, tracker};
+use windocker_core::frame::DockEdge;
+use windocker_shell::{system::animations_enabled, tracker};
 use windows::{
     UI::{
         Color,
@@ -411,7 +411,7 @@ impl GroupView {
         // `view` owns the HWND even if the graphics setup below fails.
         let hwnd = unsafe {
             let instance = GetModuleHandleW(None)?;
-            let class = w!("MuelleGroupView");
+            let class = w!("WindockerGroupView");
             RegisterClassW(&WNDCLASSW {
                 lpfnWndProc: Some(group_view_proc),
                 hInstance: instance.into(),
@@ -422,7 +422,7 @@ impl GroupView {
             CreateWindowExW(
                 WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 class,
-                w!("Muelle group"),
+                w!("Windocker group"),
                 WS_POPUP,
                 0,
                 0,
@@ -462,7 +462,7 @@ impl GroupView {
         };
         // The grid's panel is glass, as the dock: same backdrop setup. Older
         // Windows versions fall back to an opaque theme.
-        let _ = muelle_shell::system::enable_host_backdrop(hwnd.0 as isize);
+        let _ = windocker_shell::system::enable_host_backdrop(hwnd.0 as isize);
         // SAFETY: This process owns the top-level destination window.
         view.target = Some(unsafe {
             gfx.compositor
@@ -520,7 +520,7 @@ impl GroupView {
             if let Some(badge) = &mut item.attention {
                 badge.set_visible(on)?;
                 badge.place(
-                    muelle_core::layout::Rect {
+                    windocker_core::layout::Rect {
                         x: 0.0,
                         y: 0.0,
                         width: (rect.right - rect.left) as f32,
@@ -934,7 +934,7 @@ impl DragGhost {
         // the HWND as soon as it exists.
         let hwnd = unsafe {
             let instance = GetModuleHandleW(None)?;
-            let class = w!("MuelleDragGhost");
+            let class = w!("WindockerDragGhost");
             RegisterClassW(&WNDCLASSW {
                 lpfnWndProc: Some(ghost_proc),
                 hInstance: instance.into(),
@@ -951,7 +951,7 @@ impl DragGhost {
                     | WS_EX_TOOLWINDOW
                     | WS_EX_NOACTIVATE,
                 class,
-                w!("Muelle"),
+                w!("Windocker"),
                 WS_POPUP,
                 0,
                 0,

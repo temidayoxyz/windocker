@@ -1,6 +1,6 @@
 //! Claude's crab: drawn on its own grid, not as a `Pet`.
 use super::art::{Face, paint};
-use muelle_shell::icons::IconImage;
+use windocker_shell::icons::IconImage;
 
 pub(super) const WIDTH: usize = 22;
 

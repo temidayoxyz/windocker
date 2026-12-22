@@ -16,8 +16,8 @@ const CHARACTERS: [(&str, Character); 7] = [
 #[ignore = "Explicitly regenerates Settings sprites and a local contact sheet, without windows or input"]
 fn export_settings_mascot_previews() -> Result<()> {
     use std::fmt::Write;
-    let output = std::env::var_os("MUELLE_MASCOT_EXPORT")
-        .ok_or_else(|| anyhow::anyhow!("set MUELLE_MASCOT_EXPORT to an output folder"))?;
+    let output = std::env::var_os("WINDOCKER_MASCOT_EXPORT")
+        .ok_or_else(|| anyhow::anyhow!("set WINDOCKER_MASCOT_EXPORT to an output folder"))?;
     let output = std::path::PathBuf::from(output);
     std::fs::create_dir_all(output.join("assets/mascots"))?;
     // idle, blink, happy, walk, wave, love, love-step. Keep the frame order

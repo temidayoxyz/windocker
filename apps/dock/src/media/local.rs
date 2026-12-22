@@ -22,8 +22,8 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use muelle_shell::{icons::IconImage, imagery};
 use serde::{Deserialize, Serialize};
+use windocker_shell::{icons::IconImage, imagery};
 use windows::{
     Foundation::{TimeSpan, TypedEventHandler, Uri},
     Media::{
@@ -44,7 +44,7 @@ use windows::{
 
 use super::{Control, RepeatMode, SeekRange, Timeline, Track};
 
-/// Dedicated synthetic player ID for Muelle's built-in local music player.
+/// Dedicated synthetic player ID for Windocker's built-in local music player.
 /// External Windows SMTC sessions start at `1` and increment sequentially.
 pub const LOCAL_PLAYER_ID: u64 = u64::MAX;
 
@@ -86,7 +86,7 @@ impl From<PersistedRepeat> for RepeatMode {
 }
 
 /// Last selected/playing local track & progress remembered across restarts
-/// while "always show local music" is enabled: `%LOCALAPPDATA%\Muelle\local-music.json`.
+/// while "always show local music" is enabled: `%LOCALAPPDATA%\Windocker\local-music.json`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct PersistedPlayback {
@@ -99,7 +99,7 @@ struct PersistedPlayback {
 
 impl PersistedPlayback {
     fn default_path() -> Option<PathBuf> {
-        Some(PathBuf::from(env::var_os("LOCALAPPDATA")?).join("Muelle\\local-music.json"))
+        Some(PathBuf::from(env::var_os("LOCALAPPDATA")?).join("Windocker\\local-music.json"))
     }
 
     fn load_from(path: &Path) -> Option<Self> {
@@ -715,8 +715,8 @@ impl LocalPlayer {
     ) -> Option<&MediaPlayer> {
         if self.player.is_none() {
             let player = MediaPlayer::new().ok()?;
-            // Keep Muelle's internal playback out of external SMTC session lists
-            // so Muelle never appears twice in the media switcher.
+            // Keep Windocker's internal playback out of external SMTC session lists
+            // so Windocker never appears twice in the media switcher.
             if let Ok(manager) = player.CommandManager() {
                 let _ = manager.SetIsEnabled(false);
             }
@@ -750,7 +750,7 @@ impl LocalPlayer {
                                 .ErrorMessage()
                                 .map(|s| s.to_string_lossy())
                                 .unwrap_or_default();
-                            muelle_shell::log::line(&format!(
+                            windocker_shell::log::line(&format!(
                                 "música local: error al reproducir ({code:?}): {msg}"
                             ));
                         }
@@ -805,7 +805,7 @@ impl LocalPlayer {
             return false;
         };
         let Some(source) = Self::open_source(&song.path) else {
-            muelle_shell::log::line(&format!(
+            windocker_shell::log::line(&format!(
                 "música local: no se pudo abrir {}",
                 song.path.display()
             ));
@@ -1705,7 +1705,7 @@ mod tests {
         use anyhow::Context;
 
         let state_file = env::temp_dir().join(format!(
-            "muelle-local-music-test-{}.json",
+            "windocker-local-music-test-{}.json",
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_nanos())

@@ -2,10 +2,10 @@
 //! bubbles) on it.
 
 use anyhow::Result;
-use muelle_config::{IslandPosition, IslandStyle, MenuBarIcon, PlayerStyle, UsageGauge};
-use muelle_shell::{accessories::Kind as AccessoryKind, status::Network, system};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use windocker_config::{IslandPosition, IslandStyle, MenuBarIcon, PlayerStyle, UsageGauge};
+use windocker_shell::{accessories::Kind as AccessoryKind, status::Network, system};
 use windows::{
     Foundation::TimeSpan,
     UI::Composition::{

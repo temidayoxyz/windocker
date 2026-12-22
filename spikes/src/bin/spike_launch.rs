@@ -4,7 +4,7 @@
 
 use std::{env, thread, time::Duration};
 
-use muelle_shell::launcher;
+use windocker_shell::launcher;
 use windows::Win32::{
     Foundation::HWND,
     System::SystemInformation::GetTickCount,

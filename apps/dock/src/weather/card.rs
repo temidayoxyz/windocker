@@ -4,8 +4,8 @@ use crate::{
     gfx::{Gfx, Ink, LabelBrush, WeatherGlyph},
 };
 use anyhow::Result;
-use muelle_config::WeatherStyle;
 use std::sync::OnceLock;
+use windocker_config::WeatherStyle;
 use windows::{
     UI::{
         Color,
@@ -48,10 +48,10 @@ pub struct Key {
     pub look: Look,
     pub scale: f32,
     pub revision: u64,
-    pub language: muelle_config::Language,
-    pub temperature_unit: muelle_config::WeatherTemperatureUnit,
+    pub language: windocker_config::Language,
+    pub temperature_unit: windocker_config::WeatherTemperatureUnit,
     /// What the weather is drawn on; the clock is always on the glass.
-    pub style: muelle_config::WeatherStyle,
+    pub style: windocker_config::WeatherStyle,
 }
 
 impl Key {
@@ -516,7 +516,7 @@ fn create(r: RECT) -> Result<HWND> {
     static CLASS: OnceLock<()> = OnceLock::new();
     unsafe {
         let instance = GetModuleHandleW(None)?;
-        let class = w!("MuelleWeather");
+        let class = w!("WindockerWeather");
         CLASS.get_or_init(|| {
             RegisterClassW(&WNDCLASSW {
                 lpfnWndProc: Some(procedure),
@@ -777,7 +777,7 @@ mod tests {
                                 },
                                 scale,
                                 revision: 0,
-                                language: muelle_config::Language::Es,
+                                language: windocker_config::Language::Es,
                                 temperature_unit: Default::default(),
                                 // Both styles (#201), on every material, at
                                 // half the scales each.
@@ -899,7 +899,7 @@ mod tests {
             },
             scale: 1.0,
             revision: 123,
-            language: muelle_config::Language::Es,
+            language: windocker_config::Language::Es,
             temperature_unit: Default::default(),
             style: Default::default(),
         };
@@ -926,7 +926,7 @@ mod tests {
         assert!(!base.same_surface(light));
         // Sky or glass (#201) draws another card.
         let glass = Key {
-            style: muelle_config::WeatherStyle::Glass,
+            style: windocker_config::WeatherStyle::Glass,
             ..base
         };
         assert!(!base.same_surface(glass));

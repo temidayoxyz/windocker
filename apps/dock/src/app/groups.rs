@@ -1,7 +1,7 @@
 //! Opening groups and coordinating their detached input/drag windows.
 
 use anyhow::Result;
-use muelle_core::magnify::magnify;
+use windocker_core::magnify::magnify;
 use windows::Win32::{
     Foundation::POINT,
     UI::{Input::KeyboardAndMouse::SetCapture, WindowsAndMessaging::SetTimer},
@@ -81,7 +81,7 @@ impl App {
                 .and_then(|visual| {
                     self.gfx
                         .icon_brush(&visual.icon, side.min(visual.icon.width))
-                        .inspect_err(|error| eprintln!("muelle: icono de `{app}`: {error:#}"))
+                        .inspect_err(|error| eprintln!("windocker: icono de `{app}`: {error:#}"))
                         .ok()
                 })
                 .or_else(|| self.placeholder.clone());
@@ -145,7 +145,7 @@ impl App {
             .or_else(|| self.placeholder.clone());
         self.ghost = brush.and_then(|brush| {
             DragGhost::show(&self.gfx, &brush, side, point)
-                .inspect_err(|error| eprintln!("muelle: icono arrastrado: {error:#}"))
+                .inspect_err(|error| eprintln!("windocker: icono arrastrado: {error:#}"))
                 .ok()
         });
         self.press = None;

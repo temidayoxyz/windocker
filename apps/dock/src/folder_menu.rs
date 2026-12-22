@@ -5,8 +5,8 @@
 
 use std::{cell::RefCell, ffi::c_void, ptr};
 
-use muelle_config::FolderSort;
-use muelle_shell::{
+use windocker_config::FolderSort;
+use windocker_shell::{
     folder::{self, FolderItem},
     icons::IconImage,
     system,

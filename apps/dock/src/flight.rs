@@ -11,7 +11,7 @@
 //!    screen: a snapshot, as macOS also uses for its genie;
 //! 3. the snapshot becomes one composition surface shared by thin horizontal
 //!    strips (plain composition visuals) that follow the genie curves
-//!    (`muelle_core::genie`), and they start flying at once;
+//!    (`windocker_core::genie`), and they start flying at once;
 //! 4. the stand-in stays under them for two more frames: composition commits
 //!    asynchronously while DWM drops a thumbnail on the very next frame, and
 //!    removing it at once left a frame with neither, a visible flash.
@@ -67,11 +67,11 @@ use std::{
 };
 
 use anyhow::Result;
-use muelle_core::{
+use windocker_core::{
     frame::DockEdge,
     genie::{Edges, Genie},
 };
-use muelle_shell::{icons::IconImage, screen, system, tracker};
+use windocker_shell::{icons::IconImage, screen, system, tracker};
 use windows::{
     Foundation::TimeSpan,
     UI::Composition::{
@@ -465,7 +465,7 @@ fn halved(image: &IconImage) -> IconImage {
 /// A transparent, click-through window that covers `screen` during a flight.
 fn create_window(screen: RECT) -> Option<HWND> {
     static CLASS: OnceLock<bool> = OnceLock::new();
-    let class = w!("MuelleFlight");
+    let class = w!("WindockerFlight");
     // SAFETY: Standard class registration and window creation on the UI
     // thread; the window is destroyed here on failure, or by `Flight::drop`.
     unsafe {
@@ -815,7 +815,7 @@ impl Flight {
         let (sender, shot) = channel();
         let (packed, packing) = channel();
         let capture = thread::Builder::new()
-            .name("muelle-capture".into())
+            .name("windocker-capture".into())
             .spawn(move || {
                 // SAFETY: `DwmFlush` is thread-safe and returns immediately on error.
                 unsafe {
@@ -1529,7 +1529,7 @@ mod native_tests {
                 CreateWindowExW(
                     WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                     w!("STATIC"),
-                    w!("Muelle flight stacking regression"),
+                    w!("Windocker flight stacking regression"),
                     WS_POPUP,
                     -32000,
                     -32000,
@@ -1586,7 +1586,7 @@ mod native_tests {
             CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 w!("STATIC"),
-                w!("Muelle animation test"),
+                w!("Windocker animation test"),
                 WS_OVERLAPPEDWINDOW,
                 10,
                 10,

@@ -1,4 +1,4 @@
-//! The search window runs in a process of its own (`muelle.exe
+//! The search window runs in a process of its own (`windocker.exe
 //! --search-worker`), which the dock starts while search is on. It exits by
 //! itself when the dock does.
 
@@ -8,7 +8,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-use muelle_shell::{launcher, search_link};
+use windocker_shell::{launcher, search_link};
 
 /// The setting in effect, for the menu bar's button.
 static ENABLED: AtomicBool = AtomicBool::new(false);
@@ -61,10 +61,10 @@ fn start() {
     // A second copy started meanwhile leaves the first in charge.
     let started = env::current_exe().and_then(|exe| {
         Command::new(exe)
-            .args([muelle_search::FLAG, &process::id().to_string()])
+            .args([windocker_search::FLAG, &process::id().to_string()])
             .spawn()
     });
     if let Err(error) = started {
-        muelle_shell::log::line(&format!("no se pudo iniciar la búsqueda: {error}"));
+        windocker_shell::log::line(&format!("no se pudo iniciar la búsqueda: {error}"));
     }
 }

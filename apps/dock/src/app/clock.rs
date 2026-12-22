@@ -9,8 +9,8 @@ use crate::{
     weather::{Card, Key, Placement, card_spans, cards_length, event, place_card},
 };
 use anyhow::Result;
-use muelle_config::DockWidget;
-use muelle_shell::launcher;
+use windocker_config::DockWidget;
+use windocker_shell::launcher;
 use windows::Win32::{
     Foundation::{HWND, POINT},
     System::SystemInformation::GetLocalTime,
@@ -88,7 +88,7 @@ fn order_for(
     widget: DockWidget,
     at: f32,
     icon: f32,
-    edge: muelle_core::frame::DockEdge,
+    edge: windocker_core::frame::DockEdge,
     compact: bool,
 ) -> Vec<DockWidget> {
     let others: Vec<DockWidget> = cards.iter().copied().filter(|&w| w != widget).collect();
@@ -206,7 +206,7 @@ impl App {
             language: crate::strings::language(),
             temperature_unit: self.config.weather_temperature_unit,
             // The clock is always on the glass.
-            style: muelle_config::WeatherStyle::Glass,
+            style: windocker_config::WeatherStyle::Glass,
         };
         if key.visible_bounds().is_none() {
             self.suspend_clock();
@@ -229,7 +229,7 @@ impl App {
             // SAFETY: Our own window, on its thread; the same id replaces it.
             unsafe { SetTimer(Some(self.input), CLOCK_TIMER, wait, None) };
             crate::recovery::graphics_error(&error);
-            muelle_shell::log::line(&format!("tarjeta del reloj: {error:#}"));
+            windocker_shell::log::line(&format!("tarjeta del reloj: {error:#}"));
             return;
         }
         self.clock.failed = None;
@@ -350,7 +350,7 @@ impl App {
             gfx: self.gfx.clone(),
             target: MenuTarget::Clock,
             items: vec![
-                MenuItem::Header(muelle_shell::system::long_date()),
+                MenuItem::Header(windocker_shell::system::long_date()),
                 MenuItem::Separator,
                 MenuItem::action(DATE_SETTINGS, text.date_time_settings),
                 MenuItem::Separator,
@@ -366,8 +366,8 @@ impl App {
         Ok(match command {
             DATE_SETTINGS => Some(Outside::Open("ms-settings:dateandtime".into())),
             HIDE => {
-                muelle_config::update_preferences(
-                    &muelle_config::default_path(),
+                windocker_config::update_preferences(
+                    &windocker_config::default_path(),
                     serde_json::Map::from_iter([("dockClock".to_owned(), false.into())]),
                 )?;
                 self.config.dock_clock = false;
@@ -440,14 +440,14 @@ impl App {
                     // The same cards fill the same run: the stage stands.
                     stage.key.widgets = drag.order;
                     self.config.dock_widget_order = saved.clone();
-                    if let Err(error) = muelle_config::update_preferences(
-                        &muelle_config::default_path(),
+                    if let Err(error) = windocker_config::update_preferences(
+                        &windocker_config::default_path(),
                         serde_json::Map::from_iter([(
                             "dockWidgetOrder".to_owned(),
                             serde_json::to_value(&saved)?,
                         )]),
                     ) {
-                        muelle_shell::log::line(&format!("orden de las tarjetas: {error:#}"));
+                        windocker_shell::log::line(&format!("orden de las tarjetas: {error:#}"));
                     }
                 }
             }
@@ -461,8 +461,8 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::{card_raise_order, order_for};
-    use muelle_config::DockWidget::{Clock, Weather};
-    use muelle_core::frame::DockEdge;
+    use windocker_config::DockWidget::{Clock, Weather};
+    use windocker_core::frame::DockEdge;
 
     #[test]
     fn card_raise_order_always_raises_both_and_keeps_dragged_card_on_top() {

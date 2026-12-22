@@ -3,8 +3,8 @@
 use std::time::Instant;
 
 use anyhow::Result;
-use muelle_core::{bounce, layout::Rect, magnify::magnify, roster::is_separator_id};
-use muelle_shell::{
+use windocker_core::{bounce, layout::Rect, magnify::magnify, roster::is_separator_id};
+use windocker_shell::{
     files, pins,
     tracker::{self, normalize_id},
 };
@@ -195,7 +195,7 @@ impl App {
         if let Some(view) = &self.group_view
             && let Ok(Some((id, _))) = view.item_at_cursor()
             && (tracker::is_program(&id)
-                || muelle_shell::browser_profiles::is_profile(&id)
+                || windocker_shell::browser_profiles::is_profile(&id)
                 || tracker::is_shortcut(&id)
                 || pins::launch_target(&id).is_some())
         {
@@ -225,7 +225,7 @@ impl App {
             }
             Role::App
                 if tracker::is_program(&id)
-                    || muelle_shell::browser_profiles::is_profile(&id)
+                    || windocker_shell::browser_profiles::is_profile(&id)
                     || tracker::is_shortcut(&id)
                     || pins::launch_target(&id).is_some() =>
             {
@@ -259,7 +259,7 @@ impl App {
     }
 
     /// A single app or shortcut dropped between icons is pinned there.
-    pub(super) fn pin_action(&self, state: &muelle_core::magnify::Magnified) -> DropAction {
+    pub(super) fn pin_action(&self, state: &windocker_core::magnify::Magnified) -> DropAction {
         if let Some(folder) = self.incoming_folder.clone()
             && self.pinned_folder(&folder).is_none()
         {
@@ -486,7 +486,7 @@ impl App {
             }),
             DropAction::Pin { id, before } => {
                 // A dropped shortcut that is needed to open the app (it has
-                // arguments, or opens a script) is kept as Muelle's own copy,
+                // arguments, or opens a script) is kept as Windocker's own copy,
                 // so the pin keeps working if the original is deleted.
                 let id = match files.first() {
                     Some(file) if tracker::is_shortcut(file) => {

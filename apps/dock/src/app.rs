@@ -55,8 +55,8 @@ use std::{
 };
 
 use anyhow::Result;
-use muelle_config::{Config, DockDensity, ExplorerIcon, StartIcon};
-use muelle_core::{
+use windocker_config::{Config, DockDensity, ExplorerIcon, StartIcon};
+use windocker_core::{
     attention::Attention,
     frame::{DockEdge, Frame as DockFrame},
     layout::{ItemKind, Layout, Rect},
@@ -64,7 +64,7 @@ use muelle_core::{
     roster::Roster,
     spring::Spring,
 };
-use muelle_shell::{
+use windocker_shell::{
     appbar::AppBar,
     end_task::PreparedEndTask,
     jumplist, launcher, power,
@@ -143,11 +143,11 @@ const PBT_APMRESUMEAUTOMATIC: usize = 0x0012;
 const PBT_APMPOWERSTATUSCHANGE: usize = 0x000A;
 const PBT_POWERSETTINGCHANGE: usize = 0x8013;
 
-const WINDOW_CLASS: PCWSTR = muelle_shell::dock_link::DOCK_WINDOW_CLASS;
+const WINDOW_CLASS: PCWSTR = windocker_shell::dock_link::DOCK_WINDOW_CLASS;
 /// Dedicated class for the Dock's replaceable visual composition surface so
 /// `FindWindowW(WINDOW_CLASS, ...)` always resolves to the permanent input/control
 /// window and destroying a stale visual HWND never triggers `WM_DESTROY` shutdown.
-const VISUAL_WINDOW_CLASS: PCWSTR = w!("MuelleVisualWindow");
+const VISUAL_WINDOW_CLASS: PCWSTR = w!("WindockerVisualWindow");
 const APPBAR_CALLBACK: u32 = WM_APP + 1;
 const TASKBAR_TAKEN: u32 = WM_APP + 2;
 const BIN_CHANGED: u32 = WM_APP + 3;
@@ -168,7 +168,7 @@ pub(crate) const HEALTH_CHECK: u32 = WM_APP + 9;
 /// window can show again (see `App::reveal_dock`).
 const DOCK_MOVED: u32 = WM_APP + 13;
 /// The badges apps keep in Windows' notification platform changed (see
-/// `muelle_shell::app_badges`).
+/// `windocker_shell::app_badges`).
 const APP_BADGES_CHANGED: u32 = WM_APP + 14;
 /// The dock's first frame is on screen: the menu bar can start (see
 /// `App::start_menu_bar`).
@@ -321,8 +321,8 @@ const MERGE_SIDE: f32 = 0.25;
 /// Longest hover label of a group, which lists its apps.
 const GROUP_LABEL_CHARS: usize = 48;
 
-const START_ID: &str = "muelle:start";
-const WINDOW_ID_PREFIX: &str = "muelle:window:";
+const START_ID: &str = "windocker:start";
+const WINDOW_ID_PREFIX: &str = "windocker:window:";
 const WINDOW_TITLE_CHARS: usize = 40;
 /// Fraction of a thumbnail slot covered by the app badge (see `scene`).
 const BADGE_CORNER: f32 = crate::scene::BADGE_SIZE * crate::scene::BADGE_INSIDE;
@@ -497,7 +497,7 @@ pub(crate) enum Outside {
     /// The shortcuts folder's contents, as a menu beside its icon.
     FolderMenu {
         folder: String,
-        sort: muelle_config::FolderSort,
+        sort: windocker_config::FolderSort,
         anchor: POINT,
         placement: menu::Placement,
         dark: bool,
@@ -702,7 +702,7 @@ struct StageKey {
     max_scale: f32,
     indicators: bool,
     /// The cards at the Dock's end, in order (`Config::dock_widgets`).
-    widgets: Vec<muelle_config::DockWidget>,
+    widgets: Vec<windocker_config::DockWidget>,
     /// The weather card without its place and conditions (#198).
     weather_compact: bool,
     /// Every icon on a tile, with the colors chosen by hand (#195).
@@ -884,13 +884,13 @@ pub(crate) struct App {
     /// Energy saver on or off: glass follows (see `system::transparency_enabled`).
     _saver_watch: power::SaverWatch,
     /// Hears pins and unpins on the Windows taskbar.
-    pin_watch: Option<muelle_shell::watch::RegistryWatch>,
-    badge_watch: Option<muelle_shell::watch::RegistryWatch>,
+    pin_watch: Option<windocker_shell::watch::RegistryWatch>,
+    badge_watch: Option<windocker_shell::watch::RegistryWatch>,
     /// Reads the badges apps keep in Windows' notification platform (issue
     /// #74), while Windows shows taskbar badges.
-    app_badges: Option<muelle_shell::app_badges::Watch>,
+    app_badges: Option<windocker_shell::app_badges::Watch>,
     /// Each app's badge from there, by its AppUserModelID.
-    badge_counts: HashMap<String, muelle_shell::app_badges::Badge>,
+    badge_counts: HashMap<String, windocker_shell::app_badges::Badge>,
     attention: Attention,
     attention_enabled: bool,
     assets: HashMap<String, Asset>,
@@ -991,7 +991,7 @@ pub(crate) struct App {
     start_open: bool,
     /// Takes taps of the Windows key while Start opens on the pointer's
     /// display (`Config::start_on_pointer_display`).
-    win_key: Option<muelle_shell::winkey::WinKey>,
+    win_key: Option<windocker_shell::winkey::WinKey>,
     /// The crab, while it is out (see `perform`).
     mascot: Option<mascot::Mascot>,
     companion: companion::State,
@@ -1024,7 +1024,7 @@ mod stage_key_tests {
             edge: DockEdge::Bottom,
             top_inset: 0,
             scale: 1.0,
-            look: crate::appearance::resolve(muelle_config::Appearance::Dark, false, false),
+            look: crate::appearance::resolve(windocker_config::Appearance::Dark, false, false),
             bin_full: false,
             auto_hide: false,
             smart_hide: false,
@@ -1107,10 +1107,10 @@ pub(crate) fn with_app_then(what: &str, action: impl FnOnce(&mut App) -> Result<
         // Modal calls run outside the borrow, so this should not happen. If it
         // does, discard the message rather than terminating the dock.
         let Ok(mut app) = cell.try_borrow_mut() else {
-            // Write it to muelle.log, not only stderr (which a release dock
+            // Write it to windocker.log, not only stderr (which a release dock
             // lacks), so a dropped click or animation end shows in bug reports.
             let dropped = DROPPED_EVENTS.fetch_add(1, Ordering::Relaxed) + 1;
-            muelle_shell::log::line(&format!(
+            windocker_shell::log::line(&format!(
                 "{what}: el dock estaba ocupado; se ignora (descartados: {dropped})"
             ));
             return None;
@@ -1119,7 +1119,7 @@ pub(crate) fn with_app_then(what: &str, action: impl FnOnce(&mut App) -> Result<
             Some(Ok(outside)) => outside,
             Some(Err(error)) => {
                 crate::recovery::graphics_error(&error);
-                muelle_shell::log::line(&format!("{what}: {error:#}"));
+                windocker_shell::log::line(&format!("{what}: {error:#}"));
                 None
             }
             None => None,

@@ -256,7 +256,7 @@ fn main() {
         println!("round {r}: {line}");
         std::thread::sleep(Duration::from_millis(300));
         if open() {
-            muelle_shell::launcher::toggle_hidden_icons((1500, 34));
+            windocker_shell::launcher::toggle_hidden_icons((1500, 34));
             std::thread::sleep(Duration::from_millis(400));
         }
         println!("  closed: {}", !open());

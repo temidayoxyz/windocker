@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::Result;
-use muelle_shell::{sample, system::primary_monitor, tracker};
+use windocker_shell::{sample, system::primary_monitor, tracker};
 use windows::Win32::UI::WindowsAndMessaging::SetTimer;
 
 use super::App;

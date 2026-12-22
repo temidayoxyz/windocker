@@ -1,9 +1,9 @@
 //! DPI/theme-aware icon and label cache; bounded shell asset delivery.
 
 use anyhow::Result;
-use muelle_config::{ExplorerIcon, IconPlate, StartIcon};
-use muelle_core::frame::DockEdge;
-use muelle_shell::{icons::IconImage, recycle_bin, tracker};
+use windocker_config::{ExplorerIcon, IconPlate, StartIcon};
+use windocker_core::frame::DockEdge;
+use windocker_shell::{icons::IconImage, recycle_bin, tracker};
 
 use crate::{assets::fallback_name, strings::text};
 
@@ -83,7 +83,7 @@ impl App {
             self.placeholder = self.gfx.placeholder_brush(wanted, light).ok();
         }
         let all_entries = (self.config.dock_all_displays
-            && self.config.dock_apps == muelle_config::DockApps::Display)
+            && self.config.dock_apps == windocker_config::DockApps::Display)
             .then(|| self.current_entries());
         let entries = all_entries.as_deref().unwrap_or(&self.entries);
         for entry in entries {
@@ -118,7 +118,7 @@ impl App {
                         entry.members.len(),
                         crate::scene::Theme::new(look).group_style(),
                     )
-                    .inspect_err(|error| eprintln!("muelle: icono del grupo `{id}`: {error:#}"))
+                    .inspect_err(|error| eprintln!("windocker: icono del grupo `{id}`: {error:#}"))
                     .ok()
                     .or_else(|| self.placeholder.clone());
                 let names: Vec<String> = entry
@@ -134,7 +134,9 @@ impl App {
                 let label = self
                     .gfx
                     .label_brush(&label_text, scale, light, edge)
-                    .inspect_err(|error| eprintln!("muelle: etiqueta del grupo `{id}`: {error:#}"))
+                    .inspect_err(|error| {
+                        eprintln!("windocker: etiqueta del grupo `{id}`: {error:#}")
+                    })
                     .ok();
                 self.assets.insert(
                     id.clone(),
@@ -231,7 +233,7 @@ impl App {
                     let tiled = tiled_icon(&self.config, id, image, glyph, side);
                     self.gfx
                         .icon_brush(tiled.as_ref().unwrap_or(image), side)
-                        .inspect_err(|error| eprintln!("muelle: icono de `{id}`: {error:#}"))
+                        .inspect_err(|error| eprintln!("windocker: icono de `{id}`: {error:#}"))
                         .ok()
                 })
                 .or_else(|| self.placeholder.clone());
@@ -240,7 +242,7 @@ impl App {
                 let label = self
                     .gfx
                     .label_brush(&name, scale, light, edge)
-                    .inspect_err(|error| eprintln!("muelle: etiqueta de `{id}`: {error:#}"))
+                    .inspect_err(|error| eprintln!("windocker: etiqueta de `{id}`: {error:#}"))
                     .ok();
                 (label, name)
             });
@@ -359,7 +361,7 @@ fn retiled(
 /// one taken from the icon. `None` keeps the icon as it is: tiles off, or
 /// this item asked to keep its own (#195).
 fn tiled_icon(
-    config: &muelle_config::Config,
+    config: &windocker_config::Config,
     id: &str,
     image: &IconImage,
     glyph: Option<crate::tiles::Glyph>,

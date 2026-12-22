@@ -26,7 +26,7 @@ pub use monitor::{Monitor, worker_main};
 use std::{env, path::PathBuf, time::SystemTime};
 
 use chrono::{DateTime, Local, Utc};
-use muelle_shell::icons::IconImage;
+use windocker_shell::icons::IconImage;
 
 use crate::assets::decode_png;
 use serde::{Deserialize, Serialize};

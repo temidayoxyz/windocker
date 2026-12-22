@@ -105,8 +105,8 @@ fn frame(dc: &ID2D1DeviceContext, character: Character, t: f32, x: f32, y: f32) 
 #[test]
 #[ignore = "Explicit local image export using production art; no windows, input or system changes"]
 fn export_mascot_workout_frames() -> Result<()> {
-    let output = std::env::var_os("MUELLE_WORKOUT_EXPORT")
-        .ok_or_else(|| anyhow::anyhow!("set MUELLE_WORKOUT_EXPORT"))?;
+    let output = std::env::var_os("WINDOCKER_WORKOUT_EXPORT")
+        .ok_or_else(|| anyhow::anyhow!("set WINDOCKER_WORKOUT_EXPORT"))?;
     let output = std::path::PathBuf::from(output);
     std::fs::create_dir_all(&output)?;
     let assets = output.join("assets/mascots");

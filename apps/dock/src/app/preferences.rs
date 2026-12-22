@@ -3,9 +3,9 @@
 use std::{env, path::Path};
 
 use anyhow::{Context, Result};
-use muelle_config::{Config, DockGroup, MenuBarIcon};
-use muelle_core::roster::{Group, Roster};
-use muelle_shell::{
+use windocker_config::{Config, DockGroup, MenuBarIcon};
+use windocker_core::roster::{Group, Roster};
+use windocker_shell::{
     pins::{app_exists, taskbar_pins, taskbar_pins_if_readable},
     system::{monitor_at, monitor_rects, primary_monitor},
     tracker::{self, normalize_id},
@@ -28,7 +28,7 @@ pub(super) fn explorer_id() -> String {
 
 fn is_legacy_explorer_pin(id: &str) -> bool {
     id.strip_prefix("shell:AppsFolder\\")
-        .is_some_and(|aumid| aumid.eq_ignore_ascii_case(muelle_shell::pins::EXPLORER_APP_ID))
+        .is_some_and(|aumid| aumid.eq_ignore_ascii_case(windocker_shell::pins::EXPLORER_APP_ID))
 }
 
 /// Replaces any `shell:AppsFolder\Microsoft.Windows.Explorer` pin imported by
@@ -67,8 +67,8 @@ fn migrate_legacy_explorer_pin(config: &mut Config, roster: &mut Roster) -> (boo
 /// Saved settings or, on first launch, the defaults with the apps pinned to
 /// the Windows taskbar.
 pub(super) fn load_config() -> Config {
-    let path = muelle_config::default_path();
-    match muelle_config::load(&path) {
+    let path = windocker_config::default_path();
+    match windocker_config::load(&path) {
         Ok(Some(config)) => config,
         Ok(None) => {
             let pins = taskbar_pins();
@@ -77,18 +77,19 @@ pub(super) fn load_config() -> Config {
                 taskbar_pins: Some(pins),
                 ..Config::default()
             };
-            match muelle_config::update(&path, |saved| Ok(saved.unwrap_or_else(|| config.clone())))
-            {
+            match windocker_config::update(&path, |saved| {
+                Ok(saved.unwrap_or_else(|| config.clone()))
+            }) {
                 Ok(saved) => saved,
                 Err(error) => {
-                    eprintln!("muelle: {error}");
+                    eprintln!("windocker: {error}");
                     config
                 }
             }
         }
         Err(error) => {
             // Do not overwrite it; the user may want to repair the file.
-            eprintln!("muelle: {error}; se usan los valores por defecto");
+            eprintln!("windocker: {error}; se usan los valores por defecto");
             Config::default()
         }
     }
@@ -129,8 +130,8 @@ pub(super) fn roster_from(config: &Config) -> Roster {
 }
 
 pub(super) fn save_settings(roster: &Roster, config: &Config) {
-    if let Err(error) = save_dock_config(&muelle_config::default_path(), roster, config, false) {
-        eprintln!("muelle: {error}");
+    if let Err(error) = save_dock_config(&windocker_config::default_path(), roster, config, false) {
+        eprintln!("windocker: {error}");
     }
 }
 
@@ -140,7 +141,7 @@ pub(super) fn save_dock_config(
     config: &Config,
     toggle_hide: bool,
 ) -> Result<Config> {
-    let saved = muelle_config::update(path, |saved| {
+    let saved = windocker_config::update(path, |saved| {
         let mut saved = saved.unwrap_or_else(|| config.clone());
         saved.pinned = roster.pinned().to_vec();
         saved.groups = roster
@@ -165,7 +166,7 @@ pub(super) fn save_dock_config(
 /// Takes the shortcuts folder out of the dock. Only that preference changes
 /// on disk: Settings owns the others and may have changed them since.
 pub(super) fn forget_shortcuts_folder(config: &Config) -> Result<()> {
-    muelle_config::update(&muelle_config::default_path(), |saved| {
+    windocker_config::update(&windocker_config::default_path(), |saved| {
         let mut saved = saved.unwrap_or_else(|| config.clone());
         saved.shortcuts_folder = None;
         Ok(saved)
@@ -176,12 +177,12 @@ pub(super) fn forget_shortcuts_folder(config: &Config) -> Result<()> {
 /// Persists only the dock-owned `pinned_folders` list without overwriting
 /// preferences owned by Settings.
 pub(super) fn save_pinned_folders(config: &Config) {
-    if let Err(error) = muelle_config::update(&muelle_config::default_path(), |saved| {
+    if let Err(error) = windocker_config::update(&windocker_config::default_path(), |saved| {
         let mut saved = saved.unwrap_or_else(|| config.clone());
         saved.pinned_folders.clone_from(&config.pinned_folders);
         Ok(saved)
     }) {
-        eprintln!("muelle: {error}");
+        eprintln!("windocker: {error}");
     }
 }
 
@@ -198,7 +199,7 @@ pub(super) fn fixed_item_preference(role: Role) -> Option<&'static str> {
 pub(super) fn hide_fixed_item(path: &std::path::Path, role: Role) -> Result<Config> {
     let key = fixed_item_preference(role).context("el elemento no es un acceso fijo")?;
     let patch = serde_json::Map::from_iter([(key.to_owned(), serde_json::Value::Bool(false))]);
-    Ok(muelle_config::update_preferences(path, patch)?)
+    Ok(windocker_config::update_preferences(path, patch)?)
 }
 
 impl App {
@@ -207,7 +208,7 @@ impl App {
         self.close_preview();
         self.close_group_view();
         self.close_folder_stack();
-        let Ok(Some(saved)) = muelle_config::load(&muelle_config::default_path()) else {
+        let Ok(Some(saved)) = windocker_config::load(&windocker_config::default_path()) else {
             return Ok(());
         };
         self.apply_saved_config(saved)
@@ -265,7 +266,7 @@ impl App {
         if !config.genie {
             self.restore_transitions();
             self.snapshots.clear();
-            muelle_shell::screen::release_capture_cache();
+            windocker_shell::screen::release_capture_cache();
         }
         let hiding_changed = config.auto_hide != self.config.auto_hide
             || config.smart_hide != self.config.smart_hide;
@@ -397,13 +398,14 @@ impl App {
         save_settings(&self.roster, &self.config);
         // Settings owns this preference: only it changes on disk.
         if enable_pin_explorer
-            && let Err(error) = muelle_config::update(&muelle_config::default_path(), |saved| {
-                let mut saved = saved.unwrap_or_else(|| self.config.clone());
-                saved.pin_explorer = true;
-                Ok(saved)
-            })
+            && let Err(error) =
+                windocker_config::update(&windocker_config::default_path(), |saved| {
+                    let mut saved = saved.unwrap_or_else(|| self.config.clone());
+                    saved.pin_explorer = true;
+                    Ok(saved)
+                })
         {
-            eprintln!("muelle: {error}");
+            eprintln!("windocker: {error}");
         }
     }
 
@@ -435,7 +437,7 @@ impl App {
 
     pub(super) fn toggle_hiding(&mut self) -> Result<()> {
         let saved = save_dock_config(
-            &muelle_config::default_path(),
+            &windocker_config::default_path(),
             &self.roster,
             &self.config,
             true,
@@ -513,7 +515,7 @@ impl App {
                 self.config.menu_bar_auto_hide,
                 widgets,
             )
-            .inspect_err(|error| eprintln!("muelle: barra superior: {error:#}"))
+            .inspect_err(|error| eprintln!("windocker: barra superior: {error:#}"))
             .ok();
         }
         if let Some(bar) = &mut self.menubar {
@@ -551,11 +553,11 @@ impl App {
                     let toasts = self
                         .app_badges
                         .as_ref()
-                        .map_or_else(Default::default, muelle_shell::app_badges::Watch::toasts);
+                        .map_or_else(Default::default, windocker_shell::app_badges::Watch::toasts);
                     bar.set_notifications(&self.gfx, toasts)
                 });
             if let Err(error) = applied {
-                eprintln!("muelle: barra superior: {error:#}");
+                eprintln!("windocker: barra superior: {error:#}");
             }
         }
         self.sync_menu_bar_displays();
@@ -578,13 +580,13 @@ impl App {
             Vec::new()
         };
         if let Err(error) = bar.set_displays(&self.gfx, &displays) {
-            muelle_shell::log::line(&format!("barra superior en otras pantallas: {error:#}"));
+            windocker_shell::log::line(&format!("barra superior en otras pantallas: {error:#}"));
         }
     }
 
     /// Shows the name of the app in front, as the macOS menu bar does.
     pub(super) fn update_menu_bar_app(&mut self) -> Result<()> {
-        // One of Muelle's own menus holds the focus: the app in front, whose
+        // One of Windocker's own menus holds the focus: the app in front, whose
         // name stays up as on macOS, has not changed.
         if self.menubar.is_none() || self.menu_open {
             return Ok(());
@@ -652,8 +654,8 @@ fn dock_geometry_only(previous: &Config, next: &Config) -> bool {
 mod dock_preferences_tests {
     use super::super::visibility::rects_overlap;
     use super::*;
-    use muelle_config::DockDensity;
-    use muelle_core::{
+    use windocker_config::DockDensity;
+    use windocker_core::{
         layout::{ItemKind, Metrics, layout},
         spring::Spring,
     };
@@ -681,7 +683,7 @@ mod dock_preferences_tests {
         next.menu_bar = !previous.menu_bar;
         assert!(!dock_geometry_only(&previous, &next));
         next.menu_bar = previous.menu_bar;
-        next.appearance = muelle_config::Appearance::Dark;
+        next.appearance = windocker_config::Appearance::Dark;
         assert!(!dock_geometry_only(&previous, &next));
     }
 
@@ -690,7 +692,7 @@ mod dock_preferences_tests {
         for (auto_hide, smart_hide) in [(false, false), (true, false), (false, true), (true, true)]
         {
             let path = std::env::temp_dir().join(format!(
-                "muelle-hide-menu-{}-{auto_hide}-{smart_hide}.json",
+                "windocker-hide-menu-{}-{auto_hide}-{smart_hide}.json",
                 std::process::id()
             ));
             let config = Config {
@@ -699,7 +701,7 @@ mod dock_preferences_tests {
                 icon_size: 64,
                 ..Config::default()
             };
-            muelle_config::save(&path, &config)?;
+            windocker_config::save(&path, &config)?;
             let snapshot = Config::default(); // The latest saved choice wins over a stale view.
             let saved = save_dock_config(&path, &Roster::default(), &snapshot, true)?;
             assert_eq!(
@@ -786,7 +788,7 @@ mod dock_preferences_tests {
             }
         }
         let file = Fixture(env::temp_dir().join(format!(
-            "muelle-fixed-shortcuts-{}.json",
+            "windocker-fixed-shortcuts-{}.json",
             std::process::id()
         )));
         let initial = Config {
@@ -795,7 +797,7 @@ mod dock_preferences_tests {
             mascot: false,
             ..Config::default()
         };
-        muelle_config::save(&file.0, &initial)?;
+        windocker_config::save(&file.0, &initial)?;
         let downloads = hide_fixed_item(&file.0, Role::Folder)?;
         assert!(!downloads.show_downloads);
         assert!(downloads.show_trash && downloads.show_start);
@@ -902,7 +904,7 @@ mod dock_preferences_tests {
 
     #[test]
     fn auto_hide_presets_are_ordered_and_new_docks_start_fast() {
-        use muelle_config::DockAutoHideSpeed;
+        use windocker_config::DockAutoHideSpeed;
         let progress = |speed: DockAutoHideSpeed| {
             let mut spring = Spring::at(1.0, speed.omega());
             spring.target = 0.0;

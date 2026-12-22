@@ -10,7 +10,7 @@ use std::{
 };
 
 use anyhow::{Result, ensure};
-use muelle_shell::accessories::{Endpoint, Kind, Snapshot, State, assemble};
+use windocker_shell::accessories::{Endpoint, Kind, Snapshot, State, assemble};
 use windows::{
     Devices::Enumeration::{
         DeviceInformation, DeviceInformationKind, DeviceInformationUpdate, DeviceWatcher,
@@ -526,9 +526,9 @@ fn snapshot(
         }
     }
     devices.sort_by(|a, b| (a.kind, &a.id).cmp(&(b.kind, &b.id)));
-    devices.truncate(muelle_shell::accessories::MAX_DEVICES);
+    devices.truncate(windocker_shell::accessories::MAX_DEVICES);
     if devices.iter().any(|device| device.kind == Kind::Headset)
-        && let Some(active) = muelle_shell::status::default_audio_container()
+        && let Some(active) = windocker_shell::status::default_audio_container()
     {
         for device in &mut devices {
             device.active_audio = device.kind == Kind::Headset && device.id == active;

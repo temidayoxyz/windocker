@@ -1,6 +1,6 @@
 //! Weather-specific text, with the same resolved language as the Dock.
-use muelle_config::Language;
-use muelle_weather::Condition;
+use windocker_config::Language;
+use windocker_weather::Condition;
 pub struct Text {
     pub conditions: [&'static str; 11],
     pub title: &'static str,

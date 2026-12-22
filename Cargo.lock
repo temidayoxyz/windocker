@@ -2291,106 +2291,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "muelle"
-version = "0.1.48"
-dependencies = [
- "anyhow",
- "chrono",
- "muelle-config",
- "muelle-core",
- "muelle-search",
- "muelle-shell",
- "muelle-weather",
- "png",
- "reqwest",
- "serde",
- "serde_json",
- "windows",
- "windows-collections",
- "windows-core",
- "windows-future",
- "windows-numerics",
- "winresource",
-]
-
-[[package]]
-name = "muelle-config"
-version = "0.1.48"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "muelle-core"
-version = "0.1.48"
-
-[[package]]
-name = "muelle-hook"
-version = "0.1.48"
-dependencies = [
- "windows",
- "winresource",
-]
-
-[[package]]
-name = "muelle-search"
-version = "0.1.48"
-dependencies = [
- "muelle-config",
- "muelle-shell",
- "windows",
- "windows-numerics",
-]
-
-[[package]]
-name = "muelle-settings"
-version = "0.1.48"
-dependencies = [
- "base64 0.23.1",
- "muelle-config",
- "muelle-shell",
- "png",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "tauri",
- "tauri-build",
- "tauri-plugin-single-instance",
- "tauri-plugin-updater",
- "webview2-com",
- "windows",
- "windows-core",
- "windows-future",
-]
-
-[[package]]
-name = "muelle-shell"
-version = "0.1.48"
-dependencies = [
- "muelle-config",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "windows",
- "windows-core",
-]
-
-[[package]]
-name = "muelle-weather"
-version = "0.1.48"
-dependencies = [
- "chrono",
- "chrono-tz",
- "reqwest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "ndk"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3867,12 +3767,12 @@ name = "spikes"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "muelle-config",
- "muelle-core",
- "muelle-shell",
  "png",
  "serde",
  "serde_json",
+ "windocker-config",
+ "windocker-core",
+ "windocker-shell",
  "windows",
  "windows-collections",
  "windows-core",
@@ -5140,6 +5040,106 @@ name = "winapi-x86_64-pc-windows-gnu"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
+
+[[package]]
+name = "windocker"
+version = "0.1.48"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "png",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "windocker-config",
+ "windocker-core",
+ "windocker-search",
+ "windocker-shell",
+ "windocker-weather",
+ "windows",
+ "windows-collections",
+ "windows-core",
+ "windows-future",
+ "windows-numerics",
+ "winresource",
+]
+
+[[package]]
+name = "windocker-config"
+version = "0.1.48"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "windocker-core"
+version = "0.1.48"
+
+[[package]]
+name = "windocker-hook"
+version = "0.1.48"
+dependencies = [
+ "windows",
+ "winresource",
+]
+
+[[package]]
+name = "windocker-search"
+version = "0.1.48"
+dependencies = [
+ "windocker-config",
+ "windocker-shell",
+ "windows",
+ "windows-numerics",
+]
+
+[[package]]
+name = "windocker-settings"
+version = "0.1.48"
+dependencies = [
+ "base64 0.23.1",
+ "png",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+ "webview2-com",
+ "windocker-config",
+ "windocker-shell",
+ "windows",
+ "windows-core",
+ "windows-future",
+]
+
+[[package]]
+name = "windocker-shell"
+version = "0.1.48"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "windocker-config",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
+name = "windocker-weather"
+version = "0.1.48"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "window-vibrancy"

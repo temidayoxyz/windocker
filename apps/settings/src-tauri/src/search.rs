@@ -5,8 +5,6 @@ use std::{
     sync::atomic::{AtomicBool, AtomicU32, Ordering},
 };
 
-use muelle_config::{Hotkey, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN};
-use muelle_shell::search_link;
 use serde::Serialize;
 use tauri::{Emitter, WebviewWindow};
 use webview2_com::{
@@ -17,6 +15,8 @@ use webview2_com::{
         COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_UP, COREWEBVIEW2_PHYSICAL_KEY_STATUS,
     },
 };
+use windocker_config::{Hotkey, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN};
+use windocker_shell::search_link;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VK_CONTROL, VK_ESCAPE, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU,
     VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_TAB,
@@ -286,7 +286,7 @@ pub async fn clear_search_history() -> Result<(), String> {
         if search_link::is_running() {
             return Err("la búsqueda no responde".to_owned());
         }
-        let history = muelle_config::default_path().with_file_name("search-history.tsv");
+        let history = windocker_config::default_path().with_file_name("search-history.tsv");
         match fs::remove_file(history) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error.to_string()),
             _ => Ok(()),
@@ -305,7 +305,7 @@ pub fn initial_section() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::{CapturedKey, classify_accelerator, section_from};
-    use muelle_config::{MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN};
+    use windocker_config::{MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN};
 
     #[test]
     fn only_a_known_section_can_be_asked_for() {

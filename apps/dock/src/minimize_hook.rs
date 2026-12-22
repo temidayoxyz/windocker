@@ -1,5 +1,5 @@
 //! Hears of a minimize before Windows hides the window (issue #249), through
-//! `muelle_hook.dll` (`crates/muelle-hook`), installed next to `muelle.exe`.
+//! `windocker_hook.dll` (`crates/windocker-hook`), installed next to `windocker.exe`.
 //!
 //! With the genie on, a window vanishes the instant it minimizes, and the
 //! minimize event only comes afterwards: until the stand-in shows, the
@@ -47,14 +47,14 @@ use windows::{
     core::{HSTRING, s, w},
 };
 
-const DLL: &str = "muelle_hook.dll";
+const DLL: &str = "windocker_hook.dll";
 
-/// The message `muelle_cbt_proc` sends the dock's window: `wParam` is the
+/// The message `windocker_cbt_proc` sends the dock's window: `wParam` is the
 /// window about to minimize.
 pub fn message() -> u32 {
     static MESSAGE: OnceLock<u32> = OnceLock::new();
     // SAFETY: Registers a constant name.
-    *MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("Muelle.PreMinimize")) })
+    *MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("Windocker.PreMinimize")) })
 }
 
 struct Hook {
@@ -89,12 +89,12 @@ pub fn set_enabled(on: bool) {
 fn start() -> Option<Hook> {
     let path = std::env::current_exe().ok()?.with_file_name(DLL);
     if !path.is_file() {
-        muelle_shell::log::line("genio: falta muelle_hook.dll; solo el evento de minimizar");
+        windocker_shell::log::line("genio: falta windocker_hook.dll; solo el evento de minimizar");
         return None;
     }
     let (sender, started) = mpsc::channel();
     let worker = thread::Builder::new()
-        .name("muelle-minimize-hook".into())
+        .name("windocker-minimize-hook".into())
         .spawn(move || run(&path, &sender))
         .ok()?;
     match started.recv() {
@@ -110,17 +110,17 @@ fn start() -> Option<Hook> {
 /// 32-bit programs' calls arrive) until told to quit.
 fn run(path: &std::path::Path, started: &mpsc::Sender<Option<u32>>) {
     // SAFETY: The library and hook are this thread's, released below; the
-    // procedure has the `HOOKPROC` signature (`crates/muelle-hook`).
+    // procedure has the `HOOKPROC` signature (`crates/windocker-hook`).
     unsafe {
         let mut msg = MSG::default();
         // Makes the queue `set_enabled` posts to.
         let _ = PeekMessageW(&mut msg, None, WM_USER, WM_USER, PM_NOREMOVE);
         let Ok(library) = LoadLibraryW(&HSTRING::from(path.as_os_str())) else {
-            muelle_shell::log::line("genio: no se pudo cargar muelle_hook.dll");
+            windocker_shell::log::line("genio: no se pudo cargar windocker_hook.dll");
             let _ = started.send(None);
             return;
         };
-        let hook = GetProcAddress(library, s!("muelle_cbt_proc")).and_then(|procedure| {
+        let hook = GetProcAddress(library, s!("windocker_cbt_proc")).and_then(|procedure| {
             let procedure: HOOKPROC = Some(std::mem::transmute::<
                 unsafe extern "system" fn() -> isize,
                 unsafe extern "system" fn(i32, WPARAM, LPARAM) -> LRESULT,
@@ -128,12 +128,12 @@ fn run(path: &std::path::Path, started: &mpsc::Sender<Option<u32>>) {
             SetWindowsHookExW(WH_CBT, procedure, Some(library.into()), 0).ok()
         });
         let Some(hook) = hook else {
-            muelle_shell::log::line("genio: no se pudo instalar el gancho de minimizar");
+            windocker_shell::log::line("genio: no se pudo instalar el gancho de minimizar");
             let _ = FreeLibrary(library);
             let _ = started.send(None);
             return;
         };
-        muelle_shell::log::line("genio: gancho de minimizar activo");
+        windocker_shell::log::line("genio: gancho de minimizar activo");
         let _ = started.send(Some(GetCurrentThreadId()));
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
         stop(hook);

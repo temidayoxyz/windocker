@@ -15,12 +15,12 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use muelle_shell::{
+use serde::{Deserialize, Serialize};
+use windocker_shell::{
     files, jumplist, launcher,
     pins::{self, unpin_from_taskbar},
     recycle_bin, tracker,
 };
-use serde::{Deserialize, Serialize};
 use windows::Win32::{
     Foundation::{HANDLE, HWND, WAIT_TIMEOUT},
     System::{
@@ -114,7 +114,7 @@ impl Action {
         let owner = HWND::default();
         match self {
             Self::Settings { page, point } => {
-                let settings = env::current_exe()?.with_file_name("muelle-settings.exe");
+                let settings = env::current_exe()?.with_file_name("windocker-settings.exe");
                 let mut command = Command::new(settings);
                 command.arg(format!("--display-point={},{}", point.0, point.1));
                 match page {
@@ -133,10 +133,10 @@ impl Action {
             }
             // Through its shortcut when it has one with arguments (issue #8).
             Self::Open { id } => {
-                launcher::open(&muelle_shell::pins::launch_target(&id).unwrap_or(id))?
+                launcher::open(&windocker_shell::pins::launch_target(&id).unwrap_or(id))?
             }
             Self::OpenAsAdmin { id } => {
-                launcher::open_as_admin(&muelle_shell::pins::launch_target(&id).unwrap_or(id))?;
+                launcher::open_as_admin(&windocker_shell::pins::launch_target(&id).unwrap_or(id))?;
             }
             Self::Reveal { path } => launcher::reveal(&path)?,
             Self::OpenWith { app, files } => launcher::open_with(&app, &files)?,
@@ -186,7 +186,7 @@ impl<T: Send + 'static> Queue<T> {
             let receiver = Arc::clone(&receiver);
             let run = Arc::clone(&run);
             thread::Builder::new()
-                .name(format!("muelle-shell-{index}"))
+                .name(format!("windocker-shell-{index}"))
                 .spawn(move || {
                     loop {
                         let job = {
@@ -218,7 +218,7 @@ impl Workers {
     fn new() -> Result<Self> {
         let execute = |action| {
             if let Err(error) = start_helper(action) {
-                eprintln!("muelle: operación del shell: {error:#}");
+                eprintln!("windocker: operación del shell: {error:#}");
             }
         };
         Ok(Self {
@@ -260,14 +260,14 @@ fn notify_failure(message: &'static str) {
         return;
     }
     let shown = thread::Builder::new()
-        .name("muelle-shell-notice".into())
+        .name("windocker-shell-notice".into())
         .spawn(move || {
             // SAFETY: Independent native dialog; it never disables the dock.
             unsafe {
                 MessageBoxW(
                     None,
                     &windows::core::HSTRING::from(message),
-                    windows::core::w!("Muelle"),
+                    windows::core::w!("Windocker"),
                     MB_OK | MB_ICONWARNING,
                 );
             }

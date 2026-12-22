@@ -14,10 +14,10 @@ thiserror = "2"
 windows = "0.62"
 windows-core = "0.62"
 windows-numerics = "0.3"
-muelle-config = { path = "crates/muelle-config" }
-muelle-core = { path = "crates/muelle-core" }
-muelle-search = { path = "crates/muelle-search" }
-muelle-shell = { path = "crates/muelle-shell" }
+windocker-config = { path = "crates/windocker-config" }
+windocker-core = { path = "crates/windocker-core" }
+windocker-search = { path = "crates/windocker-search" }
+windocker-shell = { path = "crates/windocker-shell" }
 
 [workspace.lints.clippy]
 perf = { level = "deny", priority = -1 }

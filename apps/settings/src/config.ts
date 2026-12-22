@@ -82,7 +82,7 @@ export interface SearchKeyword {
   url: string;
 }
 
-/** Mirrors `muelle_config::SearchConfig`. */
+/** Mirrors `windocker_config::SearchConfig`. */
 export interface SearchConfig {
   enabled: boolean;
   hotkey: string;
@@ -123,7 +123,7 @@ export interface SearchConfig {
   keywords: SearchKeyword[];
 }
 
-/** The ranges `muelle_config` keeps these settings within. */
+/** The ranges `windocker_config` keeps these settings within. */
 export const SEARCH_LIMITS = {
   width: { min: 520, max: 960 },
   opacity: { min: 30, max: 95 },
@@ -133,12 +133,12 @@ export const SEARCH_LIMITS = {
   contentResults: { min: 1, max: 6 },
 } as const;
 
-/** Mirrors `muelle_config::MenuBarIcon`. */
+/** Mirrors `windocker_config::MenuBarIcon`. */
 export type MenuBarIcon = "ring" | "windows" | "macos" | "custom";
-/** Why a picture was refused: `muelle_shell::menu_icon::Problem` codes. */
+/** Why a picture was refused: `windocker_shell::menu_icon::Problem` codes. */
 export type IconProblem = "format" | "size" | "square" | "dimensions" | "save";
 
-/** Mirrors `muelle_config::Config`. */
+/** Mirrors `windocker_config::Config`. */
 export interface Config {
   version: number;
   pinned: string[];
@@ -298,7 +298,7 @@ export const MAX_MAGNIFIED_SIZE = 160;
 
 export const loadConfig = () => invoke<Config>("get_config");
 /** A `.catch` handler for failures the window recovers from on its own:
- * nothing is shown, but the error is written to muelle.log. */
+ * nothing is shown, but the error is written to windocker.log. */
 export const logError = (context: string) => (error: unknown) => {
   void invoke<void>("log_frontend_error", { context, message: String(error) }).catch(() => { });
 };

@@ -1,6 +1,6 @@
 //! Shared placement for event acts and the quiet companion.
 use super::{Character, art::cells};
-use muelle_core::frame::DockEdge;
+use windocker_core::frame::DockEdge;
 use windows::Win32::Foundation::RECT;
 use windows_numerics::Matrix4x4;
 

@@ -25,11 +25,11 @@ pub enum Act {
     Offline,
     /// The network is back after being lost.
     Online,
-    /// The first time Muelle is seen today: it crosses the dock and waves.
+    /// The first time Windocker is seen today: it crosses the dock and waves.
     Greeting,
     /// The recycle bin was emptied.
     Tidy,
-    /// Muelle was updated: the first start of a new version.
+    /// Windocker was updated: the first start of a new version.
     Updated,
     /// A long stretch of work without a pause: time for a break.
     Rest,

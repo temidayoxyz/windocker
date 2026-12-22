@@ -99,27 +99,27 @@ fn measure_weather_retained_ui_in_release() -> Result<()> {
         })?
     };
     let gfx = Gfx::new()?;
-    let mut forecast = muelle_weather::decode(include_bytes!(
-        "../../../../../crates/muelle-weather/tests/forecast.json"
+    let mut forecast = windocker_weather::decode(include_bytes!(
+        "../../../../../crates/windocker-weather/tests/forecast.json"
     ))?;
     let start = forecast.days[0].time;
     forecast.hours = (1..24)
-        .map(|i| muelle_weather::Hour {
+        .map(|i| windocker_weather::Hour {
             time: forecast.current.time + i * 3600,
             temperature_c: 15.0 + (i % 7) as f32,
             feels_like_c: Some(14.0),
             wind_kmh: Some(9.0),
-            condition: muelle_weather::Condition::PartlyCloudy,
+            condition: windocker_weather::Condition::PartlyCloudy,
             precipitation_percent: Some((i * 3) as u8),
             is_day: Some(i < 8),
         })
         .collect();
     forecast.days = (0..5)
-        .map(|i| muelle_weather::Day {
+        .map(|i| windocker_weather::Day {
             time: start + i * 86400,
             low_c: 10.0 + i as f32,
             high_c: 19.0 + i as f32,
-            condition: muelle_weather::Condition::PartlyCloudy,
+            condition: windocker_weather::Condition::PartlyCloudy,
             wind_max_kmh: Some(18.0),
             precipitation_percent: Some(30),
             sunrise: Some(start + i * 86400 + 6 * 3600),

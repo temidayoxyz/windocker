@@ -7,7 +7,7 @@
 
 use std::time::Instant;
 
-use muelle_shell::{icon_cache::IconCache, pins};
+use windocker_shell::{icon_cache::IconCache, pins};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 
 fn ms(start: Instant) -> f64 {
@@ -17,12 +17,12 @@ fn ms(start: Instant) -> f64 {
 fn main() -> anyhow::Result<()> {
     // SAFETY: Balanced by process exit.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-    let config = muelle_config::load(&muelle_config::default_path())?.unwrap_or_default();
+    let config = windocker_config::load(&windocker_config::default_path())?.unwrap_or_default();
     let ids = config.pinned;
     println!("{} pins", ids.len());
 
     let real = IconCache::default();
-    let scratch = std::env::temp_dir().join("muelle-spike-icons");
+    let scratch = std::env::temp_dir().join("windocker-spike-icons");
     let _ = std::fs::remove_dir_all(&scratch);
     let cold = IconCache::new(scratch.clone());
 

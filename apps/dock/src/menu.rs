@@ -16,7 +16,7 @@ use std::{
 };
 
 use anyhow::Result;
-use muelle_shell::icons::IconImage;
+use windocker_shell::icons::IconImage;
 use windows::{
     Foundation::TimeSpan,
     UI::{
@@ -197,7 +197,7 @@ fn show_at(
     match Popup::open(gfx, owner, items, anchor, look, placement, origin) {
         Ok(popup) => popup.run(),
         Err(error) => {
-            eprintln!("muelle: menú: {error:#}");
+            eprintln!("windocker: menú: {error:#}");
             show_native(owner, items, anchor, !look.light, placement)
         }
     }
@@ -317,7 +317,7 @@ impl Popup {
     ) -> Result<Self> {
         let c = &gfx.compositor;
         let dark = !look.light;
-        let scale = muelle_shell::system::monitor_at(anchor)
+        let scale = windocker_shell::system::monitor_at(anchor)
             .map(|monitor| monitor.scale)
             .unwrap_or_else(|| {
                 // SAFETY: Read-only query on our own window.
@@ -599,9 +599,9 @@ impl Popup {
         let (w, h) = (w + pad as i32 * 2, h + pad as i32 * 2);
 
         let hwnd = if spring.is_some() {
-            create_window(w!("MuelleSpringMenu"), false)?
+            create_window(w!("WindockerSpringMenu"), false)?
         } else {
-            create_window(w!("MuelleMenu"), true)?
+            create_window(w!("WindockerMenu"), true)?
         };
         // SAFETY: `hwnd` is the live window created above.
         let target = unsafe {
@@ -959,7 +959,7 @@ fn create_window(class: PCWSTR, framed: bool) -> Result<HWND> {
         let hwnd = CreateWindowExW(
             WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             class,
-            w!("Muelle"),
+            w!("Windocker"),
             WS_POPUP,
             0,
             0,
@@ -974,7 +974,7 @@ fn create_window(class: PCWSTR, framed: bool) -> Result<HWND> {
             apply_popup_frame(hwnd);
         } else {
             // Unsupported systems fall back to opaque menus.
-            let _ = muelle_shell::system::enable_host_backdrop(hwnd.0 as isize);
+            let _ = windocker_shell::system::enable_host_backdrop(hwnd.0 as isize);
         }
         Ok(hwnd)
     }
@@ -986,7 +986,7 @@ pub(crate) fn apply_popup_frame(hwnd: HWND) -> bool {
     let round = DWMWCP_ROUND;
     // The shared material draws its own rim. Avoid a second fixed DWM border.
     let border = COLORREF(0xffff_fffe); // DWMWA_COLOR_NONE
-    let _ = muelle_shell::system::enable_host_backdrop(hwnd.0 as isize);
+    let _ = windocker_shell::system::enable_host_backdrop(hwnd.0 as isize);
     // SAFETY: Attribute values have the expected type and size; hwnd is a
     // live window owned by the caller. Older systems can reject attributes.
     unsafe {
@@ -1102,7 +1102,7 @@ fn strip_mnemonic(label: &str) -> (String, Option<char>) {
 
 /// The user's accent color, as macOS highlights menus with its own.
 fn accent() -> Color {
-    muelle_shell::system::accent_color()
+    windocker_shell::system::accent_color()
         .map_or(rgba(10, 132, 255, 255), |[r, g, b]| rgba(r, g, b, 255))
 }
 
@@ -1371,7 +1371,7 @@ mod tests {
             CreateWindowExW(
                 Default::default(),
                 w!("STATIC"),
-                w!("Muelle menu test"),
+                w!("Windocker menu test"),
                 WS_POPUP,
                 0,
                 0,

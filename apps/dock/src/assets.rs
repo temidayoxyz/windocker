@@ -17,7 +17,7 @@ use std::{
 };
 
 use anyhow::Result;
-use muelle_shell::{
+use windocker_shell::{
     icon_cache::{AppVisual, IconCache},
     icons::IconImage,
     power,
@@ -49,7 +49,7 @@ pub struct Visuals {
     results: Receiver<Loaded>,
     ready: HashMap<Request, Option<AppVisual>>,
     pending: HashSet<Request>,
-    avatars: HashMap<String, Rc<muelle_shell::icons::IconImage>>,
+    avatars: HashMap<String, Rc<windocker_shell::icons::IconImage>>,
     /// Pictures drawn in place of an app's own (Finder for File Explorer).
     replaced: HashMap<String, &'static IconImage>,
     generations: HashMap<String, u64>,
@@ -66,7 +66,7 @@ impl Visuals {
             |id, variant| {
                 IconCache::default()
                     .get_variant(id, variant, ICON_SIZE)
-                    .inspect_err(|error| eprintln!("muelle: {error}"))
+                    .inspect_err(|error| eprintln!("windocker: {error}"))
                     .ok()
             },
         )
@@ -93,7 +93,7 @@ impl Visuals {
             let load = Arc::clone(&load);
             let window = Arc::clone(&window);
             thread::Builder::new()
-                .name(format!("muelle-icons-{index}"))
+                .name(format!("windocker-icons-{index}"))
                 .spawn(move || {
                     power::set_thread_efficiency(true);
                     // SAFETY: Each worker owns its COM apartment and balances
@@ -287,7 +287,7 @@ impl Visuals {
         // profile check must not rebuild the Dock or upload the same avatar.
     }
 
-    pub fn avatar(&self, id: &str) -> Option<Rc<muelle_shell::icons::IconImage>> {
+    pub fn avatar(&self, id: &str) -> Option<Rc<windocker_shell::icons::IconImage>> {
         self.avatars.get(id).cloned()
     }
 
@@ -352,7 +352,7 @@ impl Drop for Visuals {
 
 /// A temporary label that does no file access or shell lookup.
 pub fn fallback_name(id: &str) -> String {
-    if let Some(profile) = muelle_shell::browser_profiles::Profile::parse(id) {
+    if let Some(profile) = windocker_shell::browser_profiles::Profile::parse(id) {
         return profile.fallback_name();
     }
     let file = id.rsplit(['\\', '/']).next().unwrap_or(id);
@@ -374,7 +374,7 @@ mod tests {
             0,
             |_, _| None,
             |_, _| {
-                let image = muelle_shell::icons::IconImage {
+                let image = windocker_shell::icons::IconImage {
                     width: 1,
                     height: 1,
                     bgra: vec![0, 0, 0, 255],
@@ -446,13 +446,13 @@ mod tests {
                 }
                 Some(AppVisual {
                     name: version.to_string(),
-                    icon: muelle_shell::icons::IconImage {
+                    icon: windocker_shell::icons::IconImage {
                         width: 1,
                         height: 1,
                         bgra: vec![0, 0, 0, 255],
                     },
                     unbadged: None,
-                    avatar: Some(muelle_shell::icons::IconImage {
+                    avatar: Some(windocker_shell::icons::IconImage {
                         width: 1,
                         height: 1,
                         bgra: vec![version as u8, 0, 0, 255],
@@ -549,7 +549,7 @@ mod tests {
             |_, variant| {
                 Some(AppVisual {
                     name: variant.to_owned(),
-                    icon: muelle_shell::icons::IconImage {
+                    icon: windocker_shell::icons::IconImage {
                         width: 1,
                         height: 1,
                         bgra: vec![0, 0, 0, 255],
@@ -587,7 +587,7 @@ mod tests {
     fn named(name: &str) -> AppVisual {
         AppVisual {
             name: name.to_owned(),
-            icon: muelle_shell::icons::IconImage {
+            icon: windocker_shell::icons::IconImage {
                 width: 1,
                 height: 1,
                 bgra: vec![0, 0, 0, 255],
@@ -702,8 +702,8 @@ mod tests {
 
     #[test]
     fn a_replaced_icon_keeps_the_app_name_and_comes_back_when_undone() -> Result<()> {
-        static OTHER: std::sync::LazyLock<muelle_shell::icons::IconImage> =
-            std::sync::LazyLock::new(|| muelle_shell::icons::IconImage {
+        static OTHER: std::sync::LazyLock<windocker_shell::icons::IconImage> =
+            std::sync::LazyLock::new(|| windocker_shell::icons::IconImage {
                 width: 1,
                 height: 1,
                 bgra: vec![255, 0, 0, 255],

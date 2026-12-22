@@ -1,8 +1,8 @@
 //! Window preview dwell, presentation and stable ordering tests.
 
 use anyhow::Result;
-use muelle_config::WindowPreviews;
-use muelle_core::magnify::magnify;
+use windocker_config::WindowPreviews;
+use windocker_core::magnify::magnify;
 use windows::Win32::{
     Foundation::POINT,
     UI::WindowsAndMessaging::{GetCursorPos, KillTimer, SetTimer},
@@ -155,7 +155,7 @@ impl App {
         };
         self.cancel_preview_dwell();
         if let Err(error) = self.show_preview(id.to_owned(), index) {
-            muelle_shell::log::line(&format!("selector de ventanas al hacer clic: {error:#}"));
+            windocker_shell::log::line(&format!("selector de ventanas al hacer clic: {error:#}"));
         }
         self.preview.is_some()
     }
@@ -248,7 +248,7 @@ impl App {
 #[cfg(test)]
 mod preview_order_tests {
     use super::super::PreviewOrder;
-    use muelle_shell::tracker::TrackedWindow;
+    use windocker_shell::tracker::TrackedWindow;
 
     fn window(hwnd: isize, app: &str, minimized: bool) -> TrackedWindow {
         TrackedWindow {
@@ -322,8 +322,8 @@ mod preview_order_tests {
             Entry, Role,
             visibility::tests::{Fixture, queue},
         };
-        use muelle_config::WindowPreviews::{Always, Multiple, Never};
-        use muelle_core::layout::ItemKind;
+        use windocker_config::WindowPreviews::{Always, Multiple, Never};
+        use windocker_core::layout::ItemKind;
         let _queue = queue()?;
         let mut fixture = Fixture::new()?;
         let app = &mut fixture.app;
@@ -367,7 +367,7 @@ mod preview_order_tests {
             multi_window_view::{Anchor, MultiWindowView},
             scene::Theme,
         };
-        use muelle_core::{frame::DockEdge, layout::ItemKind};
+        use windocker_core::{frame::DockEdge, layout::ItemKind};
         use windows::Win32::Foundation::RECT;
         let _queue = queue()?;
         let mut fixture = Fixture::new()?;

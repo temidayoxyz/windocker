@@ -1,5 +1,5 @@
 [package]
-name = "muelle-settings"
+name = "windocker-settings"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,8 +11,8 @@ workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-muelle-config.workspace = true
-muelle-shell.workspace = true
+windocker-config.workspace = true
+windocker-shell.workspace = true
 serde.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-updater = "2"

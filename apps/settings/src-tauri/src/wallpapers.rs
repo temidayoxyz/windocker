@@ -84,7 +84,7 @@ fn with_desktop<T>(
 
 fn cache_dir() -> Result<PathBuf, String> {
     env::var_os("LOCALAPPDATA")
-        .map(|root| PathBuf::from(root).join("Muelle").join("Wallpapers"))
+        .map(|root| PathBuf::from(root).join("Windocker").join("Wallpapers"))
         .ok_or_else(|| "The local application data folder is unavailable".into())
 }
 
@@ -155,7 +155,7 @@ pub async fn apply_wallpaper(id: u8) -> Result<(), String> {
             },
             set_static,
         )?;
-        muelle_shell::dock_link::notify_wallpaper_changed();
+        windocker_shell::dock_link::notify_wallpaper_changed();
         Ok(())
     })
     .await

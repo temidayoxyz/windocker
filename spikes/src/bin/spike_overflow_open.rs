@@ -53,14 +53,14 @@ fn main() {
     let anchor = (1500, 34);
     for round in 0..rounds {
         let start = Instant::now();
-        muelle_shell::launcher::toggle_hidden_icons(anchor);
+        windocker_shell::launcher::toggle_hidden_icons(anchor);
         match wait_for(true, Duration::from_millis(1500)) {
             Some(at) => println!("round {round}: opened after {} ms", at.as_millis()),
             None => println!("round {round}: NOT opened within 1500 ms"),
         }
         std::thread::sleep(Duration::from_millis(1400).saturating_sub(start.elapsed()));
         if open() {
-            muelle_shell::launcher::toggle_hidden_icons(anchor);
+            windocker_shell::launcher::toggle_hidden_icons(anchor);
             match wait_for(false, Duration::from_millis(1500)) {
                 Some(at) => println!("round {round}: closed after {} ms", at.as_millis()),
                 None => println!("round {round}: still open"),

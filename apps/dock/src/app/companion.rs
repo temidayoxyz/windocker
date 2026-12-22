@@ -193,7 +193,7 @@ impl App {
                 if self.companion.on_bar {
                     self.companion.on_bar = false;
                     self.companion.entrance = Entrance::Arrive;
-                    muelle_shell::log::line(&format!("mascota en la barra superior: {error:#}"));
+                    windocker_shell::log::line(&format!("mascota en la barra superior: {error:#}"));
                     return self.sync_companion();
                 }
                 self.companion_failed(&error);
@@ -309,7 +309,7 @@ impl App {
         self.suspend_companion();
         // Never retry a broken graphics/window resource on each render frame.
         self.companion.retry_after = Some(Instant::now() + Duration::from_secs(60));
-        muelle_shell::log::line(&format!("mascota permanente: {error:#}"));
+        windocker_shell::log::line(&format!("mascota permanente: {error:#}"));
     }
 
     pub(super) fn companion_tick(&mut self) -> anyhow::Result<()> {
@@ -429,7 +429,7 @@ impl App {
 }
 
 fn companion_motion() -> bool {
-    muelle_shell::system::animations_enabled() && !muelle_shell::system::energy_saver_on()
+    windocker_shell::system::animations_enabled() && !windocker_shell::system::energy_saver_on()
 }
 
 #[cfg(test)]

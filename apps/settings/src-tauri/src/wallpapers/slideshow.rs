@@ -1,4 +1,4 @@
-//! Windows owns the schedule, including sleep/battery behavior. No Muelle timer.
+//! Windows owns the schedule, including sleep/battery behavior. No Windocker timer.
 use super::*;
 use serde::Serialize;
 use windows::Win32::UI::Shell::{
@@ -10,10 +10,10 @@ const DEFAULT_MINUTES: u32 = 4;
 const INTERVALS: [u32; 10] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /// These become Windows' background source. Keep them outside disposable app
-/// data so closing/uninstalling Muelle cannot break a slideshow the user chose.
+/// data so closing/uninstalling Windocker cannot break a slideshow the user chose.
 pub(super) fn gallery_dir() -> Result<PathBuf, String> {
     env::var_os("LOCALAPPDATA")
-        .map(|root| PathBuf::from(root).join("Muelle Wallpapers"))
+        .map(|root| PathBuf::from(root).join("Windocker Wallpapers"))
         .ok_or_else(|| "The local application data folder is unavailable".into())
 }
 
@@ -287,13 +287,13 @@ pub async fn set_wallpaper_slideshow(
                 || snapshot(desktop, &root),
                 std::thread::sleep,
             )?;
-            muelle_shell::dock_link::notify_wallpaper_changed();
+            windocker_shell::dock_link::notify_wallpaper_changed();
             Ok(after)
         })
     })
     .await
     .map_err(|error| error.to_string())?
-    .inspect_err(|error| muelle_shell::log::line(&format!("wallpaper slideshow: {error}")))
+    .inspect_err(|error| windocker_shell::log::line(&format!("wallpaper slideshow: {error}")))
 }
 
 #[cfg(test)]

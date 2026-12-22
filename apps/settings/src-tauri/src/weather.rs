@@ -1,6 +1,5 @@
 //! Foreground, one-shot Windows location. The Dock never borrows Settings'
 //! identity/permission: only an approximate fix crosses the config boundary.
-use muelle_config::{WeatherCity, WeatherLocation};
 use serde::Serialize;
 use std::{
     sync::{
@@ -11,6 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::State;
+use windocker_config::{WeatherCity, WeatherLocation};
 use windows::{
     Devices::Geolocation::{GeolocationAccessStatus, Geolocator, PositionAccuracy},
     Foundation::TimeSpan,
@@ -253,12 +253,13 @@ pub fn cancel_weather_location(request: State<'_, LocationRequest>) {
 
 #[tauri::command]
 pub fn open_weather_location_settings() -> Result<(), String> {
-    muelle_shell::launcher::open("ms-settings:privacy-location").map_err(|_| "unavailable".into())
+    windocker_shell::launcher::open("ms-settings:privacy-location")
+        .map_err(|_| "unavailable".into())
 }
 
 #[tauri::command]
 pub fn open_weather_attribution() -> Result<(), String> {
-    muelle_shell::launcher::open("https://open-meteo.com/").map_err(|_| "unavailable".into())
+    windocker_shell::launcher::open("https://open-meteo.com/").map_err(|_| "unavailable".into())
 }
 
 #[cfg(test)]

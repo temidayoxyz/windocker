@@ -1,14 +1,14 @@
-//! Muelle: a macOS-style dock for Windows 11.
+//! Windocker: a macOS-style dock for Windows 11.
 //!
 //! Usage:
-//! - `muelle`                     starts or recovers the dock
-//! - `muelle --quit`              closes the running dock
-//! - `muelle --restore`           restores the Windows taskbar
-//! - `muelle --autostart on|off`  enables or disables startup with Windows
-//! - `muelle --guard <pid>`       internal watchdog process
-//! - `muelle --usage-worker`      internal one-shot quota reader
-//! - `muelle --shell-worker`      internal one-shot shell action
-//! - `muelle --search-worker <pid>` internal search window process
+//! - `windocker`                     starts or recovers the dock
+//! - `windocker --quit`              closes the running dock
+//! - `windocker --restore`           restores the Windows taskbar
+//! - `windocker --autostart on|off`  enables or disables startup with Windows
+//! - `windocker --guard <pid>`       internal watchdog process
+//! - `windocker --usage-worker`      internal one-shot quota reader
+//! - `windocker --shell-worker`      internal one-shot shell action
+//! - `windocker --search-worker <pid>` internal search window process
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -43,7 +43,7 @@ mod shelf;
 mod shell_work;
 mod strings;
 mod thumbnails;
-use muelle_shell::tiles;
+use windocker_shell::tiles;
 mod tray;
 mod usage;
 mod weather;
@@ -51,7 +51,7 @@ mod weather;
 use std::env;
 
 use anyhow::{Context, Result, bail};
-use muelle_shell::{autostart, taskbar};
+use windocker_shell::{autostart, taskbar};
 use windows::{
     Win32::{
         Foundation::{ERROR_ALREADY_EXISTS, GetLastError},
@@ -106,7 +106,7 @@ fn main() -> Result<()> {
             Ok(())
         }
         ["--autostart", "on"] => {
-            let exe = env::current_exe().context("no se pudo localizar muelle.exe")?;
+            let exe = env::current_exe().context("no se pudo localizar windocker.exe")?;
             Ok(autostart::set(Some(&exe.to_string_lossy()))?)
         }
         ["--autostart", "off"] => Ok(autostart::set(None)?),
@@ -125,16 +125,16 @@ fn main() -> Result<()> {
         [accessories::FLAG, visibility] => accessories::worker_main(Some(visibility)),
         [accessories::USB_FLAG] => accessories::usb_worker_main(),
         [shell_work::FLAG] => shell_work::worker_main(),
-        [muelle_search::FLAG, dock] => {
-            Ok(muelle_search::run(dock.parse().context("pid no válido")?)?)
-        }
-        _ => bail!("uso: muelle [--quit | --restore | --autostart on|off]"),
+        [windocker_search::FLAG, dock] => Ok(windocker_search::run(
+            dock.parse().context("pid no válido")?,
+        )?),
+        _ => bail!("uso: windocker [--quit | --restore | --autostart on|off]"),
     }
 }
 
 fn run_dock(recovered: bool) -> Result<()> {
     // SAFETY: The static name is valid; the handle is released when the process exits.
-    let _single = unsafe { Owned::new(CreateMutexW(None, false, w!("Local\\Muelle.Dock"))?) };
+    let _single = unsafe { Owned::new(CreateMutexW(None, false, w!("Local\\Windocker.Dock"))?) };
     // SAFETY: Reads the thread's last error immediately after the call.
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         guard::recover_existing()?;
@@ -143,7 +143,7 @@ fn run_dock(recovered: bool) -> Result<()> {
 
     recovery::configure(recovered);
     let startup = std::time::Instant::now();
-    muelle_shell::log::line(&format!(
+    windocker_shell::log::line(&format!(
         "proceso iniciado, versión {}; Windows lo creó hace {} ms",
         env!("CARGO_PKG_VERSION"),
         launch_delay_ms().map_or_else(|| "?".to_owned(), |ms| ms.to_string())
@@ -152,23 +152,25 @@ fn run_dock(recovered: bool) -> Result<()> {
     // before spawning the watchdog, allocating D3D/D2D/Compositor resources or
     // touching the taskbar. Uses 0% CPU during logon and returns immediately on
     // warm launches (issue #189).
-    let (shell_state, shell_wait) = muelle_shell::system::wait_for_shell_ready();
+    let (shell_state, shell_wait) = windocker_shell::system::wait_for_shell_ready();
     match shell_state {
-        muelle_shell::system::ShellWaitOutcome::ShuttingDown => {
-            muelle_shell::log::line("sesión cerrándose durante la espera al shell; salida limpia");
-            muelle_shell::log::flush();
+        windocker_shell::system::ShellWaitOutcome::ShuttingDown => {
+            windocker_shell::log::line(
+                "sesión cerrándose durante la espera al shell; salida limpia",
+            );
+            windocker_shell::log::flush();
             return Ok(());
         }
-        muelle_shell::system::ShellWaitOutcome::Ready => {
+        windocker_shell::system::ShellWaitOutcome::Ready => {
             if shell_wait.as_millis() >= 20 {
-                muelle_shell::log::line(&format!(
+                windocker_shell::log::line(&format!(
                     "inicio: shell de Windows listo tras {} ms",
                     shell_wait.as_millis()
                 ));
             }
         }
-        muelle_shell::system::ShellWaitOutcome::TimedOut => {
-            muelle_shell::log::line(&format!(
+        windocker_shell::system::ShellWaitOutcome::TimedOut => {
+            windocker_shell::log::line(&format!(
                 "inicio: espera al shell agotada tras {} ms; se continúa",
                 shell_wait.as_millis()
             ));
@@ -179,22 +181,22 @@ fn run_dock(recovered: bool) -> Result<()> {
     let result = initialize_dock();
     if let Err(error) = &result {
         recovery::graphics_error(error);
-        muelle_shell::log::line(&format!(
+        windocker_shell::log::line(&format!(
             "el dock falló tras {} ms desde el inicio del proceso: {error:#}",
             startup.elapsed().as_millis()
         ));
     }
     taskbar::give_back_on_exit();
-    muelle_shell::log::flush();
+    windocker_shell::log::flush();
     result
 }
 
 /// Moves to the user's folder, as programs Explorer starts without a folder
-/// of their own do. Whatever Muelle starts without a folder of its own (a folder, a document, a jump list
-/// item, its own helpers) starts in Muelle's working folder. That was the
-/// folder Muelle was started from: its install folder from the Start menu,
+/// of their own do. Whatever Windocker starts without a folder of its own (a folder, a document, a jump list
+/// item, its own helpers) starts in Windocker's working folder. That was the
+/// folder Windocker was started from: its install folder from the Start menu,
 /// or a repository from a terminal, which then stayed in use and could not
-/// be moved or removed while those programs ran. On failure Muelle keeps the
+/// be moved or removed while those programs ran. On failure Windocker keeps the
 /// folder it has.
 fn leave_working_folder() {
     if let Some(home) = env::var_os("USERPROFILE") {
@@ -205,7 +207,7 @@ fn leave_working_folder() {
 /// Time between Windows creating this process and its first line of code.
 /// At sign-in that is mostly antivirus holding an image it has not yet
 /// trusted, which no code in the process can shorten; logged to tell it apart
-/// from Muelle's own startup.
+/// from Windocker's own startup.
 fn launch_delay_ms() -> Option<u64> {
     use windows::Win32::{
         Foundation::FILETIME,
@@ -264,7 +266,7 @@ fn initialize_dock() -> Result<()> {
 
     // Moves the `Run` autostart of 0.1.9-0.1.10 to the logon task, off the UI thread.
     let _ = std::thread::Builder::new()
-        .name("muelle-autostart".into())
+        .name("windocker-autostart".into())
         .spawn(autostart::migrate);
     app::run()
 }
@@ -284,7 +286,7 @@ mod startup_com_tests {
     /// Runs in a child process: the MTA is process-wide state.
     #[test]
     fn mta_child() -> Result<()> {
-        let Ok(mode) = env::var("MUELLE_MTA_TEST_CHILD") else {
+        let Ok(mode) = env::var("WINDOCKER_MTA_TEST_CHILD") else {
             return Ok(());
         };
         if mode == "kept" {
@@ -327,7 +329,7 @@ mod startup_com_tests {
     fn the_compositor_survives_workers_leaving_the_multithreaded_apartment() -> Result<()> {
         let status = Command::new(env::current_exe()?)
             .args(["--exact", "startup_com_tests::mta_child", "--nocapture"])
-            .env("MUELLE_MTA_TEST_CHILD", "kept")
+            .env("WINDOCKER_MTA_TEST_CHILD", "kept")
             .status()?;
         anyhow::ensure!(status.success(), "child failed: {status}");
         Ok(())

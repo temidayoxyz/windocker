@@ -1,6 +1,6 @@
 //! The moments, besides AI plans, the charger and energy saver, when the
 //! mascot comes out (see `mascot`): the battery running low or full, the
-//! recycle bin emptied, the first time Muelle is seen each day, a new
+//! recycle bin emptied, the first time Windocker is seen each day, a new
 //! version, and an optional reminder to take a break. The network's are
 //! decided by the menu bar, which follows it.
 //!
@@ -82,8 +82,8 @@ fn battery_act(before: Option<(u8, bool)>, (percent, charging): (u8, bool)) -> O
     }
 }
 
-/// What Muelle remembers between runs, so a restart does not repeat a
-/// greeting or a celebration: `%LOCALAPPDATA%\Muelle\moments.json`.
+/// What Windocker remembers between runs, so a restart does not repeat a
+/// greeting or a celebration: `%LOCALAPPDATA%\Windocker\moments.json`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Memory {
@@ -95,7 +95,7 @@ pub struct Memory {
 
 impl Memory {
     fn path() -> Option<PathBuf> {
-        Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Muelle\\moments.json"))
+        Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Windocker\\moments.json"))
     }
 
     #[must_use]

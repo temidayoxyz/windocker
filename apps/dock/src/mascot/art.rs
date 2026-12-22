@@ -11,7 +11,7 @@ use super::{
     mochi::MOCHI,
     santa,
 };
-use muelle_shell::icons::IconImage;
+use windocker_shell::icons::IconImage;
 
 /// Sprite cells. `.` is transparent.
 pub(super) fn color(cell: u8) -> Option<[u8; 3]> {

@@ -19,7 +19,7 @@ impl Credentials {
     fn new(value: &Value) -> anyhow::Result<Self> {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let path = env::temp_dir().join(format!(
-            "muelle-usage-auth-{}-{}.json",
+            "windocker-usage-auth-{}-{}.json",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -230,7 +230,7 @@ fn gemini_does_not_discard_a_token_with_thirty_seconds_remaining() -> anyhow::Re
     assert_eq!(
         fs::read(&auth.0)?,
         before,
-        "Muelle must not rewrite credentials"
+        "Windocker must not rewrite credentials"
     );
     Ok(())
 }
@@ -281,7 +281,7 @@ fn credentials_distinguish_absent_from_unreadable_invalid_or_oversized() -> anyh
         auth::read_credentials(&file.0, Provider::Gemini),
         Err(State::Unavailable)
     ));
-    // Model a client replacing credentials while Muelle polls, without ACL
+    // Model a client replacing credentials while Windocker polls, without ACL
     // changes or touching a real account's files.
     use std::os::windows::fs::OpenOptionsExt;
     fs::write(&file.0, b"{}")?;

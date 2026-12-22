@@ -3,14 +3,14 @@
 use std::time::Instant;
 
 use anyhow::Result;
-use muelle_core::{
+use windocker_core::{
     frame::{DockEdge, Frame as DockFrame},
     layout::{ItemKind, Metrics, layout},
     magnify::{Magnifier, magnify},
     shimmer,
     spring::Spring,
 };
-use muelle_shell::{
+use windocker_shell::{
     appbar::{AppBar, Edge},
     launcher,
     system::{self, Monitor},
@@ -45,7 +45,7 @@ use super::{
     window_of, with_app, with_app_then,
 };
 
-const MIRROR_CLASS: windows::core::PCWSTR = w!("MuelleDockMirror");
+const MIRROR_CLASS: windows::core::PCWSTR = w!("WindockerDockMirror");
 /// Extended style for a secondary display's visual surface. `WS_EX_TRANSPARENT`
 /// only passes clicks through to other processes when paired with `WS_EX_LAYERED`
 /// (issue #205).
@@ -105,7 +105,7 @@ impl DockMirror {
             let visual = CreateWindowExW(
                 VISUAL_EX_STYLE,
                 MIRROR_CLASS,
-                w!("Muelle"),
+                w!("Windocker"),
                 WS_POPUP,
                 0,
                 0,
@@ -120,7 +120,7 @@ impl DockMirror {
             let input = CreateWindowExW(
                 WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 MIRROR_CLASS,
-                w!("Muelle"),
+                w!("Windocker"),
                 WS_POPUP,
                 0,
                 0,
@@ -240,7 +240,7 @@ impl App {
         }
         // Turning mirrors on need not change the primary scene key. A local
         // primary Dock may never have requested the other displays' icons.
-        if self.config.dock_apps == muelle_config::DockApps::Display
+        if self.config.dock_apps == windocker_config::DockApps::Display
             && let Some((scale, look, wanted, edge)) = self.assets_for
         {
             self.prepare_assets(wanted, scale, look, edge);
@@ -722,7 +722,7 @@ impl App {
                     .members
                     .iter()
                     .find(|id| {
-                        self.config.dock_apps == muelle_config::DockApps::Display
+                        self.config.dock_apps == windocker_config::DockApps::Display
                             && !self.windows_of_on(id, Some(screen)).is_empty()
                     })
                     .or_else(|| entry.members.first())
@@ -770,7 +770,7 @@ mod tests {
             let hwnd = CreateWindowExW(
                 VISUAL_EX_STYLE,
                 MIRROR_CLASS,
-                w!("Muelle mirror visual test"),
+                w!("Windocker mirror visual test"),
                 WS_POPUP,
                 0,
                 0,

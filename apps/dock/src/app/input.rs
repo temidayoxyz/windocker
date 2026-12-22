@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use anyhow::Result;
-use muelle_shell::{pins::app_exists, taskbar, tracker};
+use windocker_shell::{pins::app_exists, taskbar, tracker};
 use windows::Win32::{
     Foundation::{HWND, POINT},
     UI::{
@@ -390,7 +390,7 @@ impl App {
         id: String,
         screen: Option<windows::Win32::Foundation::RECT>,
     ) -> Option<Outside> {
-        let screen = if self.config.dock_apps == muelle_config::DockApps::All {
+        let screen = if self.config.dock_apps == windocker_config::DockApps::All {
             None
         } else {
             screen
@@ -419,7 +419,7 @@ impl App {
             if self.prune_missing_apps() {
                 save_settings(&self.roster, &self.config);
                 if let Err(error) = self.refresh() {
-                    muelle_shell::log::line(&format!("app desinstalada: {error:#}"));
+                    windocker_shell::log::line(&format!("app desinstalada: {error:#}"));
                 }
             }
             None
@@ -486,7 +486,7 @@ mod activation_tests {
                 CreateWindowExW(
                     WS_EX_TOOLWINDOW,
                     w!("STATIC"),
-                    w!("Muelle activation test"),
+                    w!("Windocker activation test"),
                     WS_OVERLAPPEDWINDOW,
                     -32000,
                     -32000,

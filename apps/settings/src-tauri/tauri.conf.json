@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Muelle",
-  "identifier": "app.muelle.settings",
+  "productName": "Windocker",
+  "identifier": "app.windocker.settings",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Muelle",
+        "title": "Windocker",
         "width": 897,
         "height": 644,
         "minWidth": 680,
@@ -43,9 +43,9 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIzNEYxOUVEODA3QTI1RDkKUldUWkpYcUE3UmxQSTdLMCtDWW5oT2o2NWVtL0cwUnorMWdsOStGMGlwMmNsNEczS1Nldlo1L0UK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZGNDdERkNFODFEQUYwQTgKUldTbzhOcUJ6dDlILy9qQndlWU9JOVM5UWdteFBrSEptVmNPZnAyT0pBdytqTXBMdGxUMU5JTXYK",
       "endpoints": [
-        "https://github.com/crafter-station/Muelle/releases/latest/download/latest.json"
+        "https://github.com/temidayoxyz/windocker/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

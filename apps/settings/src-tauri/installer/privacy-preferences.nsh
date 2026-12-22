@@ -1,11 +1,11 @@
-!ifndef MUELLE_PRIVACY_PREFERENCES_INCLUDED
-!define MUELLE_PRIVACY_PREFERENCES_INCLUDED
+!ifndef WINDOCKER_PRIVACY_PREFERENCES_INCLUDED
+!define WINDOCKER_PRIVACY_PREFERENCES_INCLUDED
 
-Var MuellePrivacyOffline
+Var WindockerPrivacyOffline
 
 ; Stack argument: the config directory. CREATE_NEW preserves any existing
 ; configuration, including one written after the installer page was shown.
-Function MuelleApplyPrivacyPreferences
+Function WindockerApplyPrivacyPreferences
   Exch $0
   Push $1
   Push $2

@@ -6,8 +6,8 @@ mod peek;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use muelle_core::frame::DockEdge;
-use muelle_shell::{system::animations_enabled, tracker};
+use windocker_core::frame::DockEdge;
+use windocker_shell::{system::animations_enabled, tracker};
 use windows::{
     UI::{
         Color,
@@ -131,16 +131,16 @@ impl MultiWindowLayout {
 
     fn hit_close(&self, point: POINT, scale: f32) -> Option<usize> {
         self.cards.iter().position(|rect| {
-            let card_rect = muelle_core::layout::Rect {
+            let card_rect = windocker_core::layout::Rect {
                 x: rect.left as f32,
                 y: rect.top as f32,
                 width: (rect.right - rect.left) as f32,
                 height: (rect.bottom - rect.top) as f32,
             };
-            let bounds = muelle_core::preview::close_button_bounds(card_rect, scale);
-            muelle_core::preview::contains(
+            let bounds = windocker_core::preview::close_button_bounds(card_rect, scale);
+            windocker_core::preview::contains(
                 bounds.hit,
-                muelle_core::preview::Point {
+                windocker_core::preview::Point {
                     x: point.x as f32,
                     y: point.y as f32,
                 },
@@ -203,8 +203,8 @@ fn contains(rect: RECT, point: POINT) -> bool {
 
 /// The thumbnail starts below the shared title/close-button row.
 fn thumbnail_top_inset(scale: f32) -> f32 {
-    let close = muelle_core::preview::close_button_bounds(
-        muelle_core::layout::Rect {
+    let close = windocker_core::preview::close_button_bounds(
+        windocker_core::layout::Rect {
             x: 0.0,
             y: 0.0,
             width: CARD_WIDTH,
@@ -287,7 +287,7 @@ impl MultiWindowView {
         // `view` owns the HWND even if subsequent graphics setup fails.
         let hwnd = unsafe {
             let instance = GetModuleHandleW(None)?;
-            let class = w!("MuelleMultiWindowView");
+            let class = w!("WindockerMultiWindowView");
             RegisterClassW(&WNDCLASSW {
                 lpfnWndProc: Some(multi_window_view_proc),
                 hInstance: instance.into(),
@@ -298,7 +298,7 @@ impl MultiWindowView {
             CreateWindowExW(
                 WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 class,
-                w!("Muelle window previews"),
+                w!("Windocker window previews"),
                 WS_POPUP,
                 0,
                 0,
@@ -336,7 +336,7 @@ impl MultiWindowView {
         };
         // Match the dock's native backdrop setup. Unsupported Windows versions
         // fall back to an opaque tint.
-        let _ = muelle_shell::system::enable_host_backdrop(hwnd.0 as isize);
+        let _ = windocker_shell::system::enable_host_backdrop(hwnd.0 as isize);
         // SAFETY: This process owns the top-level destination window.
         view.target = Some(unsafe {
             gfx.compositor
@@ -440,8 +440,8 @@ impl MultiWindowView {
             let shape = c.CreateRoundedRectangleGeometry()?;
             shape.SetSize(size)?;
             shape.SetCornerRadius(Vector2 {
-                X: muelle_core::preview::PREVIEW_CARD_CORNER_RADIUS * self.scale,
-                Y: muelle_core::preview::PREVIEW_CARD_CORNER_RADIUS * self.scale,
+                X: windocker_core::preview::PREVIEW_CARD_CORNER_RADIUS * self.scale,
+                Y: windocker_core::preview::PREVIEW_CARD_CORNER_RADIUS * self.scale,
             })?;
             card.SetClip(&c.CreateGeometricClipWithGeometry(&shape)?)?;
             let background = c.CreateSpriteVisual()?;
@@ -478,8 +478,8 @@ impl MultiWindowView {
             } else {
                 title
             };
-            let close_bounds = muelle_core::preview::close_button_bounds(
-                muelle_core::layout::Rect {
+            let close_bounds = windocker_core::preview::close_button_bounds(
+                windocker_core::layout::Rect {
                     x: 0.0,
                     y: 0.0,
                     width: size.X,
@@ -509,13 +509,14 @@ impl MultiWindowView {
             card.Children()?.InsertAtTop(&caption)?;
 
             let (close_btn, close_normal_brush, close_hover_brush) = {
-                let card_rect = muelle_core::layout::Rect {
+                let card_rect = windocker_core::layout::Rect {
                     x: 0.0,
                     y: 0.0,
                     width: size.X,
                     height: size.Y,
                 };
-                let btn_bounds = muelle_core::preview::close_button_bounds(card_rect, self.scale);
+                let btn_bounds =
+                    windocker_core::preview::close_button_bounds(card_rect, self.scale);
                 let btn_side = btn_bounds.visual.width as u32;
                 let normal_brush = gfx.close_button_brush(btn_side, false, self.theme.light)?;
                 let hover_brush = gfx.close_button_brush(btn_side, true, self.theme.light)?;
@@ -865,8 +866,8 @@ mod tests {
     #[test]
     fn thumbnail_starts_below_close_button_when_enabled() {
         for scale in [0.75, 1.0, 1.1, 1.25, 1.5, 2.0] {
-            let close = muelle_core::preview::close_button_bounds(
-                muelle_core::layout::Rect {
+            let close = windocker_core::preview::close_button_bounds(
+                windocker_core::layout::Rect {
                     x: 0.0,
                     y: 0.0,
                     width: CARD_WIDTH,
@@ -917,8 +918,8 @@ mod tests {
                 single.bounds.bottom - single.bounds.top,
                 ((CARD_HEIGHT + 2.0 * PADDING) * scale).ceil() as i32
             );
-            let close = muelle_core::preview::close_button_bounds(
-                muelle_core::layout::Rect {
+            let close = windocker_core::preview::close_button_bounds(
+                windocker_core::layout::Rect {
                     x: 0.0,
                     y: 0.0,
                     width: CARD_WIDTH * scale,
@@ -968,7 +969,7 @@ mod tests {
                 CreateWindowExW(
                     WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                     w!("STATIC"),
-                    w!("Muelle preview test"),
+                    w!("Windocker preview test"),
                     WS_OVERLAPPEDWINDOW,
                     -32000,
                     -32000,
@@ -1183,8 +1184,8 @@ mod tests {
             let original_screen = view.layout.screen;
             let per_page = view.layout.per_page;
             let first = view.layout.cards[0];
-            let close = muelle_core::preview::close_button_bounds(
-                muelle_core::layout::Rect {
+            let close = windocker_core::preview::close_button_bounds(
+                windocker_core::layout::Rect {
                     x: first.left as f32,
                     y: first.top as f32,
                     width: (first.right - first.left) as f32,

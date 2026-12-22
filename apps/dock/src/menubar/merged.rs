@@ -2,7 +2,7 @@
 //! styled with the menu bar's chosen theme.
 
 use anyhow::Result;
-use muelle_shell::icons::IconImage;
+use windocker_shell::icons::IconImage;
 use windows::{
     Foundation::TimeSpan,
     UI::{
@@ -132,7 +132,7 @@ pub(super) fn tint_panel(
     Ok(())
 }
 
-/// Draws the grown notch using Muelle's active popup `theme` and returns the
+/// Draws the grown notch using Windocker's active popup `theme` and returns the
 /// layer under the row of figures, `bar_height` down and between the
 /// shoulders, for the popup's content. With a `tint` it is one solid shape in
 /// that colour, curved shoulders and all, instead of the theme's material.

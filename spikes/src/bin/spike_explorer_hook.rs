@@ -1,5 +1,5 @@
 //! Issue #249: does File Explorer's minimize reach the dock through
-//! `muelle_hook.dll` before the window goes? The running dock's hook is
+//! `windocker_hook.dll` before the window goes? The running dock's hook is
 //! already in `explorer.exe`; this plays the dock with a window of its class,
 //! raised so the hook's `FindWindowW` finds it first. It opens one Explorer
 //! window of its own, minimizes it through the caption button's path
@@ -53,7 +53,7 @@ fn note(text: String) {
 unsafe extern "system" fn dock_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     // SAFETY: Registered message name; read-only window queries.
     unsafe {
-        if msg == RegisterWindowMessageW(w!("Muelle.PreMinimize")) {
+        if msg == RegisterWindowMessageW(w!("Windocker.PreMinimize")) {
             let target = HWND(wp.0 as *mut _);
             let mut class = [0u16; 64];
             let n = GetClassNameW(target, &mut class) as usize;
@@ -130,13 +130,13 @@ fn main() {
         let class = WNDCLASSW {
             lpfnWndProc: Some(dock_proc),
             hInstance: instance.into(),
-            lpszClassName: w!("MuelleWindow"),
+            lpszClassName: w!("WindockerWindow"),
             ..Default::default()
         };
         RegisterClassW(&class);
         let Ok(dock) = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            w!("MuelleWindow"),
+            w!("WindockerWindow"),
             w!("spike"),
             WS_POPUP,
             0,
@@ -201,7 +201,7 @@ fn main() {
                     0,
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
                 );
-                let found = FindWindowW(w!("MuelleWindow"), None).unwrap_or_default();
+                let found = FindWindowW(w!("WindockerWindow"), None).unwrap_or_default();
                 if let Ok(mut log) = LOG.lock() {
                     log.clear();
                 }

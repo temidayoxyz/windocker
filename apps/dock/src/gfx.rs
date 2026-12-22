@@ -44,8 +44,8 @@ pub enum TransportGlyph {
 }
 
 use anyhow::{Context, Result};
-use muelle_core::frame::DockEdge;
-use muelle_shell::{icons::IconImage, system::icon_font};
+use windocker_core::frame::DockEdge;
+use windocker_shell::{icons::IconImage, system::icon_font};
 use windows::{
     Foundation::Size,
     Graphics::DirectX::{DirectXAlphaMode, DirectXPixelFormat},
@@ -1869,7 +1869,7 @@ fn draw_image_in(
 /// The interface font: Segoe UI Variable on Windows 11, Segoe UI on
 /// Windows 10, which does not have it.
 fn text_font() -> windows::core::PCWSTR {
-    if muelle_shell::system::is_windows_11() {
+    if windocker_shell::system::is_windows_11() {
         w!("Segoe UI Variable Text")
     } else {
         w!("Segoe UI")
@@ -2138,7 +2138,7 @@ mod recovery_tests {
             assert!(text_reads_rtl(text), "{text}");
         }
         for text in [
-            "Muelle",
+            "Windocker",
             "Claude Code (العربية)",
             "简体中文",
             "हिन्दी",

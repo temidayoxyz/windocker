@@ -56,7 +56,7 @@ el proceso, el reloj existente de la barra permite reiniciarlo.
 
 ### Diagnóstico de ausencias intermitentes
 
-`%LOCALAPPDATA%\Muelle\muelle.log` registra el detector que falló o se recuperó,
+`%LOCALAPPDATA%\Windocker\windocker.log` registra el detector que falló o se recuperó,
 los vencimientos y la fase HID++ que no respondió. El proceso USB devuelve sus
 errores al coordinador en lugar de convertirlos en una lista vacía. Se identifica
 solo el VID:PID permitido; no se guardan rutas HID, números de serie, nombres ni
@@ -174,7 +174,7 @@ carga, suspensión y convivencia con G HUB, GG y NGENUITY.
 - Pausa mientras la barra esté auto-oculta o cubierta. Eventos de kernel comunican
   visibilidad y cambios de salida de audio; no hay un timer de UI ni escrituras
   bloqueantes a una tubería.
-- Cada consulta corre en otro `muelle.exe --accessory-usb-query`, con Job Object y
+- Cada consulta corre en otro `windocker.exe --accessory-usb-query`, con Job Object y
   plazo de cuatro segundos, incluido el arranque. HID usa I/O overlapped, 150 ms
   por intercambio con los otros auriculares; HID++ permite 600 ms por respuesta
   y tres segundos para su secuencia completa de descubrimiento y batería.
@@ -192,7 +192,7 @@ carga, suspensión y convivencia con G HUB, GG y NGENUITY.
 El intervalo de 60 segundos sustituye al inicial de cinco minutos. En operación
 normal, por interfaz visible, pasa de unas 12 a unas 60 consultas por hora
 (aproximadamente 48 adicionales). El coste de CPU acumulado de las consultas
-crece con su frecuencia; no implica que el consumo total de Muelle se multiplique
+crece con su frecuencia; no implica que el consumo total de Windocker se multiplique
 por cinco. Se mantienen el mismo pool, una consulta simultánea y el mismo límite
 de memoria de cada proceso temporal.
 
@@ -210,15 +210,15 @@ hardware para evitar lectores que interfieran con software del fabricante.
 ## Verificación
 
 ```powershell
-cargo test -p muelle -p muelle-shell -p muelle-config --locked
-cargo clippy -p muelle -p muelle-shell -p muelle-config --all-targets --locked -- -D warnings
-cargo build -p muelle --locked
-$env:MUELLE_ACCESSORY_TEST_EXE = 'C:\Users\USUARIO\.cargo-target\muelle\debug\muelle.exe'
-cargo test -p muelle --locked monitor_repeated_shutdown_and_timeout_are_bounded -- --ignored --test-threads=1
-cargo test -p muelle --locked usb_process_deadline_terminates_a_stalled_provider -- --ignored --test-threads=1
-cargo test -p muelle --locked accessory_indicators_render_without_controls_or_popups -- --ignored --test-threads=1
-cargo test -p muelle --locked accessory_opt_out_blocks_startup_resume_and_retry -- --ignored --test-threads=1
-cargo test -p muelle --locked long_requests_receive_short_or_long_replies_and_cancel_the_other_read -- --test-threads=1
+cargo test -p windocker -p windocker-shell -p windocker-config --locked
+cargo clippy -p windocker -p windocker-shell -p windocker-config --all-targets --locked -- -D warnings
+cargo build -p windocker --locked
+$env:WINDOCKER_ACCESSORY_TEST_EXE = 'C:\Users\USUARIO\.cargo-target\windocker\debug\windocker.exe'
+cargo test -p windocker --locked monitor_repeated_shutdown_and_timeout_are_bounded -- --ignored --test-threads=1
+cargo test -p windocker --locked usb_process_deadline_terminates_a_stalled_provider -- --ignored --test-threads=1
+cargo test -p windocker --locked accessory_indicators_render_without_controls_or_popups -- --ignored --test-threads=1
+cargo test -p windocker --locked accessory_opt_out_blocks_startup_resume_and_retry -- --ignored --test-threads=1
+cargo test -p windocker --locked long_requests_receive_short_or_long_replies_and_cancel_the_other_read -- --test-threads=1
 ```
 
 Ajustar la variable al ejecutable de ese equipo. Las pruebas cubren protocolo por
@@ -305,7 +305,7 @@ La compilación optimizada del dock también terminó correctamente.
 Para ejecutar la prueba de filtro (solo metadatos):
 
 ```powershell
-cargo test -p muelle --locked accessory_usb_discovery_enumerates_allowlist -- --ignored --test-threads=1
+cargo test -p windocker --locked accessory_usb_discovery_enumerates_allowlist -- --ignored --test-threads=1
 ```
 
 Reversión de este bloque: adaptadores `headsets.rs` y `headsets/`, sus perfiles y

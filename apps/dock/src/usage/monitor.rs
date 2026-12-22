@@ -48,7 +48,7 @@ fn cache_path() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
     }
-    Some(PathBuf::from(env::var_os("LOCALAPPDATA")?).join("Muelle\\usage.json"))
+    Some(PathBuf::from(env::var_os("LOCALAPPDATA")?).join("Windocker\\usage.json"))
 }
 
 /// A reading whose main window has already reset says nothing any more.
@@ -149,7 +149,7 @@ impl Monitor {
             let alive = Arc::clone(&self.alive);
             let (hwnd, message) = (self.hwnd, self.changed_message);
             let spawned = thread::Builder::new()
-                .name("muelle-clients".into())
+                .name("windocker-clients".into())
                 .spawn(move || {
                     let fresh = active_clients();
                     let changed = {
@@ -262,7 +262,7 @@ impl Monitor {
 pub fn worker_main() -> anyhow::Result<()> {
     serde_json::to_writer(std::io::stdout().lock(), &fetch_all())?;
     // This one-shot process exits before the Dock's normal log drain runs.
-    muelle_shell::log::flush();
+    windocker_shell::log::flush();
     Ok(())
 }
 
@@ -294,7 +294,7 @@ pub(super) fn fetch_in_child() -> Snapshot {
         WaitForSingleObject(HANDLE(child.as_raw_handle()), WORKER_DEADLINE_MS) == WAIT_TIMEOUT
     };
     if timed_out {
-        muelle_shell::log::line("uso de IA: el proceso auxiliar no terminó en 60 s; se detuvo");
+        windocker_shell::log::line("uso de IA: el proceso auxiliar no terminó en 60 s; se detuvo");
         // Killing closes the pipe, which also ends the reader thread.
         let _ = child.kill();
     }
@@ -370,7 +370,7 @@ mod cache_tests {
 
     #[test]
     fn the_last_reading_survives_a_restart_until_it_resets() {
-        let path = env::temp_dir().join(format!("muelle-usage-{}.json", std::process::id()));
+        let path = env::temp_dir().join(format!("windocker-usage-{}.json", std::process::id()));
         let mut snapshot = Snapshot::default();
         snapshot.providers[0] = reading(60);
         snapshot.providers[1] = reading(-1);

@@ -32,12 +32,12 @@ test("every language offered in Settings is understood by the shared config and 
   // fallback), so the choice would silently not stick.
   const { LANGUAGE_OPTIONS } = module.exports;
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const config = readFileSync(`${root}crates/muelle-config/src/config.rs`, "utf8");
+  const config = readFileSync(`${root}crates/windocker-config/src/config.rs`, "utf8");
   const variants = config.match(/pub enum Language \{([\s\S]*?)\n\}/)?.[1] ?? "";
   for (const { value } of LANGUAGE_OPTIONS) {
     if (value === "auto") continue;
     const variant = value[0].toUpperCase() + value.slice(1);
-    assert.match(variants, new RegExp(String.raw`^\s*${variant},`, "m"), `muelle-config Language::${variant}`);
+    assert.match(variants, new RegExp(String.raw`^\s*${variant},`, "m"), `windocker-config Language::${variant}`);
     assert.ok(
       readFileSync(`${root}apps/dock/src/strings.rs`, "utf8").includes(`mod ${value};`),
       `apps/dock/src/strings/${value}.rs`,

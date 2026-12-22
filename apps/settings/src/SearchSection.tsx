@@ -41,10 +41,10 @@ interface KeyPress {
 }
 
 /**
- * A key press written as `muelle_config::Hotkey` reads it. `undefined` while
+ * A key press written as `windocker_config::Hotkey` reads it. `undefined` while
  * only modifiers are down; `null` for a combination that cannot be claimed.
  */
-/** As `muelle_config::Hotkey::DEFAULT`: Windows Search's own shortcut. */
+/** As `windocker_config::Hotkey::DEFAULT`: Windows Search's own shortcut. */
 export const DEFAULT_HOTKEY = "Win+S";
 
 export function shortcutFrom(press: KeyPress): string | null | undefined {
@@ -67,11 +67,11 @@ export function shortcutFrom(press: KeyPress): string | null | undefined {
   return shortcut === "Alt+F4" ? null : shortcut;
 }
 
-/** As `muelle_config::is_search_address`: a web address with room for the words. */
+/** As `windocker_config::is_search_address`: a web address with room for the words. */
 export const isSearchAddress = (url: string) =>
   /^https?:\/\/\S+$/.test(url) && url.includes("{query}");
 
-/** As `muelle_config::SearchKeyword::new`. */
+/** As `windocker_config::SearchKeyword::new`. */
 export function keywordFrom(word: string, url: string): SearchKeyword | null {
   const entry = { word: word.trim().toLowerCase(), url: url.trim() };
   return entry.word && !/[\s:]/.test(entry.word) && isSearchAddress(entry.url) ? entry : null;

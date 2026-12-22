@@ -92,7 +92,7 @@ impl App {
     /// destroying the old surface after `DwmFlush` recovers cleanly with zero
     /// flicker on both Windows 10 (1903+) and Windows 11.
     pub(super) fn recover_dock_backdrops(&mut self) -> Result<()> {
-        if !muelle_shell::system::wants_host_backdrop() {
+        if !windocker_shell::system::wants_host_backdrop() {
             self.refresh()?;
             return self.refresh_backdrops();
         }
@@ -135,7 +135,7 @@ impl App {
     }
 
     pub(super) fn schedule_backdrop_recovery(&mut self) {
-        if !muelle_shell::system::host_backdrop_capable() {
+        if !windocker_shell::system::host_backdrop_capable() {
             return;
         }
         if let Some(delay) = self.backdrop_startup.next_delay() {
@@ -215,7 +215,7 @@ mod tests {
             CreateWindowExW(
                 WINDOW_EX_STYLE::default(),
                 w!("STATIC"),
-                w!("Muelle isolated timer test"),
+                w!("Windocker isolated timer test"),
                 WS_POPUP,
                 0,
                 0,

@@ -31,7 +31,7 @@ pub(super) fn read_credentials(path: &Path, provider: Provider) -> Result<Value,
         if error.kind() == ErrorKind::NotFound {
             State::SignIn
         } else {
-            muelle_shell::log::line(&format!(
+            windocker_shell::log::line(&format!(
                 "uso IA {}: lectura de sesión no disponible ({:?})",
                 provider.name(),
                 error.kind()
@@ -44,7 +44,7 @@ pub(super) fn read_credentials(path: &Path, provider: Provider) -> Result<Value,
     }
     // Bound reads even if the client replaces the file while we read it.
     serde_json::from_reader(file.take(MAX_JSON_BYTES)).map_err(|_| {
-        muelle_shell::log::line(&format!(
+        windocker_shell::log::line(&format!(
             "uso IA {}: formato de sesión no disponible",
             provider.name()
         ));
@@ -61,7 +61,7 @@ pub(super) fn response_json(
     let status = response.status();
     if !status.is_success() {
         // Never record tokens, response bodies, account names or paths.
-        muelle_shell::log::line(&format!(
+        windocker_shell::log::line(&format!(
             "uso IA {}: consulta de cuota HTTP {}",
             provider.name(),
             status.as_u16()

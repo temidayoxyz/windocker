@@ -4,7 +4,7 @@
 //! Explorer, an installer.
 //!
 //! A hidden window of ours takes the calls apps make to the taskbar (see
-//! `muelle_shell::taskband`). Each overlay is copied as it arrives, as the
+//! `windocker_shell::taskband`). Each overlay is copied as it arrives, as the
 //! app may destroy its icon once the call returns, and kept here, outside
 //! the app state: calls from other apps arrive whenever this thread pumps
 //! messages, also while that state is in use. The dock is told with a
@@ -13,7 +13,7 @@
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-use muelle_shell::{
+use windocker_shell::{
     icons::{self, IconImage},
     taskband::{self, Progress},
 };
@@ -222,7 +222,7 @@ unsafe extern "system" fn taskband_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPAR
 #[cfg(test)]
 mod tests {
     use super::*;
-    use muelle_shell::taskband::ProgressState;
+    use windocker_shell::taskband::ProgressState;
     use windows::Win32::{
         System::Com::{
             CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
@@ -248,7 +248,7 @@ mod tests {
             let app = CreateWindowExW(
                 WS_EX_APPWINDOW,
                 windows::core::w!("STATIC"),
-                windows::core::w!("Muelle overlay test"),
+                windows::core::w!("Windocker overlay test"),
                 WS_OVERLAPPEDWINDOW,
                 -4000,
                 -4000,

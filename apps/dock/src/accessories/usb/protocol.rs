@@ -2,9 +2,9 @@
 //! limits live in ACCESSORIES.md. No settings, pairing or firmware commands.
 
 use anyhow::{Context, Result, bail, ensure};
-use muelle_shell::accessories::Kind;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use windocker_shell::accessories::Kind;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Profile {

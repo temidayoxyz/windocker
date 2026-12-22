@@ -3,8 +3,8 @@
 use std::{collections::HashMap, sync::atomic::Ordering, time::Instant};
 
 use anyhow::Result;
-use muelle_core::{bounce, frame::DockEdge, layout::Rect, roster::Roster};
-use muelle_shell::{
+use windocker_core::{bounce, frame::DockEdge, layout::Rect, roster::Roster};
+use windocker_shell::{
     launcher, power, status,
     system::{animations_enabled, monitor_at, set_window_transitions, window_screen},
     tracker::{self, TrackedWindow},
@@ -76,7 +76,7 @@ fn newly_launched_apps(
         if roster.is_running(id) || bounces.contains_key(id) {
             continue;
         }
-        if let Some(profile) = muelle_shell::browser_profiles::Profile::parse(id)
+        if let Some(profile) = windocker_shell::browser_profiles::Profile::parse(id)
             && profile.is_default()
             && (roster.is_running(&profile.executable) || bounces.contains_key(&profile.executable))
         {
@@ -707,7 +707,7 @@ impl App {
             self.sync_weather();
         }
         if let Err(error) = self.start_following() {
-            eprintln!("muelle: Alt+Tab: {error:#}");
+            eprintln!("windocker: Alt+Tab: {error:#}");
         }
         Ok(())
     }
@@ -772,7 +772,7 @@ impl App {
             .map(|window| window.hwnd)
             .collect();
         let edge_open = self.windows.iter().any(|window| {
-            muelle_shell::browser_profiles::program(&window.app_id)
+            windocker_shell::browser_profiles::program(&window.app_id)
                 .is_some_and(|program| program.ends_with("\\msedge.exe"))
         });
         if order.len() < 2 || status::alt_tab_lists_more_than_windows(edge_open) {
@@ -960,7 +960,7 @@ impl App {
         let recent_before = self.roster.recent().to_vec();
         let mut refined = false;
         for window in &self.windows {
-            if let Some(profile) = muelle_shell::browser_profiles::Profile::parse(&window.app_id)
+            if let Some(profile) = windocker_shell::browser_profiles::Profile::parse(&window.app_id)
                 && profile.is_default()
             {
                 refined |= self.roster.refine_pin(&profile.executable, &window.app_id);
@@ -992,7 +992,8 @@ impl App {
         // A window first seen before its profile properties were ready must
         // not leave a second, generic browser icon in the recent-app section.
         for window in &self.windows {
-            if let Some(profile) = muelle_shell::browser_profiles::Profile::parse(&window.app_id) {
+            if let Some(profile) = windocker_shell::browser_profiles::Profile::parse(&window.app_id)
+            {
                 changed |= self.roster.forget_recent(&profile.executable);
             }
         }
@@ -1128,12 +1129,12 @@ impl App {
     /// so that no tooltip of the invisible taskbar shows (issue #48).
     pub(super) fn leave_hidden_taskbar(&mut self) -> Result<()> {
         // WinEvent delivery is asynchronous; a newer app activation wins.
-        if !muelle_shell::taskbar::is_hidden(HWND(tracker::foreground_window() as *mut _))
+        if !windocker_shell::taskbar::is_hidden(HWND(tracker::foreground_window() as *mut _))
             || launcher::opening_hidden_icons()
         {
             return Ok(());
         }
-        muelle_shell::taskbar::dismiss_hidden_tooltips();
+        windocker_shell::taskbar::dismiss_hidden_tooltips();
         self.on_foreground_changed()?;
         let windows: Vec<isize> = self.windows.iter().map(|window| window.hwnd).collect();
         launcher::focus_front_or_desktop(&windows);
@@ -1144,7 +1145,7 @@ impl App {
         self.windows = self
             .tracker
             .list_with_workspaces(self.config.show_other_workspaces);
-        let changed = muelle_shell::browser_profiles::take_changed();
+        let changed = windocker_shell::browser_profiles::take_changed();
         for id in &changed {
             self.icons.invalidate(id);
             let _ = self.icons.get(id, "");
@@ -1197,7 +1198,7 @@ pub(super) fn shown_thumbnail_windows(
 
 #[cfg(test)]
 mod thumbnail_sync_tests {
-    use muelle_core::layout::ItemKind;
+    use windocker_core::layout::ItemKind;
 
     use super::{Entry, Role, shown_thumbnail_windows, window_id};
 
@@ -1275,8 +1276,8 @@ mod switcher_tests {
 mod external_launch_tests {
     use std::{collections::HashMap, time::Instant};
 
-    use muelle_core::{bounce, roster::Roster};
-    use muelle_shell::tracker::TrackedWindow;
+    use windocker_core::{bounce, roster::Roster};
+    use windocker_shell::tracker::TrackedWindow;
 
     use super::{
         MAX_PENDING_CREATED, finish_launching_bounces, newly_launched_apps, record_created_window,
@@ -1347,7 +1348,7 @@ mod external_launch_tests {
         };
         let profile_id = |exe: &str, dir: &str| {
             format!(
-                "muelle:browser-profile:{}/{}/{}/",
+                "windocker:browser-profile:{}/{}/{}/",
                 hex(exe),
                 hex("Chrome"),
                 hex(dir)
@@ -1357,11 +1358,11 @@ mod external_launch_tests {
         let default_profile = profile_id(chrome, "Default");
         let work_profile = profile_id(chrome, "Profile 1");
         assert!(
-            muelle_shell::browser_profiles::Profile::parse(&default_profile)
+            windocker_shell::browser_profiles::Profile::parse(&default_profile)
                 .is_some_and(|profile| profile.is_default())
         );
         assert!(
-            muelle_shell::browser_profiles::Profile::parse(&work_profile)
+            windocker_shell::browser_profiles::Profile::parse(&work_profile)
                 .is_some_and(|profile| !profile.is_default())
         );
 
@@ -1469,7 +1470,7 @@ mod external_launch_tests {
 
 #[cfg(test)]
 mod multi_monitor_genie_tests {
-    use muelle_core::frame::DockEdge;
+    use windocker_core::frame::DockEdge;
     use windows::Win32::Foundation::RECT;
 
     use super::{edge_fallback_slot, rect_intersects, resolve_flight_screen};

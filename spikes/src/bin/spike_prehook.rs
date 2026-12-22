@@ -1,4 +1,4 @@
-//! Issue #249: checks `muelle_hook.dll` end to end with a child process of
+//! Issue #249: checks `windocker_hook.dll` end to end with a child process of
 //! our own. The parent plays the dock (a window of the dock's class, raised
 //! so `FindWindowW` finds it before a running dock's) and installs the hook
 //! from a thread of its own, as the dock does. The child minimizes a window
@@ -101,7 +101,7 @@ fn pump(duration: Duration) {
 
 fn hook_loaded() -> bool {
     // SAFETY: Read-only lookup.
-    unsafe { GetModuleHandleW(w!("muelle_hook.dll")) }.is_ok()
+    unsafe { GetModuleHandleW(w!("windocker_hook.dll")) }.is_ok()
 }
 
 fn child() {
@@ -113,13 +113,13 @@ fn child() {
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(plain_proc),
             hInstance: instance.into(),
-            lpszClassName: w!("MuelleSpikePreHookChild"),
+            lpszClassName: w!("WindockerSpikePreHookChild"),
             ..Default::default()
         });
         let Ok(window) = CreateWindowExW(
             Default::default(),
-            w!("MuelleSpikePreHookChild"),
-            w!("Muelle pre-minimize probe"),
+            w!("WindockerSpikePreHookChild"),
+            w!("Windocker pre-minimize probe"),
             WS_OVERLAPPEDWINDOW,
             500,
             300,
@@ -142,7 +142,7 @@ fn child() {
             let _ = writeln!(out.lock(), "minimize {start} {end}");
             pump(Duration::from_millis(100));
         }
-        let dock = FindWindowW(w!("MuelleWindow"), PCWSTR::null()).map_or(0, |d| d.0 as isize);
+        let dock = FindWindowW(w!("WindockerWindow"), PCWSTR::null()).map_or(0, |d| d.0 as isize);
         let _ = writeln!(
             out.lock(),
             "loaded {} (child finds dock {dock:#x})",
@@ -180,25 +180,25 @@ fn main() {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
-    let dll = exe.with_file_name("muelle_hook.dll");
+    let dll = exe.with_file_name("windocker_hook.dll");
     // SAFETY: Our own windows, hook and child process.
     unsafe {
         let Ok(instance) = GetModuleHandleW(None) else {
             return;
         };
         PRE_MINIMIZE.store(
-            RegisterWindowMessageW(w!("Muelle.PreMinimize")),
+            RegisterWindowMessageW(w!("Windocker.PreMinimize")),
             Ordering::Relaxed,
         );
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(dock_proc),
             hInstance: instance.into(),
-            lpszClassName: w!("MuelleWindow"),
+            lpszClassName: w!("WindockerWindow"),
             ..Default::default()
         });
         let Ok(dock) = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            w!("MuelleWindow"),
+            w!("WindockerWindow"),
             w!(""),
             WS_POPUP,
             -10,
@@ -222,7 +222,7 @@ fn main() {
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
         );
         let _ = ShowWindow(dock, SW_SHOWNOACTIVATE);
-        let found = FindWindowW(w!("MuelleWindow"), PCWSTR::null()).ok();
+        let found = FindWindowW(w!("WindockerWindow"), PCWSTR::null()).ok();
         println!(
             "FindWindowW finds this spike's window: {} ({:#x})",
             found == Some(dock),
@@ -238,7 +238,7 @@ fn main() {
                 let _ = sender.send(None);
                 return;
             };
-            let hook = GetProcAddress(library, s!("muelle_cbt_proc")).and_then(|procedure| {
+            let hook = GetProcAddress(library, s!("windocker_cbt_proc")).and_then(|procedure| {
                 let procedure: HOOKPROC = Some(std::mem::transmute::<
                     unsafe extern "system" fn() -> isize,
                     unsafe extern "system" fn(i32, WPARAM, LPARAM) -> LRESULT,

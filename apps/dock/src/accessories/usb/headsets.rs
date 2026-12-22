@@ -6,7 +6,7 @@ mod tests;
 
 use super::protocol::{self, Model, Reading, Wire};
 use anyhow::{Result, ensure};
-use muelle_shell::accessories::Kind;
+use windocker_shell::accessories::Kind;
 
 fn reading(percent: Option<u8>) -> Reading {
     Reading {

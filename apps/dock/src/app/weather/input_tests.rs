@@ -7,7 +7,7 @@ use crate::{
     scene::{Scene, SceneInput, SlotContent, Theme},
 };
 use anyhow::Result;
-use muelle_core::{
+use windocker_core::{
     frame::{DockEdge, Frame},
     layout::{ItemKind, Metrics, layout},
     magnify::{Magnifier, magnify},
@@ -88,11 +88,11 @@ fn mount(app: &mut App, edge: DockEdge) -> Result<(POINT, POINT)> {
             density: app.config.dock_density,
             max_scale: 1.6,
             indicators: false,
-            widgets: vec![muelle_config::DockWidget::Weather],
+            widgets: vec![windocker_config::DockWidget::Weather],
             weather_compact: false,
             tiles: None,
-            explorer_icon: muelle_config::ExplorerIcon::Native,
-            start_icon: muelle_config::StartIcon::Logo,
+            explorer_icon: windocker_config::ExplorerIcon::Native,
+            start_icon: windocker_config::StartIcon::Logo,
             entries: Vec::new(),
         },
         window_zone: zone,
@@ -121,12 +121,12 @@ fn mount(app: &mut App, edge: DockEdge) -> Result<(POINT, POINT)> {
 #[ignore = "Offscreen cached-weather replay only; no live app, settings writes, location or HTTP"]
 fn temperature_change_repaints_cached_weather_without_restarting_requests_or_other_ui() -> Result<()>
 {
-    use muelle_config::{
+    use std::time::Instant;
+    use windocker_config::{
         WeatherLocation,
         WeatherTemperatureUnit::{Celsius, Fahrenheit},
     };
-    use muelle_weather::{Coordinates, Demand};
-    use std::time::Instant;
+    use windocker_weather::{Coordinates, Demand};
     let _queue = queue()?;
     let mut fixture = Fixture::new()?;
     let app = &mut fixture.app;
@@ -155,8 +155,8 @@ fn temperature_change_repaints_cached_weather_without_restarting_requests_or_oth
             },
         )
         .ok_or_else(|| anyhow::anyhow!("seed forecast"))?;
-    let mut forecast = muelle_weather::decode(include_bytes!(
-        "../../../../../crates/muelle-weather/tests/forecast.json"
+    let mut forecast = windocker_weather::decode(include_bytes!(
+        "../../../../../crates/windocker-weather/tests/forecast.json"
     ))?;
     forecast.current.temperature_c = 20.3;
     assert!(app.weather.service.finish(ticket, Ok(forecast), now));
@@ -181,7 +181,7 @@ fn temperature_change_repaints_cached_weather_without_restarting_requests_or_oth
         config.weather_temperature_unit = unit;
         app.apply_saved_config(config)?;
         assert!(
-            muelle_shell::tracker::title(card.0 as isize).contains(if unit == Fahrenheit {
+            windocker_shell::tracker::title(card.0 as isize).contains(if unit == Fahrenheit {
                 "69°F"
             } else {
                 "20°C"
@@ -252,8 +252,8 @@ fn native_weather_without_location_routes_to_settings_without_opening_an_empty_f
     app.config.weather_city = None;
     let foreground = unsafe { GetForegroundWindow() };
     for mode in [
-        muelle_config::WeatherLocationMode::Auto,
-        muelle_config::WeatherLocationMode::City,
+        windocker_config::WeatherLocationMode::Auto,
+        windocker_config::WeatherLocationMode::City,
     ] {
         app.config.weather_location_mode = mode;
         mount(app, DockEdge::Bottom)?;
@@ -514,9 +514,9 @@ fn native_alt_tab_without_a_followed_window_resumes_weather_refresh() -> Result<
     app.config.mascot = false;
     app.config.auto_hide = false;
     app.config.smart_hide = false;
-    app.config.weather_location_mode = muelle_config::WeatherLocationMode::Auto;
+    app.config.weather_location_mode = windocker_config::WeatherLocationMode::Auto;
     app.config.weather_city = None;
-    app.config.weather_location = Some(muelle_config::WeatherLocation {
+    app.config.weather_location = Some(windocker_config::WeatherLocation {
         latitude_e2: 0,
         longitude_e2: 0,
         updated_at: 1,
@@ -531,7 +531,7 @@ fn native_alt_tab_without_a_followed_window_resumes_weather_refresh() -> Result<
     ));
     app.weather
         .service
-        .configure(true, Some(muelle_weather::Coordinates::new(0.0, 0.0)?));
+        .configure(true, Some(windocker_weather::Coordinates::new(0.0, 0.0)?));
     app.weather.online = true;
     app.render()?;
     assert!(app.weather.due.is_some());

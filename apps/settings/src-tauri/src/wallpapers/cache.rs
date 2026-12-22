@@ -83,7 +83,7 @@ pub(super) fn client() -> Result<reqwest::blocking::Client, String> {
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(30))
         .user_agent(concat!(
-            "Muelle/",
+            "Windocker/",
             env!("CARGO_PKG_VERSION"),
             " (wallpapers)"
         ))
@@ -118,7 +118,7 @@ pub(super) fn materialize(
     fetch: impl FnOnce(&Wallpaper, &mut fs::File) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
     let destination = root.join(&asset.name);
-    // Also reuses images cached by older, fully offline versions of Muelle.
+    // Also reuses images cached by older, fully offline versions of Windocker.
     if matches(&destination, asset) {
         return Ok(destination);
     }

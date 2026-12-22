@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::Result;
-use muelle_shell::{launcher, power, power_mode, system, taskbar, tracker};
+use windocker_shell::{launcher, power, power_mode, system, taskbar, tracker};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
     System::Ole::DROPEFFECT,
@@ -584,7 +584,7 @@ pub fn multi_window_view_release() {
                 }
             }
             Some(MultiWindowAction::Close(hwnd)) => {
-                muelle_shell::tracker::request_close_window(hwnd);
+                windocker_shell::tracker::request_close_window(hwnd);
                 if let Some(view) = &mut app.preview {
                     let still_open = view.remove_window(&app.gfx, hwnd)?;
                     if !still_open {
@@ -605,7 +605,7 @@ pub fn multi_window_view_middle_click() {
             None => None,
         };
         if let Some(hwnd) = target {
-            muelle_shell::tracker::request_close_window(hwnd);
+            windocker_shell::tracker::request_close_window(hwnd);
             if let Some(view) = &mut app.preview {
                 let still_open = view.remove_window(&app.gfx, hwnd)?;
                 if !still_open {
@@ -1234,7 +1234,7 @@ pub(super) unsafe extern "system" fn wndproc(
         }
         _ if CONFIG_CHANGED.get() == Some(&msg) => with_app("ajustes", |app| {
             app.reload_config()?;
-            if w.0 == muelle_shell::dock_link::PREVIEW_MASCOT {
+            if w.0 == windocker_shell::dock_link::PREVIEW_MASCOT {
                 app.preview_mascot();
             }
             Ok(())
@@ -1362,7 +1362,7 @@ mod backdrop_tests {
             CreateWindowExW(
                 WS_EX_TOOLWINDOW,
                 w!("STATIC"),
-                w!("Muelle backdrop regression"),
+                w!("Windocker backdrop regression"),
                 WS_POPUP,
                 0,
                 0,

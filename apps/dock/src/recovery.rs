@@ -63,14 +63,14 @@ pub fn graphics_error(error: &anyhow::Error) {
     if !device_lost(error) || STOPPING.swap(true, Ordering::Relaxed) {
         return;
     }
-    muelle_shell::log::line(&format!("dispositivo gráfico perdido: {error:#}"));
+    windocker_shell::log::line(&format!("dispositivo gráfico perdido: {error:#}"));
     if can_restart(*recovered, started.elapsed(), STABLE_FOR) {
         if let Err(error) = guard::request_restart(std::process::id()) {
-            muelle_shell::log::line(&format!("no se pudo pedir recuperación: {error:#}"));
+            windocker_shell::log::line(&format!("no se pudo pedir recuperación: {error:#}"));
         }
     } else {
-        muelle_shell::log::line(
-            "fallo gráfico repetido antes de 60 s; se detiene Muelle y se devuelve la barra de Windows",
+        windocker_shell::log::line(
+            "fallo gráfico repetido antes de 60 s; se detiene Windocker y se devuelve la barra de Windows",
         );
     }
     // SAFETY: Drawing and UI dispatch run on the dock's UI thread. Wake its

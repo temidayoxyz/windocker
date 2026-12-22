@@ -9,9 +9,9 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use muelle_config::Appearance;
-pub use muelle_config::{Glass, Look, Material, resolve};
-use muelle_shell::system::{transparency_enabled, uses_light_theme};
+use windocker_config::Appearance;
+pub use windocker_config::{Glass, Look, Material, resolve};
+use windocker_shell::system::{transparency_enabled, uses_light_theme};
 
 static CHOICE: AtomicU8 = AtomicU8::new(Appearance::Auto as u8);
 /// The menu bar's own theme, or `SAME` for the dock's.

@@ -2,11 +2,11 @@
 //! pointer at the screen edge and the strip the bar reserves.
 
 use anyhow::Result;
-use muelle_shell::{appbar::Edge, system};
 use std::{
     sync::atomic::Ordering,
     time::{Duration, Instant},
 };
+use windocker_shell::{appbar::Edge, system};
 use windows::{
     Foundation::{TimeSpan, TypedEventHandler},
     UI::Composition::CompositionBatchTypes,
@@ -31,7 +31,7 @@ use crate::{edge_watch, gfx::Gfx};
 
 use windows::core::Interface;
 
-use muelle_config::ClockFormat;
+use windocker_config::ClockFormat;
 
 use super::{
     Action, ExitAnimation, HIDE_ANIMATION_DONE, HIDE_ANIMATION_TIMER, HIDE_FALLBACK_MS, HIDE_MS,
@@ -84,7 +84,7 @@ impl MenuBar {
         }
         self.place()?;
         if animated && let Err(error) = self.animate_visibility(gfx, inside) {
-            muelle_shell::log::line(&format!("animación de barra superior: {error:#}"));
+            windocker_shell::log::line(&format!("animación de barra superior: {error:#}"));
             self.hide_until = None;
             self.reset_surface()?;
             self.place()?;
@@ -873,7 +873,7 @@ impl MenuBar {
     /// The edge watcher has verified the pointer's dwell on this bar.
     pub fn edge_rested(&mut self, gfx: &Gfx, point: POINT) -> Result<()> {
         if self.visible && self.auto_hide && !self.revealed {
-            if muelle_shell::tracker::caption_button_at(point, self.bounds) {
+            if windocker_shell::tracker::caption_button_at(point, self.bounds) {
                 edge_watch::retry_on_move(edge_watch::Target::MenuBar(self.hwnd.0 as isize));
             } else {
                 self.hover(gfx, true)?;

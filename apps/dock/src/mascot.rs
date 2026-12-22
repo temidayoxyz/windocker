@@ -51,8 +51,8 @@ pub(crate) mod workout;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-pub use muelle_config::MascotCharacter as Character;
-use muelle_shell::icons::IconImage;
+pub use windocker_config::MascotCharacter as Character;
+use windocker_shell::icons::IconImage;
 use windows::{
     Foundation::TimeSpan,
     UI::Composition::{
@@ -116,7 +116,7 @@ impl Mascot {
         match Self::build(gfx, character, act, place, scale) {
             Ok(mascot) => Some(mascot),
             Err(error) => {
-                muelle_shell::log::line(&format!("mascota: {error:#}"));
+                windocker_shell::log::line(&format!("mascota: {error:#}"));
                 None
             }
         }
@@ -483,7 +483,7 @@ fn sprite(gfx: &Gfx, image: &IconImage) -> Result<SpriteVisual> {
 /// after. Before Windows 10 2004 the call fails and the window is captured.
 fn create_window(rect: RECT, owner: Option<HWND>, place: Place) -> Result<HWND> {
     static CLASS: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    let class = w!("MuelleMascot");
+    let class = w!("WindockerMascot");
     // SAFETY: The class is registered once; the window is destroyed by
     // `Mascot::drop`, or by the caller if building the act fails.
     unsafe {

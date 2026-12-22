@@ -17,8 +17,8 @@ impl Gfx {
         // Re-applying `SetWindowCompositionAttribute` on a live Windows 10
         // composition HWND can access-violate in `dwmcore.dll`, so only
         // Windows 11 re-enables the DWM attribute here.
-        if muelle_shell::system::is_windows_11()
-            && !muelle_shell::system::enable_host_backdrop(hwnd.0 as isize)
+        if windocker_shell::system::is_windows_11()
+            && !windocker_shell::system::enable_host_backdrop(hwnd.0 as isize)
         {
             anyhow::bail!("no se pudo restablecer el cristal de la ventana en DWM");
         }
@@ -31,8 +31,8 @@ impl Gfx {
     /// backdrop brushes. On Windows 10 only rebinds brushes without touching
     /// `SetWindowCompositionAttribute` on a live composition HWND.
     pub fn reset_window_backdrops(&self, hwnd: HWND, root: &ContainerVisual) -> Result<usize> {
-        if muelle_shell::system::is_windows_11()
-            && !muelle_shell::system::reset_host_backdrop(hwnd.0 as isize)
+        if windocker_shell::system::is_windows_11()
+            && !windocker_shell::system::reset_host_backdrop(hwnd.0 as isize)
         {
             anyhow::bail!("no se pudo reiniciar el cristal de la ventana en DWM");
         }
@@ -40,7 +40,7 @@ impl Gfx {
     }
 
     /// Rebinds only existing host backdrop brushes, including nested popup
-    /// surfaces. All backdrop brushes in Muelle are host brushes. Solid themes
+    /// surfaces. All backdrop brushes in Windocker are host brushes. Solid themes
     /// allocate no replacement brushes. Called only on a change event.
     pub fn refresh_backdrops(&self, root: &ContainerVisual) -> Result<usize> {
         let mut refreshed = 0;
@@ -94,7 +94,7 @@ mod tests {
             CreateWindowExW(
                 WINDOW_EX_STYLE::default(),
                 w!("STATIC"),
-                w!("Muelle host recovery test"),
+                w!("Windocker host recovery test"),
                 WS_POPUP,
                 0,
                 0,
@@ -121,7 +121,7 @@ mod tests {
         visual.SetBrush(&original)?;
         visual.SetOffset(Vector3::new(20.0, 30.0, 0.0))?;
         root.Children()?.InsertAtTop(&visual)?;
-        if muelle_shell::system::is_windows_11() {
+        if windocker_shell::system::is_windows_11() {
             use windows::Win32::Graphics::Dwm::{
                 DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute,
             };

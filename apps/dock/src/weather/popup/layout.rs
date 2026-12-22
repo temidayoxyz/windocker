@@ -1,4 +1,4 @@
-use muelle_core::frame::DockEdge;
+use windocker_core::frame::DockEdge;
 use windows::Win32::Foundation::{POINT, RECT};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

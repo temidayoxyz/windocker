@@ -213,7 +213,7 @@ fn native_peek_releases_its_window_and_thumbnail_without_touching_sources() -> R
         CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             w!("STATIC"),
-            w!("Muelle peek test"),
+            w!("Windocker peek test"),
             WS_OVERLAPPEDWINDOW,
             -32000,
             -32000,
@@ -229,7 +229,7 @@ fn native_peek_releases_its_window_and_thumbnail_without_touching_sources() -> R
         CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
             w!("STATIC"),
-            w!("Muelle picker test"),
+            w!("Windocker picker test"),
             WS_POPUP,
             -32000,
             -31500,
@@ -344,7 +344,7 @@ fn native_peek_pixels_follow_the_source_without_a_capture_or_repaint_loop() -> R
     let _dpi =
         Dpi(unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) });
     let monitor =
-        muelle_shell::system::primary_monitor().ok_or_else(|| anyhow::anyhow!("monitor"))?;
+        windocker_shell::system::primary_monitor().ok_or_else(|| anyhow::anyhow!("monitor"))?;
     let left = monitor.screen.left + 48;
     let top = monitor.screen.top + 80;
     let source = Owned(unsafe {

@@ -1,8 +1,8 @@
 //! Window procedures of the bar and its copies, its hit testing, and the
 //! low-level mouse hook that closes an open popup on an outside click.
 
-use muelle_shell::launcher;
 use std::sync::atomic::{AtomicIsize, Ordering};
+use windocker_shell::launcher;
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
     UI::{
@@ -331,7 +331,7 @@ pub(super) unsafe extern "system" fn bar_proc(
             if msg == WM_POWERBROADCAST && w.0 == PBT_POWERSETTINGCHANGE as usize {
                 // SAFETY: Windows owns the setting payload for this message.
                 unsafe {
-                    muelle_shell::power::power_setting_changed(l);
+                    windocker_shell::power::power_setting_changed(l);
                 }
             }
             if !TICK_PENDING.swap(true, Ordering::Relaxed) {
@@ -405,11 +405,11 @@ mod tests {
     -> windows::core::Result<()> {
         for (class, procedure) in [
             (
-                w!("MuellePrimaryActivationProbe"),
+                w!("WindockerPrimaryActivationProbe"),
                 bar_proc as unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
             ),
             (
-                w!("MuelleMirrorActivationProbe"),
+                w!("WindockerMirrorActivationProbe"),
                 mirror_proc as unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
             ),
         ] {

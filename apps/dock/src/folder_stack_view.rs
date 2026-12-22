@@ -5,9 +5,9 @@
 use std::{collections::HashMap, path::Path, time::Instant};
 
 use anyhow::Result;
-use muelle_config::{FolderSort, FolderView};
-use muelle_core::frame::DockEdge;
-use muelle_shell::{
+use windocker_config::{FolderSort, FolderView};
+use windocker_core::frame::DockEdge;
+use windocker_shell::{
     folder::{self, StackEntry},
     system::animations_enabled,
     tracker,
@@ -254,7 +254,7 @@ impl FolderStackView {
             back_was_down: false,
             foreground: tracker::foreground_window(),
         };
-        let _ = muelle_shell::system::enable_host_backdrop(hwnd.0 as isize);
+        let _ = windocker_shell::system::enable_host_backdrop(hwnd.0 as isize);
         // SAFETY: This process owns the top-level destination window.
         view.target = Some(unsafe {
             gfx.compositor
@@ -1376,7 +1376,7 @@ fn scrollbar_thumb_height(viewport_height: f32, content_height: f32, min_height:
 }
 
 fn create_window() -> Result<HWND> {
-    let class = w!("MuelleFolderStackView");
+    let class = w!("WindockerFolderStackView");
     // SAFETY: Registers a lightweight popup class and creates an owned HWND.
     unsafe {
         let instance = GetModuleHandleW(None)?;
@@ -1556,7 +1556,7 @@ mod tests {
             })?
         };
         let gfx = Gfx::new()?;
-        let folder = std::env::temp_dir().join(format!("muelle-stack-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("windocker-stack-{}", std::process::id()));
         std::fs::create_dir_all(&folder)?;
         for name in ["a.txt", "b.txt", "c.txt"] {
             std::fs::write(folder.join(name), b"stack")?;

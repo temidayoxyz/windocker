@@ -73,7 +73,7 @@ ${StrLoc}
 
 Var PassiveMode
 Var UpdateMode
-Var MuelleFirstInstall
+Var WindockerFirstInstall
 Var NoShortcutMode
 Var WixMode
 Var OldMainBinaryName
@@ -168,7 +168,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "Installer Language"
 
 ; Installer pages, must be ordered as they appear
-!include "${MUELLE_INSTALLER_DIRECTORY}\privacy-page.nsh"
+!include "${WINDOCKER_INSTALLER_DIRECTORY}\privacy-page.nsh"
 ; 1. Welcome Page
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
 !insertmacro MUI_PAGE_WELCOME
@@ -180,7 +180,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !endif
 
 ; 3. Install mode (if it is set to `both`)
-Page custom MuellePrivacyPage MuellePrivacyLeave
+Page custom WindockerPrivacyPage WindockerPrivacyLeave
 
 !if "${INSTALLMODE}" == "both"
   !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
@@ -513,7 +513,7 @@ LangString choowHowToInstall 0 ""
 {{/each}}
 
 Function .onInit
-  ; Muelle: always passive. Installing is a single double-click: no wizard
+  ; Windocker: always passive. Installing is a single double-click: no wizard
   ; pages, only a progress window.
   StrCpy $PassiveMode 1
 
@@ -548,7 +548,7 @@ Function .onInit
         StrCpy $INSTDIR "$PROGRAMFILES\${PRODUCTNAME}"
       ${EndIf}
     !else if "${INSTALLMODE}" == "currentUser"
-      ; Muelle: the conventional per-user location; $LOCALAPPDATA\Muelle holds
+      ; Windocker: the conventional per-user location; $LOCALAPPDATA\Windocker holds
       ; the dock's icon cache.
       StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${PRODUCTNAME}"
     !endif
@@ -562,11 +562,11 @@ Function .onInit
   !endif
 
   ; Read the existing registration before the install section replaces it.
-  StrCpy $MuelleFirstInstall 0
+  StrCpy $WindockerFirstInstall 0
   ReadRegStr $R0 SHCTX "${UNINSTKEY}" "UninstallString"
   ${If} $R0 == ""
-  ${AndIfNot} ${FileExists} "$INSTDIR\muelle.exe"
-    StrCpy $MuelleFirstInstall 1
+  ${AndIfNot} ${FileExists} "$INSTDIR\windocker.exe"
+    StrCpy $WindockerFirstInstall 1
   ${EndIf}
 
   ; Abort downgrades if they are disabled, in the modes that skip the reinstall page choice:
@@ -786,7 +786,7 @@ Section Install
   ; so updated multi-resolution icons appear crisp immediately (SHCNE_ASSOCCHANGED).
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 
-  ; Muelle: no desktop shortcut; the app lives in the Start menu and the dock.
+  ; Windocker: no desktop shortcut; the app lives in the Start menu and the dock.
 
   !ifmacrodef NSIS_HOOK_POSTINSTALL
     !insertmacro NSIS_HOOK_POSTINSTALL
@@ -812,7 +812,7 @@ Function .onInstSuccess
   ${EndIf}
   ; A first interactive install introduces Settings. Silent installs and
   ; upgrades keep the existing launch behavior.
-  ${If} $MuelleFirstInstall = 1
+  ${If} $WindockerFirstInstall = 1
   ${AndIf} $UpdateMode <> 1
   ${AndIfNot} ${Silent}
     Call RunMainBinary

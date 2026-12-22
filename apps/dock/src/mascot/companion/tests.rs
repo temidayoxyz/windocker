@@ -91,7 +91,7 @@ fn walking_stays_inside_tiny_and_large_docks_at_every_scale() {
 #[test]
 #[ignore = "Offscreen test-owned companion windows only; no input or system setting changes"]
 fn native_companions_greet_walk_visit_the_bar_and_release_their_windows() -> Result<()> {
-    use muelle_core::frame::DockEdge;
+    use windocker_core::frame::DockEdge;
     use windows::Win32::{
         System::WinRT::{
             CreateDispatcherQueueController, DQTAT_COM_STA, DQTYPE_THREAD_CURRENT,

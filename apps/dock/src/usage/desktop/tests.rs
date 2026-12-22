@@ -16,7 +16,7 @@ impl Fixture {
     fn new() -> anyhow::Result<Self> {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let base = std::env::temp_dir().join(format!(
-            "muelle-desktop-quota-{}-{}",
+            "windocker-desktop-quota-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -90,9 +90,10 @@ impl Drop for Fixture {
             fs::canonicalize(&self.base),
             fs::canonicalize(std::env::temp_dir()),
         ) && path.parent() == Some(temp.as_path())
-            && path
-                .file_name()
-                .is_some_and(|name| name.to_string_lossy().starts_with("muelle-desktop-quota-"))
+            && path.file_name().is_some_and(|name| {
+                name.to_string_lossy()
+                    .starts_with("windocker-desktop-quota-")
+            })
         {
             let _ = fs::remove_dir_all(path);
         }

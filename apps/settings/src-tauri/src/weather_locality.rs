@@ -1,7 +1,7 @@
 //! Resolve only a freshly consented device location. No IP fallback or polling.
-use muelle_config::{WeatherCity, WeatherLocation};
 use serde::Deserialize;
 use std::{io::Read, time::Duration};
+use windocker_config::{WeatherCity, WeatherLocation};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -35,7 +35,7 @@ fn parse(bytes: &[u8], fix: WeatherLocation) -> Option<WeatherCity> {
 /// A failed name lookup must never discard a valid Windows position. This is
 /// called on the location worker, only after consent and cancellation checks.
 pub fn resolve(fix: WeatherLocation, language: &str) -> Option<WeatherCity> {
-    if let Some(city) = muelle_config::load(&muelle_config::default_path())
+    if let Some(city) = windocker_config::load(&windocker_config::default_path())
         .ok()
         .flatten()
         .and_then(|config| config.weather_auto_city)
@@ -55,7 +55,7 @@ pub fn resolve(fix: WeatherLocation, language: &str) -> Option<WeatherCity> {
         .retry(reqwest::retry::never())
         .connect_timeout(Duration::from_secs(2))
         .timeout(Duration::from_secs(6))
-        .user_agent(concat!("Muelle/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Windocker/", env!("CARGO_PKG_VERSION")))
         .build()
         .ok()?;
     let mut url =

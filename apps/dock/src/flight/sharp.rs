@@ -17,7 +17,7 @@ use std::{
     thread,
 };
 
-use muelle_shell::icons::IconImage;
+use windocker_shell::icons::IconImage;
 
 /// `image` compressed without loss, its bytes (BGRA) stored as they are.
 pub(super) fn pack(image: &IconImage) -> Option<Arc<[u8]>> {
@@ -52,7 +52,7 @@ pub(super) fn unpack(bytes: &[u8]) -> Option<IconImage> {
 pub(super) fn unpack_later(bytes: Arc<[u8]>) -> Option<Receiver<Option<IconImage>>> {
     let (sender, receiver) = channel();
     thread::Builder::new()
-        .name("muelle-genie-copy".into())
+        .name("windocker-genie-copy".into())
         .spawn(move || {
             let _ = sender.send(unpack(&bytes));
         })
@@ -90,7 +90,7 @@ mod tests {
     #[ignore = "copies the screen; run explicitly, in release, to measure"]
     fn native_a_screen_copy_packs_small_and_fast() -> Outcome {
         use windows::Win32::Foundation::RECT;
-        let image = muelle_shell::screen::capture(RECT {
+        let image = windocker_shell::screen::capture(RECT {
             left: 0,
             top: 0,
             right: 1920,

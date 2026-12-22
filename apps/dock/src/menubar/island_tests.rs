@@ -51,15 +51,15 @@ fn native_music_levels_update_existing_bars_without_rebuilding() -> Result<()> {
 }
 
 use anyhow::Result;
-use muelle_config::{IslandStyle, Language};
-use muelle_shell::{
-    accessories::{Kind as AccessoryKind, Snapshot as AccessorySnapshot},
-    status::{self, Network, TaskbarButtons, Volume},
-    system::{self, Battery},
-};
 use std::{
     sync::Arc,
     time::{Duration, Instant},
+};
+use windocker_config::{IslandStyle, Language};
+use windocker_shell::{
+    accessories::{Kind as AccessoryKind, Snapshot as AccessorySnapshot},
+    status::{self, Network, TaskbarButtons, Volume},
+    system::{self, Battery},
 };
 use windows::{
     UI::Composition::ContainerVisual,
@@ -1242,7 +1242,7 @@ fn native_music_artwork_and_volume_fit_both_styles_and_release_drag_state() -> R
     // Commit the synthetic player to input/cache state after the layout
     // matrix. build() alone does not update the open panel or cached Look.
     bar.apply_look(&gfx, look.clone())?;
-    let image = Arc::new(muelle_shell::icons::IconImage {
+    let image = Arc::new(windocker_shell::icons::IconImage {
         width: 8,
         height: 8,
         bgra: [20, 40, 80, 255].repeat(64),
@@ -1542,7 +1542,7 @@ fn accessory_opt_out_blocks_startup_resume_and_retry() -> Result<()> {
 
 #[test]
 fn accessory_status_ignores_hidden_metadata_and_hides_incomplete_readings() {
-    use muelle_shell::accessories::{Device, State};
+    use windocker_shell::accessories::{Device, State};
     let mut snapshot = AccessorySnapshot {
         state: State::Ready,
         ..Default::default()
@@ -1806,7 +1806,7 @@ fn auto_hidden_bar_can_reveal_and_hide_repeatedly() -> Result<()> {
         bar.pointer_left_at(&gfx, point)?;
         assert!(unsafe { IsWindowVisible(bar.hwnd) }.as_bool());
         let surface = bar.surface.clone();
-        bar.set_app_name(&gfx, "Muelle regression test")?;
+        bar.set_app_name(&gfx, "Windocker regression test")?;
         assert_eq!(
             bar.surface, surface,
             "redraws must preserve the animation parent"
@@ -1885,7 +1885,7 @@ fn compositor_completion_hides_only_the_current_exit() -> Result<()> {
     };
     let gfx = Gfx::new()?;
     let mut bar = MenuBar::create(&gfx, false, true, true, MenuBarWidgets::default())?;
-    bar.set_app_name(&gfx, "Muelle animation test")?;
+    bar.set_app_name(&gfx, "Windocker animation test")?;
     bar.set_auto_hide(true)?;
     let inside = POINT {
         x: bar.bounds.left + 100,
@@ -2329,7 +2329,7 @@ fn native_the_icon_builds_in_every_look_and_opens_its_menu() -> Result<()> {
     let mut bar = MenuBar::create(&gfx, false, false, false, MenuBarWidgets::default())?;
     bar.picture = Some((
         "picture".into(),
-        muelle_shell::icons::IconImage {
+        windocker_shell::icons::IconImage {
             width: 1,
             height: 1,
             bgra: vec![255; 4],

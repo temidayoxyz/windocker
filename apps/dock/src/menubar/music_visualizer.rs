@@ -1,6 +1,6 @@
 //! One peak reader for every display; sampled events only touch existing bars.
 use anyhow::Result;
-use muelle_shell::{audio_meter, system};
+use windocker_shell::{audio_meter, system};
 use windows_numerics::Vector3;
 
 use super::{MUSIC_LEVELS_CHANGED, MenuBar};

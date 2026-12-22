@@ -1,8 +1,8 @@
 //! Native HID operations used only inside a disposable query process.
 use super::protocol::{self, FeatureWire, Model, Profile, Reading, Wire};
 use anyhow::{Context, Result, bail, ensure};
-use muelle_shell::accessories::Kind;
 use std::time::{Duration, Instant};
+use windocker_shell::accessories::Kind;
 use windows::{
     Win32::{
         Devices::HumanInterfaceDevice::{
@@ -660,7 +660,7 @@ mod tests {
             readings,
             vec![Reading {
                 slot: 2,
-                kind: muelle_shell::accessories::Kind::Mouse,
+                kind: windocker_shell::accessories::Kind::Mouse,
                 percent: Some(90)
             }]
         );
@@ -718,7 +718,7 @@ mod tests {
     // Native overlapped I/O against local fixtures, never a real HID device.
     fn collection(size: usize, suffix: &str) -> Result<(Owned<HANDLE>, Hid)> {
         let name = HSTRING::from(format!(
-            r"\\.\pipe\muelle-hid-{}-{}-{suffix}",
+            r"\\.\pipe\windocker-hid-{}-{}-{suffix}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)?

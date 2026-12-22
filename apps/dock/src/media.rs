@@ -1,7 +1,6 @@
 //! Windows media sessions are read on a dedicated MTA worker. Event callbacks
 //! only mark the state dirty and wake the worker, even during bursts.
 
-use muelle_shell::{icons::IconImage, imagery};
 use std::{
     path::PathBuf,
     sync::{
@@ -12,6 +11,7 @@ use std::{
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+use windocker_shell::{icons::IconImage, imagery};
 use windows::{
     Foundation::TypedEventHandler,
     Media::{
@@ -466,7 +466,7 @@ impl Watch {
             );
             let progress = progress.clone();
             thread::Builder::new()
-                .name("muelle-media".into())
+                .name("windocker-media".into())
                 .spawn(move || {
                     // SAFETY: This is a new thread. The apartment is kept alive
                     // until all of the worker's WinRT objects have been dropped.
@@ -671,10 +671,10 @@ fn complete_with_timeout<T: RuntimeType>(
 /// what was left of it after its last dot (issue #130).
 fn source_name(id: &str) -> String {
     if id.contains(['\\', '/', ':']) {
-        return muelle_shell::names::display_name(id);
+        return windocker_shell::names::display_name(id);
     }
-    muelle_shell::names::shell_display_name(&format!("shell:AppsFolder\\{id}"))
-        .unwrap_or_else(|| muelle_shell::names::display_name(id))
+    windocker_shell::names::shell_display_name(&format!("shell:AppsFolder\\{id}"))
+        .unwrap_or_else(|| windocker_shell::names::display_name(id))
 }
 
 struct Current {
@@ -1090,7 +1090,7 @@ fn run(
         let tx = scan_tx.clone();
         let wake = events.clone();
         let _ = thread::Builder::new()
-            .name("muelle-music-scan".into())
+            .name("windocker-music-scan".into())
             .spawn(move || {
                 let (mut folder, mut songs) = local::discover_library(override_owned.as_deref());
                 // At cold Windows boot, OneDrive or secondary drives may finish
@@ -1472,7 +1472,7 @@ mod native_probe {
             !explorer.is_empty() && explorer != "Microsoft.Windows",
             "{explorer}"
         );
-        assert_eq!(source_name("Muelle.NoSuchApp"), "Muelle");
+        assert_eq!(source_name("Windocker.NoSuchApp"), "Windocker");
     }
 
     #[test]

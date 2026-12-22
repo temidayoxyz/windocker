@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use anyhow::{Context, Result};
-use muelle_core::{
+use windocker_core::{
     bounce,
     frame::{DockEdge, Frame as DockFrame},
     layout::{ItemKind, Metrics, Rect, layout},
@@ -11,7 +11,7 @@ use muelle_core::{
     roster::is_separator_id,
     shimmer,
 };
-use muelle_shell::{
+use windocker_shell::{
     appbar::Edge,
     power, recycle_bin,
     system::{animations_enabled, primary_monitor},
@@ -317,7 +317,7 @@ impl App {
             && let Err(error) = bar.refresh(&self.gfx)
         {
             crate::recovery::graphics_error(&error);
-            muelle_shell::log::line(&format!("actualización de la barra superior: {error:#}"));
+            windocker_shell::log::line(&format!("actualización de la barra superior: {error:#}"));
         }
         self.refresh_dock()
     }
@@ -775,9 +775,9 @@ impl App {
         if !self.hovering && !self.is_animating() {
             if let Err(error) = self.flush_weather_drawings() {
                 crate::recovery::graphics_error(&error);
-                muelle_shell::log::line(&format!("liberación gráfica del clima: {error:#}"));
+                windocker_shell::log::line(&format!("liberación gráfica del clima: {error:#}"));
             }
-            muelle_shell::screen::release_capture_cache();
+            windocker_shell::screen::release_capture_cache();
             power::trim_memory();
         }
     }
@@ -966,7 +966,7 @@ mod placement_tests {
             unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
         }
 
-        let class = w!("MuelleDockStackZOrderTest");
+        let class = w!("WindockerDockStackZOrderTest");
         let rect = RECT {
             left: -32_000,
             top: -32_000,
@@ -1088,7 +1088,7 @@ mod pinned_divider_tests {
 
 #[cfg(test)]
 mod separator_tests {
-    use muelle_core::layout::{ItemKind, Rect};
+    use windocker_core::layout::{ItemKind, Rect};
 
     use super::{Entry, Role, separator_at};
 
@@ -1118,7 +1118,7 @@ mod separator_tests {
             entry(
                 ItemKind::Separator,
                 Role::Separator,
-                Some("muelle:separator:1"),
+                Some("windocker:separator:1"),
             ),
         ];
         let rects = [line(100.0), line(200.0)];

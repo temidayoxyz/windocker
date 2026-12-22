@@ -5,16 +5,16 @@
     "targets": [
       "nsis"
     ],
-    "publisher": "Muelle",
-    "copyright": "Copyright (c) 2026 Muelle contributors",
-    "homepage": "https://github.com/crafter-station/Muelle",
+    "publisher": "Windocker",
+    "copyright": "Copyright (c) 2026 Windocker contributors",
+    "homepage": "https://github.com/temidayoxyz/windocker",
     "shortDescription": "Dock estilo macOS para Windows",
     "category": "Utility",
     "externalBin": [
-      "binaries/muelle"
+      "binaries/windocker"
     ],
     "resources": {
-      "binaries/muelle_hook.dll": "muelle_hook.dll"
+      "binaries/windocker_hook.dll": "windocker_hook.dll"
     },
     "windows": {
       "nsis": {

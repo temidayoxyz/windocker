@@ -41,21 +41,21 @@ mod island_tests;
 mod mascot_tests;
 
 use anyhow::Result;
-use muelle_config::{
+use std::{
+    sync::{Arc, atomic::AtomicBool},
+    time::{Duration, Instant},
+};
+use windocker_config::{
     ClockFormat, IslandPosition, IslandStyle, Language, MenuBarIcon, PlayerStyle, UsageGauge,
     UsageGrouping,
 };
-use muelle_shell::{
+use windocker_shell::{
     accessories::{Kind as AccessoryKind, Snapshot as AccessorySnapshot},
     app_badges::ToastSummary,
     appbar::AppBar,
     status::{AudioWatch, Network, NetworkWatch, Privacy, TaskbarButtons, Volume},
     system::Battery,
     watch::RegistryWatch,
-};
-use std::{
-    sync::{Arc, atomic::AtomicBool},
-    time::{Duration, Instant},
 };
 use windows::{
     Foundation::TimeSpan,
@@ -405,7 +405,7 @@ struct Look {
     track: Option<Track>,
     library: media::LibrarySnapshot,
     library_open: bool,
-    library_search: muelle_search::textfield::TextField,
+    library_search: windocker_search::textfield::TextField,
     library_search_focused: bool,
     library_selected: Option<usize>,
     /// The button whose panel is open: it shows pressed.
@@ -636,7 +636,7 @@ enum IslandAction {
 /// of the 12 deterministic gradient covers at a given pixel size).
 #[derive(Clone)]
 enum CoverKey {
-    Artwork(Arc<muelle_shell::icons::IconImage>),
+    Artwork(Arc<windocker_shell::icons::IconImage>),
     Gradient { palette: usize, side: u32 },
 }
 
@@ -865,7 +865,7 @@ pub struct MenuBar {
     /// for it.
     held: Option<Action>,
     /// The user's picture for the icon, with the file it came from.
-    picture: Option<(String, muelle_shell::icons::IconImage)>,
+    picture: Option<(String, windocker_shell::icons::IconImage)>,
     /// The middle of the icon, in window pixels, while it shows.
     icon_center: Option<(f32, f32)>,
     /// Windows' tooltip of the battery, the speaker and the clock, made
@@ -875,8 +875,8 @@ pub struct MenuBar {
     accessories_enabled: bool,
     accessory_retry_at: Instant,
     /// The system monitor's counters, only while it samples (issue #64).
-    monitor: Option<muelle_shell::monitor::Sampler>,
-    monitor_reading: muelle_shell::monitor::Reading,
+    monitor: Option<windocker_shell::monitor::Sampler>,
+    monitor_reading: windocker_shell::monitor::Reading,
     /// Widest each monitor column has been at this scale: digits changing
     /// width must not shift the rest of the bar every two seconds.
     monitor_widths: (f32, [f32; 2]),
@@ -939,13 +939,13 @@ pub struct MenuBar {
     track_gone_since: Option<Instant>,
     /// "Show what is playing": off, nothing listens to media sessions.
     music_bars: Vec<ShapeVisual>,
-    music_meter: Option<muelle_shell::audio_meter::Watch>,
+    music_meter: Option<windocker_shell::audio_meter::Watch>,
     media_enabled: bool,
     local_music_enabled: bool,
     local_music_folder: Option<String>,
     library_open: bool,
-    library_search: muelle_search::textfield::TextField,
-    library_typing: muelle_search::input::Typing,
+    library_search: windocker_search::textfield::TextField,
+    library_typing: windocker_search::input::Typing,
     library_search_focused: bool,
     library_search_hit: Option<LibrarySearchHit>,
     library_search_drag: bool,
@@ -1035,7 +1035,7 @@ pub struct MenuBar {
     /// Airplane mode on or off, which may not change any connection.
     airplane_watch: Option<RegistryWatch>,
     /// Energy saver on or off arrives as `WM_POWERBROADCAST`; glass follows.
-    _saver_watch: Option<muelle_shell::power::SaverWatch>,
+    _saver_watch: Option<windocker_shell::power::SaverWatch>,
     audio: Option<AudioWatch>,
     /// Set on a copy of the bar for another display (see `create_mirror`):
     /// it draws what the primary bar reads and reads nothing itself.

@@ -6,7 +6,7 @@
 
 use std::time::Instant;
 
-use muelle_shell::pins;
+use windocker_shell::pins;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 
 fn ms(start: Instant) -> f64 {
@@ -16,7 +16,7 @@ fn ms(start: Instant) -> f64 {
 fn main() -> anyhow::Result<()> {
     // SAFETY: Balanced by process exit.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-    let config = muelle_config::load(&muelle_config::default_path())?.unwrap_or_default();
+    let config = windocker_config::load(&windocker_config::default_path())?.unwrap_or_default();
     let all = config.pinned.iter().chain(config.recent.iter());
     let start = Instant::now();
     for id in all {

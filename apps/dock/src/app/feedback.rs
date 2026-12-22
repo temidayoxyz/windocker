@@ -3,8 +3,8 @@
 use std::{sync::atomic::Ordering, thread, time::Instant};
 
 use anyhow::Result;
-use muelle_core::{attention::Attention, bounce};
-use muelle_shell::{
+use windocker_core::{attention::Attention, bounce};
+use windocker_shell::{
     power, recycle_bin, status,
     system::animations_enabled,
     tracker::{self, TrackedWindow},
@@ -39,13 +39,15 @@ pub(super) fn app_has_attention(
 pub(super) fn entry_overlay(
     windows: &[TrackedWindow],
     entry: &Entry,
-) -> Option<std::rc::Rc<muelle_shell::icons::IconImage>> {
+) -> Option<std::rc::Rc<windocker_shell::icons::IconImage>> {
     let of_app = |id: &str| {
         // Chromium's published profile icon already includes its avatar. This
         // feature neither consumes taskband overlays nor paints it twice.
         windows
             .iter()
-            .filter(|window| window.app_id == id && !muelle_shell::browser_profiles::is_profile(id))
+            .filter(|window| {
+                window.app_id == id && !windocker_shell::browser_profiles::is_profile(id)
+            })
             .map(|window| window.hwnd)
             .collect::<Vec<_>>()
     };
@@ -58,7 +60,7 @@ pub(super) fn entry_overlay(
         Role::Window => {
             let hwnd = entry.id.as_deref().and_then(window_of)?;
             if windows.iter().any(|window| {
-                window.hwnd == hwnd && muelle_shell::browser_profiles::is_profile(&window.app_id)
+                window.hwnd == hwnd && windocker_shell::browser_profiles::is_profile(&window.app_id)
             }) {
                 return None;
             }
@@ -73,7 +75,7 @@ pub(super) fn entry_overlay(
 fn entry_progress(
     windows: &[TrackedWindow],
     entry: &Entry,
-) -> Option<muelle_shell::taskband::Progress> {
+) -> Option<windocker_shell::taskband::Progress> {
     let of_apps = |ids: &[&str]| {
         windows
             .iter()
@@ -93,9 +95,9 @@ fn entry_progress(
 /// The badge an entry's app keeps in Windows' notification platform, if
 /// any (issue #74): for a group, its first app that has one.
 fn entry_badge(
-    badges: &std::collections::HashMap<String, muelle_shell::app_badges::Badge>,
+    badges: &std::collections::HashMap<String, windocker_shell::app_badges::Badge>,
     entry: &Entry,
-) -> Option<muelle_shell::app_badges::Badge> {
+) -> Option<windocker_shell::app_badges::Badge> {
     let of_app = |id: &str| {
         // Dock ids of apps Windows lists by their AppUserModelID.
         id.strip_prefix("shell:AppsFolder\\")
@@ -171,7 +173,7 @@ pub(super) fn query_bin_in_background() {
     }
     let window = MAIN_WINDOW.load(Ordering::Relaxed);
     let spawned = thread::Builder::new()
-        .name("muelle-recycle-query".into())
+        .name("windocker-recycle-query".into())
         .spawn(move || {
             power::set_thread_efficiency(true);
             // SAFETY: COM is initialized and released on this thread; the message
@@ -198,7 +200,7 @@ pub(super) fn query_bin_in_background() {
         });
     if let Err(error) = spawned {
         BIN_QUERY.0.store(0, Ordering::Release);
-        eprintln!("muelle: no se pudo consultar la Papelera: {error}");
+        eprintln!("windocker: no se pudo consultar la Papelera: {error}");
     }
 }
 
@@ -242,7 +244,7 @@ impl App {
             self.slide.target = 0.0;
             self.last_frame = Instant::now();
             if let Err(error) = self.place_windows().and_then(|()| self.render()) {
-                muelle_shell::log::line(&format!("mostrar el dock para la mascota: {error:#}"));
+                windocker_shell::log::line(&format!("mostrar el dock para la mascota: {error:#}"));
                 self.stop_mascot();
             }
         }
@@ -368,8 +370,8 @@ impl App {
     pub(super) fn power_moment(&mut self) {
         self.refresh_companion_motion();
         let now = (
-            muelle_shell::system::battery().map(|battery| battery.charging),
-            muelle_shell::system::energy_saver_on(),
+            windocker_shell::system::battery().map(|battery| battery.charging),
+            windocker_shell::system::energy_saver_on(),
         );
         let before = self.power_seen.replace(now);
         self.sync_weather();
@@ -378,7 +380,7 @@ impl App {
             .is_none_or(|shown| shown.elapsed() >= CHARGING_AGAIN);
         let act = power_act(before, now, charging_allowed);
         let battery =
-            muelle_shell::system::battery().map(|battery| (battery.percent, battery.charging));
+            windocker_shell::system::battery().map(|battery| (battery.percent, battery.charging));
         // Read on every change, so the next one compares with this.
         let level = self.moments.battery(battery);
         if act.is_none()
@@ -506,7 +508,7 @@ impl App {
             // database (Outlook and other web apps, Chrome PWAs, Telegram...).
             if self.app_badges.is_none() {
                 self.app_badges =
-                    muelle_shell::app_badges::Watch::start(window, APP_BADGES_CHANGED);
+                    windocker_shell::app_badges::Watch::start(window, APP_BADGES_CHANGED);
             }
             if !self.attention_enabled {
                 self.badge_counts.clear();
@@ -647,7 +649,7 @@ impl App {
 
     pub(super) fn sync_badge_visuals(&mut self) -> Result<()> {
         // Windows' own switch for taskbar badges ("Show badges on taskbar
-        // apps"), which Muelle follows as the taskbar does.
+        // apps"), which Windocker follows as the taskbar does.
         let shown = self.attention_enabled;
         crate::overlays::retain(|hwnd| self.windows.iter().any(|window| window.hwnd == hwnd));
         // An app's own overlay says more than the attention dot: it replaces it.
@@ -743,7 +745,7 @@ impl App {
 mod attention_tests {
     use super::super::{HSHELL_FLASH, window_id};
     use super::*;
-    use muelle_core::layout::ItemKind;
+    use windocker_core::layout::ItemKind;
     use windows::{
         Win32::UI::WindowsAndMessaging::{
             CreateWindowExW, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW,
@@ -818,7 +820,7 @@ mod attention_tests {
             CreateWindowExW(
                 WS_EX_TOOLWINDOW,
                 w!("STATIC"),
-                w!("Muelle badge receiver test"),
+                w!("Windocker badge receiver test"),
                 WS_POPUP,
                 -32000,
                 -32000,
@@ -834,7 +836,7 @@ mod attention_tests {
             CreateWindowExW(
                 WS_EX_APPWINDOW | WS_EX_NOACTIVATE,
                 w!("STATIC"),
-                w!("Muelle native attention test"),
+                w!("Windocker native attention test"),
                 WS_OVERLAPPEDWINDOW,
                 -32000,
                 -32000,

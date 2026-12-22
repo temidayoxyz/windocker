@@ -9,7 +9,7 @@ use super::{
     girl::GIRL,
     mochi::MOCHI,
 };
-use muelle_core::frame::DockEdge;
+use windocker_core::frame::DockEdge;
 
 #[test]
 #[ignore = "creates hidden test-owned windows on the desktop"]

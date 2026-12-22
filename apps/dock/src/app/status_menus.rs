@@ -2,7 +2,7 @@
 //! and from which microphone, and the power mode, as macOS's menu bar does.
 //! Everything is read when the menu opens; nothing runs in between.
 
-use muelle_shell::{
+use windocker_shell::{
     audio_devices::{self, Device, Flow},
     power_mode::{self, PowerMode},
 };
@@ -78,14 +78,14 @@ pub(super) fn show(gfx: &Gfx, anchor: POINT, look: crate::appearance::Look, kind
                 return;
             };
             if !power_mode::set_saver(!saver.enabled) {
-                muelle_shell::log::line("cambiar el ahorro de batería: Windows no lo aceptó");
+                windocker_shell::log::line("cambiar el ahorro de batería: Windows no lo aceptó");
                 shell_work::notify_not_started();
             }
         }
         command if command >= MODE => {
             let mode = PowerMode::ALL.get((command - MODE) as usize);
             if !mode.is_some_and(|&mode| power_mode::set(mode)) {
-                muelle_shell::log::line("cambiar el modo de energía: Windows no lo aceptó");
+                windocker_shell::log::line("cambiar el modo de energía: Windows no lo aceptó");
                 shell_work::notify_not_started();
             }
         }
@@ -98,7 +98,7 @@ pub(super) fn show(gfx: &Gfx, anchor: POINT, look: crate::appearance::Look, kind
             if let Some(id) = id
                 && let Err(error) = audio_devices::set_default(&id)
             {
-                muelle_shell::log::line(&format!("cambiar el dispositivo de sonido: {error}"));
+                windocker_shell::log::line(&format!("cambiar el dispositivo de sonido: {error}"));
                 shell_work::notify_not_started();
             }
         }
@@ -115,7 +115,7 @@ fn open(kind: StatusMenu) {
 
 fn open_page(page: &str) {
     if let Err(error) = shell_work::dispatch(ShellAction::Open { id: page.into() }) {
-        eprintln!("muelle: operación no iniciada: {error:#}");
+        eprintln!("windocker: operación no iniciada: {error:#}");
     }
 }
 

@@ -474,11 +474,11 @@ mod tests {
     };
 
     /// Draws every glyph at 3x over the card's blue and writes the pixels
-    /// (BGRA, premultiplied) to `MUELLE_WEATHER_PREVIEW` to look at them.
+    /// (BGRA, premultiplied) to `WINDOCKER_WEATHER_PREVIEW` to look at them.
     #[test]
     #[ignore = "writes a preview of the weather icons"]
     fn preview_weather_icons() -> Result<()> {
-        let Some(out) = std::env::var_os("MUELLE_WEATHER_PREVIEW") else {
+        let Some(out) = std::env::var_os("WINDOCKER_WEATHER_PREVIEW") else {
             return Ok(());
         };
         use windows::Win32::System::WinRT::{

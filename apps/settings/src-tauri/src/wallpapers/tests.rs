@@ -11,7 +11,7 @@ impl Directory {
     pub(super) fn new() -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         Self(long_temp_dir().join(format!(
-            "muelle-wallpaper-test-{}-{}",
+            "windocker-wallpaper-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         )))
@@ -65,7 +65,7 @@ fn metadata_matches_all_originals_without_embedding_them_in_the_executable() -> 
     let root = Directory::new();
     for asset in catalog::all()? {
         let bytes = original(asset)?;
-        let image = muelle_shell::imagery::decode(&bytes, 128, 40_000_000)
+        let image = windocker_shell::imagery::decode(&bytes, 128, 40_000_000)
             .ok_or("invalid catalog image")?;
         assert!(image.width <= 128 && image.height <= 128);
         // This checks the generated digest/length against the source file.
