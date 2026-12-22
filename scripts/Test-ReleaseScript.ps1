@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 
 $releaseScript = Join-Path $PSScriptRoot 'New-Release.ps1'
-$root = Join-Path ([IO.Path]::GetTempPath()) "muelle-release-script-test-$([guid]::NewGuid())"
+$root = Join-Path ([IO.Path]::GetTempPath()) "windocker-release-script-test-$([guid]::NewGuid())"
 
 function Assert-Rejected([string]$Name, [scriptblock]$Action, [string]$Message) {
     try { & $Action | Out-Null }

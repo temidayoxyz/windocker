@@ -1,6 +1,6 @@
 # Offline regression tests: no real scan, malware, network or Defender changes.
 $ErrorActionPreference = 'Stop'
-$root = Join-Path ([IO.Path]::GetTempPath()) ("muelle-antivirus-test-" + [guid]::NewGuid())
+$root = Join-Path ([IO.Path]::GetTempPath()) ("windocker-antivirus-test-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $root | Out-Null
 $fixture = Join-Path $root 'fixture.exe'
 $reportDir = Join-Path $root 'report'
@@ -44,7 +44,7 @@ try {
     # Compile and verify the SDK vtable without creating a COM object, scanning
     # a file or invoking Save. Its slot order is part of the native ABI.
     Add-Type -Path (Join-Path $PSScriptRoot 'ReleaseAttachmentCheck.cs') -ErrorAction Stop
-    $attachmentType = [MuelleRelease.AttachmentCheck].Assembly.GetType('MuelleRelease.IAttachmentExecute')
+    $attachmentType = [WindockerRelease.AttachmentCheck].Assembly.GetType('WindockerRelease.IAttachmentExecute')
     $slots = @($attachmentType.GetMethods() | Sort-Object MetadataToken | ForEach-Object Name)
     $expected = @('SetClientTitle', 'SetClientGuid', 'SetLocalPath', 'SetFileName', 'SetSource',
         'SetReferrer', 'CheckPolicy', 'Prompt', 'Save')
@@ -122,6 +122,6 @@ try {
     $resolved = [IO.Path]::GetFullPath($root)
     $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
     if (-not $resolved.StartsWith($temp, [StringComparison]::OrdinalIgnoreCase) -or
-        [IO.Path]::GetFileName($resolved) -notlike 'muelle-antivirus-test-*') { throw 'Unsafe test cleanup path.' }
+        [IO.Path]::GetFileName($resolved) -notlike 'windocker-antivirus-test-*') { throw 'Unsafe test cleanup path.' }
     Remove-Item -LiteralPath $resolved -Recurse -Force
 }

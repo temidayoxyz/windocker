@@ -9,7 +9,7 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="Muelle-Setup.exe" product-name="Muelle" product-version="${version}">
+    <pe-file path="Windocker-Setup.exe" product-name="Windocker" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>

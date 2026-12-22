@@ -2,7 +2,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace MuelleRelease
+namespace WindockerRelease
 {
     [ComImport, Guid("73DB1241-1E85-4581-8E4F-A81E1D0F8C57")]
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

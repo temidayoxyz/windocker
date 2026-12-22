@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
-PackageIdentifier: CrafterStation.Muelle
+PackageIdentifier: Temidayoxyz.Windocker
 PackageVersion: '0.1.16'
 MinimumOSVersion: 10.0.19045.0
 InstallerType: nullsoft
@@ -12,16 +12,16 @@ InstallerSwitches:
   Silent: /S
   SilentWithProgress: /P
 UpgradeBehavior: install
-ProductCode: Muelle
+ProductCode: Windocker
 ReleaseDate: 2026-11-20
 AppsAndFeaturesEntries:
-  - DisplayName: Muelle
-    Publisher: Muelle
+  - DisplayName: Windocker
+    Publisher: Windocker
     DisplayVersion: '0.1.16'
-    ProductCode: Muelle
+    ProductCode: Windocker
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/crafter-station/Muelle/releases/download/v0.1.16/Muelle_0.1.16_x64-setup.exe
+    InstallerUrl: https://github.com/temidayoxyz/windocker/releases/download/v0.1.16/Windocker_0.1.16_x64-setup.exe
     InstallerSha256: 80568BF463E307ADCEBF7FF1309AA251F0CE91778B08DA0094D802E5362EB8BF
 ManifestType: installer
 ManifestVersion: 1.10.0

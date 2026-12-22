@@ -3,7 +3,7 @@ name: IndexNow
 # Tells Bing, and through it Copilot and ChatGPT search, plus the other IndexNow
 # engines (Yandex, Seznam, Naver), that the site's pages changed. A release is when
 # they change most; by the time it is published, Vercel has deployed its commit.
-# The key is public by design: muelle/public/2733f4ffda33a726f4ec948ac1bb6556.txt proves we own the host.
+# The key is public by design: windocker/public/2733f4ffda33a726f4ec948ac1bb6556.txt proves we own the host.
 
 on:
   release:
@@ -22,10 +22,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      HOST: muelle.crafter.run
+      # The deployed site's host. No Windocker domain is configured in this
+      # repository yet: set WINDOCKER_SITE_HOST as a repository variable and
+      # keep the key file below served from that host.
+      HOST: ${{ vars.WINDOCKER_SITE_HOST }}
       KEY: 2733f4ffda33a726f4ec948ac1bb6556
     steps:
+      - name: Explain the missing host
+        if: vars.WINDOCKER_SITE_HOST == ''
+        run: echo "::notice::IndexNow skipped: set the WINDOCKER_SITE_HOST repository variable to the deployed site host."
       - name: Send the sitemap's pages to IndexNow
+        if: vars.WINDOCKER_SITE_HOST != ''
         run: |
           set -euo pipefail
           # Stop unless the live site serves the key: without it IndexNow rejects the list.

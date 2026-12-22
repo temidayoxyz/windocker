@@ -8,8 +8,8 @@ $ErrorActionPreference = 'Stop'
 foreach ($file in $Path) {
     $item = Get-Item -LiteralPath $file -ErrorAction Stop
     $metadata = $item.VersionInfo
-    if ($metadata.ProductName -cne 'Muelle' -or $metadata.ProductVersion -cne $Version) {
-        throw "Signing metadata mismatch for $($item.Name): expected Muelle $Version; found '$($metadata.ProductName)' '$($metadata.ProductVersion)'."
+    if ($metadata.ProductName -cne 'Windocker' -or $metadata.ProductVersion -cne $Version) {
+        throw "Signing metadata mismatch for $($item.Name): expected Windocker $Version; found '$($metadata.ProductName)' '$($metadata.ProductVersion)'."
     }
-    Write-Host "Verified signing metadata: $($item.Name), Muelle $Version"
+    Write-Host "Verified signing metadata: $($item.Name), Windocker $Version"
 }

@@ -1,5 +1,5 @@
 # Downloads Princeton's WordNet 3.1 dictionary, used for the definitions in
-# Muelle's search window (English only). Usage: scripts/Get-Dictionary.ps1
+# Windocker's search window (English only). Usage: scripts/Get-Dictionary.ps1
 # The licence text is at the top of each installed data file.
 param([string]$Destination)
 $ErrorActionPreference = 'Stop'
@@ -9,9 +9,9 @@ $ProgressPreference = 'SilentlyContinue'
 $url = 'https://wordnetcode.princeton.edu/wn3.1.dict.tar.gz'
 $sha256 = '3F7D8BE8EF6ECC7167D39B10D66954EC734280B5BDCD57F7D9EAFE429D11C22A'
 if (-not $Destination) {
-    $Destination = Join-Path $env:LOCALAPPDATA 'Muelle\dictionary'
+    $Destination = Join-Path $env:LOCALAPPDATA 'Windocker\dictionary'
 }
-$work = Join-Path ([IO.Path]::GetTempPath()) "muelle-dictionary-$([Guid]::NewGuid())"
+$work = Join-Path ([IO.Path]::GetTempPath()) "windocker-dictionary-$([Guid]::NewGuid())"
 
 New-Item -ItemType Directory -Force $work, "$work\files", $destination | Out-Null
 try {

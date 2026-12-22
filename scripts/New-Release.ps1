@@ -1,4 +1,4 @@
-# Prepare, tag, and push a Muelle release (leaving the GitHub release as a
+# Prepare, tag, and push a Windocker release (leaving the GitHub release as a
 # draft for manual review), or approve and publish a verified draft release.
 #
 # Usage:
@@ -92,11 +92,11 @@ function Update-WorkspaceVersion {
 function Get-ExpectedReleaseAssets {
     param([Parameter(Mandatory)][string]$ReleaseVersion)
     @(
-        "Muelle_${ReleaseVersion}_x64-setup.exe"
-        "Muelle_${ReleaseVersion}_x64-setup.exe.sig"
-        'Muelle-Setup.exe'
+        "Windocker_${ReleaseVersion}_x64-setup.exe"
+        "Windocker_${ReleaseVersion}_x64-setup.exe.sig"
+        'Windocker-Setup.exe'
         'latest.json'
-        "Muelle_${ReleaseVersion}_sbom.cdx.json"
+        "Windocker_${ReleaseVersion}_sbom.cdx.json"
     )
 }
 
@@ -280,7 +280,7 @@ function Start-Release {
 
     $metaRaw = (Invoke-Capture -FilePath 'cargo' -Arguments @('metadata', '--manifest-path', $cargoToml, '--format-version', '1', '--no-deps')).Output -join "`n"
     $meta = $metaRaw | ConvertFrom-Json
-    $actualVersion = ($meta.packages | Where-Object { $_.name -eq 'muelle' } | Select-Object -ExpandProperty version)
+    $actualVersion = ($meta.packages | Where-Object { $_.name -eq 'windocker' } | Select-Object -ExpandProperty version)
     if ($actualVersion -cne $ReleaseVersion) {
         throw "Workspace version mismatch: expected $ReleaseVersion, found $actualVersion."
     }
@@ -293,7 +293,7 @@ function Start-Release {
         Write-Host "Release files already committed for $tag." -ForegroundColor Yellow
     }
 
-    Invoke-Checked -FilePath 'git' -Arguments @('-C', $Root, 'tag', '-a', $tag, '-m', "Muelle $tag")
+    Invoke-Checked -FilePath 'git' -Arguments @('-C', $Root, 'tag', '-a', $tag, '-m', "Windocker $tag")
     Invoke-Checked -FilePath 'git' -Arguments @('-C', $Root, 'push', $RemoteName, $branch, $tag)
 
     Write-Host ""

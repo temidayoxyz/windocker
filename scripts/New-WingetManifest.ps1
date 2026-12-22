@@ -1,4 +1,4 @@
-# Requires PowerShell 7 and WinGet. Does not install or execute Muelle.
+# Requires PowerShell 7 and WinGet. Does not install or execute Windocker.
 [CmdletBinding()]
 param(
     [string]$Tag = '',
@@ -7,13 +7,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$repo = 'crafter-station/Muelle'
-$id = 'CrafterStation.Muelle'
+$repo = 'temidayoxyz/windocker'
+$id = 'Temidayoxyz.Windocker'
 $versionPattern = '(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
 if ($Tag -and $Tag -cnotmatch "\Av?$versionPattern\z") {
     throw 'Tag must be a stable version in vX.Y.Z format.'
 }
-$headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'Muelle-WinGet' }
+$headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'Windocker-WinGet' }
 if ($env:GH_TOKEN) { $headers.Authorization = "Bearer $env:GH_TOKEN" }
 $endpoint = if ($Tag) { "tags/v$($Tag.TrimStart('v'))" } else { 'latest' }
 $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/$endpoint" -Headers $headers -TimeoutSec 60
@@ -21,7 +21,7 @@ if ($release.draft -or $release.prerelease -or $release.tag_name -cnotmatch "\Av
     throw 'Only published stable releases with a vX.Y.Z tag may be submitted.'
 }
 $version = $release.tag_name.Substring(1)
-$filename = "Muelle_${version}_x64-setup.exe"
+$filename = "Windocker_${version}_x64-setup.exe"
 $url = "https://github.com/$repo/releases/download/v$version/$filename"
 $assets = @($release.assets | Where-Object name -CEQ $filename)
 if ($assets.Count -ne 1 -or $assets[0].browser_download_url -cne $url) {
@@ -29,7 +29,7 @@ if ($assets.Count -ne 1 -or $assets[0].browser_download_url -cne $url) {
 }
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'WinGet is required to validate manifests.' }
 
-$download = Join-Path ([IO.Path]::GetTempPath()) "muelle-winget-$([guid]::NewGuid()).exe"
+$download = Join-Path ([IO.Path]::GetTempPath()) "windocker-winget-$([guid]::NewGuid()).exe"
 try {
     # Use the public, final release asset, after any Authenticode signing.
     Invoke-WebRequest $url -OutFile $download -TimeoutSec 120
@@ -39,7 +39,7 @@ try {
     if ($assets[0].digest -and $assets[0].digest -ine "sha256:$sha256") {
         throw 'The downloaded installer SHA-256 differs from the GitHub release digest.'
     }
-    if ($file.VersionInfo.ProductVersion -ne $version -or $file.VersionInfo.ProductName -ne 'Muelle') {
+    if ($file.VersionInfo.ProductVersion -ne $version -or $file.VersionInfo.ProductName -ne 'Windocker') {
         throw 'The installer product/version metadata differs from the release tag.'
     }
     $signature = Get-AuthenticodeSignature -LiteralPath $download
@@ -47,7 +47,7 @@ try {
         $signature.SignerCertificate.Thumbprint -eq '3A93532146A10D3B1FA8DEAF4192AD4A232FFCAC') {
         throw 'The installer has an invalid or test Authenticode signature; publish a production installer first.'
     }
-    $directory = Join-Path ([IO.Path]::GetFullPath($OutputRoot, $PWD.Path)) "manifests/c/CrafterStation/Muelle/$version"
+    $directory = Join-Path ([IO.Path]::GetFullPath($OutputRoot, $PWD.Path)) "manifests/t/Temidayoxyz/Windocker/$version"
     New-Item -ItemType Directory -Force $directory | Out-Null
     $values = @{
         VERSION = $version

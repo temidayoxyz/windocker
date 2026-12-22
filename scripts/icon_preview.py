@@ -1,4 +1,4 @@
-"""Builds assets/brand/muelle-preview.png from assets/brand/muelle-1024.png.
+"""Builds assets/brand/windocker-preview.png from assets/brand/windocker-1024.png.
 
 Shows the icon on dark and light backgrounds at the sizes Windows uses. It
 never modifies the icon itself.
@@ -15,7 +15,7 @@ SIZES = (256, 96, 48, 32, 16)
 
 
 def main() -> None:
-    icon = Image.open(BRAND / "muelle-1024.png").convert("RGBA")
+    icon = Image.open(BRAND / "windocker-1024.png").convert("RGBA")
     sheet = Image.new("RGB", (760, 620), (32, 32, 36))
     ImageDraw.Draw(sheet).rectangle((0, 310, 760, 620), fill=(243, 243, 246))
     for row in (0, 1):
@@ -24,7 +24,7 @@ def main() -> None:
             small = icon.resize((size, size), Image.LANCZOS)
             sheet.paste(small, (x, row * 310 + (310 - size) // 2), small)
             x += size + 40
-    sheet.save(BRAND / "muelle-preview.png")
+    sheet.save(BRAND / "windocker-preview.png")
 
 
 if __name__ == "__main__":

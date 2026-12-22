@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: Temidayoxyz.Windocker
+PackageVersion: 0.1.5
+PackageLocale: en-US
+Publisher: Temidayoxyz
+PublisherUrl: https://github.com/temidayoxyz
+PublisherSupportUrl: https://github.com/temidayoxyz/windocker/issues
+PrivacyUrl: https://github.com/temidayoxyz/windocker
+PackageName: Windocker
+PackageUrl: https://github.com/temidayoxyz/windocker
+License: MIT
+LicenseUrl: https://github.com/temidayoxyz/windocker/blob/main/LICENSE
+ShortDescription: The macOS Dock, made for Windows 11.
+Description: Windocker replaces the Windows 11 taskbar with a glass dock in the style of macOS, with icons that grow under the cursor, minimized windows as live thumbnails and an optional menu bar. Quitting or uninstalling it brings the Windows taskbar back.
+Moniker: windocker
+Tags:
+  - dock
+  - taskbar
+  - macos
+  - launcher
+  - windows-11
+ReleaseNotesUrl: https://github.com/temidayoxyz/windocker/releases/tag/v0.1.5
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0
