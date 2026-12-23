@@ -18,7 +18,8 @@ concurrency:
 
 jobs:
   notify:
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    # A push has no release payload: read `prerelease` only on release events.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && !github.event.release.prerelease)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -30,7 +31,8 @@ jobs:
     steps:
       - name: Explain the missing host
         if: vars.WINDOCKER_SITE_HOST == ''
-        run: echo "::notice::IndexNow skipped: set the WINDOCKER_SITE_HOST repository variable to the deployed site host."
+        run: |
+          echo "::notice::IndexNow skipped: set the WINDOCKER_SITE_HOST repository variable to the deployed site host."
       - name: Send the sitemap's pages to IndexNow
         if: vars.WINDOCKER_SITE_HOST != ''
         run: |

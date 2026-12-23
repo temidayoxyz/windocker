@@ -342,25 +342,33 @@ jobs:
         run: |
           $nsis = 'target/release/bundle/nsis'
           $setup = "Windocker_${env:VERSION}_x64-setup.exe"
-          $signature = Get-Content "$nsis/$setup.sig" -Raw
+          $sig = "$nsis/$setup.sig"
           $repo = "https://github.com/$env:GITHUB_REPOSITORY"
-          $manifest = [ordered]@{
-            version   = $env:VERSION
-            notes     = "$repo/releases/tag/$env:GITHUB_REF_NAME"
-            pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-            platforms = [ordered]@{
-              'windows-x86_64' = [ordered]@{
-                signature = $signature.Trim()
-                url       = "$repo/releases/download/$env:GITHUB_REF_NAME/$setup"
-              }
-            }
-          }
           New-Item -ItemType Directory -Force upload | Out-Null
-          $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM upload/latest.json
           Copy-Item "$nsis/$setup" upload/
-          Copy-Item "$nsis/$setup.sig" upload/
           Copy-Item "$nsis/$setup" upload/Windocker-Setup.exe
           Copy-Item sbom/sbom.cdx.json "upload/Windocker_${env:VERSION}_sbom.cdx.json"
+          # The updater manifest needs the minisign signature. Without
+          # TAURI_SIGNING_PRIVATE_KEY the draft still gets the installer,
+          # but in-app updates stay off until a signed release exists.
+          if (Test-Path $sig) {
+            $signature = (Get-Content $sig -Raw).Trim()
+            $manifest = [ordered]@{
+              version   = $env:VERSION
+              notes     = "$repo/releases/tag/$env:GITHUB_REF_NAME"
+              pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+              platforms = [ordered]@{
+                'windows-x86_64' = [ordered]@{
+                  signature = $signature
+                  url       = "$repo/releases/download/$env:GITHUB_REF_NAME/$setup"
+                }
+              }
+            }
+            $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM upload/latest.json
+            Copy-Item $sig upload/
+          } else {
+            Write-Warning 'TAURI_SIGNING_PRIVATE_KEY is not set: no updater signature or latest.json in this draft.'
+          }
 
       # Anyone can then check that an installer was built by this workflow,
       # from the tagged commit, and which SBOM it was built with:
