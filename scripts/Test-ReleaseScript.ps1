@@ -33,49 +33,6 @@ try {
     Write-Host 'PASS: version validation accepts X.Y.Z and vX.Y.Z'
 
     New-Item -ItemType Directory -Path $root | Out-Null
-    $changelog = Join-Path $root 'CHANGELOG.md'
-    Set-Content -LiteralPath $changelog -Encoding UTF8 -Value @'
-# Changelog
-
-## [Unreleased]
-
-### English
-
-- Pending item.
-'@
-    Assert-Rejected 'rejects missing version heading' {
-        Assert-ChangelogSection -ChangelogPath $changelog -ReleaseVersion '0.1.35'
-    } '*has no*0.1.35*section*'
-
-    Set-Content -LiteralPath $changelog -Encoding UTF8 -Value @'
-# Changelog
-
-## [0.1.35]
-
-### English
-
-- Added feature.
-'@
-    Assert-Rejected 'rejects missing Spanish section' {
-        Assert-ChangelogSection -ChangelogPath $changelog -ReleaseVersion '0.1.35'
-    } "*both '### English' and '### Español'*"
-
-    Set-Content -LiteralPath $changelog -Encoding UTF8 -Value @'
-# Changelog
-
-## [0.1.35]
-
-### English
-
-- Added feature.
-
-### Español
-
-- Se añadió función.
-'@
-    $null = Assert-ChangelogSection -ChangelogPath $changelog -ReleaseVersion '0.1.35'
-    Write-Host 'PASS: changelog section requires both English and Spanish notes'
-
     $cargoToml = Join-Path $root 'Cargo.toml'
     Set-Content -LiteralPath $cargoToml -Encoding UTF8 -Value @'
 [workspace]
@@ -125,7 +82,6 @@ anyhow = "1"
     $null = Invoke-Capture -FilePath 'git' -Arguments @('-C', $repo, 'config', 'user.email', 'test@example.invalid')
     $null = Invoke-Capture -FilePath 'git' -Arguments @('-C', $repo, 'config', 'core.autocrlf', 'false')
     Copy-Item -LiteralPath $cargoToml -Destination (Join-Path $repo 'Cargo.toml')
-    Copy-Item -LiteralPath $changelog -Destination (Join-Path $repo 'CHANGELOG.md')
     Set-Content -LiteralPath (Join-Path $repo 'Cargo.lock') -Value '# lock'
     $null = Invoke-Capture -FilePath 'git' -Arguments @('-C', $repo, 'add', '.')
     $null = Invoke-Capture -FilePath 'git' -Arguments @('-C', $repo, 'commit', '-m', 'init')

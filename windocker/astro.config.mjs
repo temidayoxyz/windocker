@@ -19,7 +19,7 @@ if (!appVersion) throw new Error("Missing stable workspace.package.version in Ca
 const pageSources = {
   "/": ["src/pages/index.astro", "src/components/sections", "src/components/showcase", "src/data", "../Cargo.toml"],
   "/download": ["src/pages/download.astro", "src/components/showcase/Download.astro", "../Cargo.toml"],
-  "/changelog": ["src/pages/changelog.astro", "../CHANGELOG.md"],
+  "/changelog": ["src/pages/changelog.astro", "src/lib/changelog.ts"],
   "/privacy": ["src/pages/privacy.astro", "src/data/policies.ts"],
   "/code-signing-policy": ["src/pages/code-signing-policy.astro", "src/data/policies.ts"],
 };

@@ -68,6 +68,14 @@ const breadcrumbs = [
         {first && <div><dt>Since</dt><dd>{formatDate(first)}</dd></div>}
       </dl>
 
+      {
+        releases.length === 0 && (
+          <p class="cl-empty" data-r>
+            No published releases yet. Each GitHub release appears here automatically.
+          </p>
+        )
+      }
+
       <ol class="cl-list" aria-label="Releases">
         <span class="cl-rail" aria-hidden="true"><span class="cl-rail-fill" data-rail></span></span>
         {
@@ -104,6 +112,13 @@ const breadcrumbs = [
 </BaseLayout>
 
 <style>
+  .cl-empty {
+    max-width: 760px;
+    margin: 56px auto 0;
+    text-align: center;
+    color: var(--color-mute);
+  }
+
   .cl-stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

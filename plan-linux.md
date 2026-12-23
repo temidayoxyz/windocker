@@ -291,7 +291,6 @@ windock/                               # repository root (product name: Windocke
 ├─ rust-toolchain.toml                 # stable + rustfmt + clippy
 ├─ .cargo/config.toml                  # LOCAL, git-ignored (Windows target dir outside OneDrive)
 ├─ README.md
-├─ CHANGELOG.md                        # [Unreleased] + releases, English and Spanish sections
 ├─ CONTRIBUTING.md                     # contribution rules (Problem/Solution/Verification/Evidence)
 ├─ CODE-SIGNING.md · FIRMA-DE-CODIGO.md
 ├─ LICENSE                             # MIT
@@ -743,7 +742,7 @@ Spikes in `spikes/linux/`, each a small binary with a short written result:
   - diagnostics (distribution, desktop, compositor, protocol list, capabilities).
   - All new strings in all 10 languages.
 - Packaging: `.deb` (Debian 12+/Ubuntu 24.04+), `.rpm` (Fedora 42+/openSUSE), AUR `windocker-bin` (and `-git`), AppImage (with its limits documented after spike 0c). Also SHA-256 sums with a signature, AppStream metainfo and desktop files.
-- Documentation: README Linux section (install, supported desktops, known limits, how to report bugs), and a CHANGELOG entry.
+- Documentation: README Linux section (install, supported desktops, known limits, how to report bugs), and release notes on GitHub.
 - A "Linux beta" note on the website (`windocker/`), if the maintainers agree.
 
 **Beta exit criteria:**
@@ -934,7 +933,7 @@ These are the project's existing conventions (`CONTRIBUTING.md`, `plan.md` §3.1
 | Formatting | Run rustfmt on the files you change; avoid reformatting files you didn't touch (other contributors work in parallel). |
 | PRs | One problem per PR, small and focused. Use the Problem / Solution / Verification / Evidence structure from `CONTRIBUTING.md`. Include before/after measurements for performance-sensitive changes, and screenshots or a short video for visual or animation changes. State what you could not test (e.g., "not tested on NVIDIA"). |
 | Branches | Suggested: `linux/phase-N-short-topic`. Merge into `main` behind the Linux target only, so Windows never ships half-done Linux code. |
-| Changelog | Every user-visible change gets an entry in `CHANGELOG.md` → `[Unreleased]`, English and Spanish. Prefix Linux-only entries with "Linux:" / «Linux:». |
+| Release notes | Every user-visible change is described in the GitHub release notes (generated from the commits, edited before publishing). Prefix Linux-only entries with "Linux:" / «Linux:». |
 | Translations | New UI text goes into all 10 languages (`apps/settings/src/i18n/*.json` and the dock strings). |
 | Plan updates | At the end of each phase, add a "Result of phase N" entry to section 20: date, what was done, measurements, deviations and decisions. This is the same habit as `plan.md` §7. |
 | Shared crates | Changes to `windocker-core`, `windocker-config`, `windocker-weather` or any extracted crate are reviewed by a Windows maintainer too. They must keep Windows behavior identical unless agreed. |

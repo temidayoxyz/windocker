@@ -30,43 +30,6 @@ function Resolve-ReleaseVersion {
     return $trimmed
 }
 
-function Assert-ChangelogSection {
-    param(
-        [Parameter(Mandatory)][string]$ChangelogPath,
-        [Parameter(Mandatory)][string]$ReleaseVersion
-    )
-    if (-not (Test-Path -LiteralPath $ChangelogPath)) {
-        throw "Missing CHANGELOG.md at $ChangelogPath."
-    }
-    $lines = @(Get-Content -LiteralPath $ChangelogPath)
-    $heading = "## [$ReleaseVersion]"
-    $start = [array]::IndexOf($lines, $heading)
-    if ($start -lt 0) {
-        $hasUnreleased = [array]::IndexOf($lines, '## [Unreleased]') -ge 0
-        if ($hasUnreleased) {
-            throw "CHANGELOG.md has no '$heading' section yet. Review '## [Unreleased]' and rename it to '$heading' first."
-        }
-        throw "CHANGELOG.md has no '$heading' section."
-    }
-    $rest = if ($start + 1 -lt $lines.Count) { @($lines[($start + 1)..($lines.Count - 1)]) } else { @() }
-    $nextHeading = $rest | Select-String -Pattern '^## \[' | Select-Object -First 1
-    $section = if ($nextHeading) {
-        if ($nextHeading.LineNumber -le 1) { @() } else { @($rest[0..($nextHeading.LineNumber - 2)]) }
-    } else {
-        $rest
-    }
-    $english = ($section | Where-Object { $_ -ceq '### English' }).Count -gt 0
-    $spanish = ($section | Where-Object { $_ -ceq '### Español' }).Count -gt 0
-    $bullets = @($section | Where-Object { $_ -match '^\s*-\s+\S' })
-    if (-not $english -or -not $spanish) {
-        throw "CHANGELOG.md section '$heading' must contain both '### English' and '### Español' headings."
-    }
-    if ($bullets.Count -lt 2) {
-        throw "CHANGELOG.md section '$heading' must list release notes under both languages."
-    }
-    return $section
-}
-
 function Update-WorkspaceVersion {
     param(
         [Parameter(Mandatory)][string]$CargoTomlPath,
@@ -220,9 +183,6 @@ function Start-Release {
     )
     $tag = "v$ReleaseVersion"
     $cargoToml = Join-Path $Root 'Cargo.toml'
-    $changelog = Join-Path $Root 'CHANGELOG.md'
-
-    $null = Assert-ChangelogSection -ChangelogPath $changelog -ReleaseVersion $ReleaseVersion
 
     $branch = ((Invoke-Capture -FilePath 'git' -Arguments @('-C', $Root, 'rev-parse', '--abbrev-ref', 'HEAD')).Output -join '').Trim()
     if (-not $AllowAnyBranch -and $branch -cne 'main') {
@@ -230,7 +190,7 @@ function Start-Release {
     }
 
     # Allow only the release metadata files to be pre-edited; block unrelated dirty files.
-    $allowedDirty = @('Cargo.toml', 'Cargo.lock', 'CHANGELOG.md')
+    $allowedDirty = @('Cargo.toml', 'Cargo.lock')
     $statusLines = @((Invoke-Capture -FilePath 'git' -Arguments @('-C', $Root, 'status', '--porcelain')).Output)
     $unexpected = @()
     foreach ($line in $statusLines) {
@@ -266,7 +226,7 @@ function Start-Release {
         Write-Host "[DryRun] Version : $ReleaseVersion (tag $tag)" -ForegroundColor Green
         Write-Host "[DryRun] Branch  : $branch -> $RemoteName" -ForegroundColor Green
         Write-Host "[DryRun] Would update Cargo.toml and Cargo.lock if needed" -ForegroundColor Green
-        Write-Host "[DryRun] Would commit Cargo.toml, Cargo.lock, CHANGELOG.md as 'release $tag'" -ForegroundColor Green
+        Write-Host "[DryRun] Would commit Cargo.toml, Cargo.lock as 'release $tag'" -ForegroundColor Green
         Write-Host "[DryRun] Would create annotated tag '$tag' and push '$branch' + '$tag' to '$RemoteName'" -ForegroundColor Green
         return
     }
@@ -285,7 +245,7 @@ function Start-Release {
         throw "Workspace version mismatch: expected $ReleaseVersion, found $actualVersion."
     }
 
-    Invoke-Checked -FilePath 'git' -Arguments @('-C', $Root, 'add', 'Cargo.toml', 'Cargo.lock', 'CHANGELOG.md')
+    Invoke-Checked -FilePath 'git' -Arguments @('-C', $Root, 'add', 'Cargo.toml', 'Cargo.lock')
     $staged = @((Invoke-Capture -FilePath 'git' -Arguments @('-C', $Root, 'diff', '--cached', '--name-only')).Output | Where-Object { $_ })
     if ($staged.Count -gt 0) {
         Invoke-Checked -FilePath 'git' -Arguments @('-C', $Root, 'commit', '-m', "release $tag")
