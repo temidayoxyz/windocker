@@ -5043,7 +5043,7 @@ checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
 
 [[package]]
 name = "windocker"
-version = "0.1.48"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5066,7 +5066,7 @@ dependencies = [
 
 [[package]]
 name = "windocker-config"
-version = "0.1.48"
+version = "2.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5075,11 +5075,11 @@ dependencies = [
 
 [[package]]
 name = "windocker-core"
-version = "0.1.48"
+version = "2.0.0"
 
 [[package]]
 name = "windocker-hook"
-version = "0.1.48"
+version = "2.0.0"
 dependencies = [
  "windows",
  "winresource",
@@ -5087,7 +5087,7 @@ dependencies = [
 
 [[package]]
 name = "windocker-search"
-version = "0.1.48"
+version = "2.0.0"
 dependencies = [
  "windocker-config",
  "windocker-shell",
@@ -5097,7 +5097,7 @@ dependencies = [
 
 [[package]]
 name = "windocker-settings"
-version = "0.1.48"
+version = "2.0.0"
 dependencies = [
  "base64 0.23.1",
  "png",
@@ -5119,7 +5119,7 @@ dependencies = [
 
 [[package]]
 name = "windocker-shell"
-version = "0.1.48"
+version = "2.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5131,7 +5131,7 @@ dependencies = [
 
 [[package]]
 name = "windocker-weather"
-version = "0.1.48"
+version = "2.0.0"
 dependencies = [
  "chrono",
  "chrono-tz",
