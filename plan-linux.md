@@ -290,7 +290,7 @@ windock/                               # repository root (product name: Windocke
 ├─ Cargo.lock
 ├─ rust-toolchain.toml                 # stable + rustfmt + clippy
 ├─ .cargo/config.toml                  # LOCAL, git-ignored (Windows target dir outside OneDrive)
-├─ README.md · README.es.md · README.fr.md
+├─ README.md
 ├─ CHANGELOG.md                        # [Unreleased] + releases, English and Spanish sections
 ├─ CONTRIBUTING.md                     # contribution rules (Problem/Solution/Verification/Evidence)
 ├─ CODE-SIGNING.md · FIRMA-DE-CODIGO.md
