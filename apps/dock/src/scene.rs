@@ -158,18 +158,18 @@ impl Theme {
         let translucent = glass.is_translucent();
         let pick = |clear: Color, solid: Color| if translucent { clear } else { solid };
         let tint = match (material, light) {
-            (Material::Standard, true) => pick(rgba(255, 255, 255, 46), rgba(226, 226, 228, 255)),
-            (Material::Standard, false) => pick(rgba(28, 28, 30, 82), rgba(44, 44, 46, 255)),
-            (Material::Frosted, true) => pick(rgba(250, 251, 253, 104), rgba(236, 238, 242, 255)),
-            (Material::Frosted, false) => pick(rgba(34, 38, 46, 144), rgba(40, 44, 52, 255)),
+            (Material::Standard, true) => pick(rgba(222, 244, 255, 76), rgba(223, 237, 246, 255)),
+            (Material::Standard, false) => pick(rgba(10, 26, 46, 115), rgba(18, 35, 53, 255)),
+            (Material::Frosted, true) => pick(rgba(229, 247, 255, 119), rgba(236, 238, 242, 255)),
+            (Material::Frosted, false) => pick(rgba(21, 43, 62, 144), rgba(40, 44, 52, 255)),
             (Material::Clear, _) => pick(rgba(255, 255, 255, 14), rgba(38, 40, 46, 255)),
             (Material::LiquidGlass, true) => {
-                pick(rgba(246, 250, 255, 24), rgba(230, 234, 240, 255))
+                pick(rgba(220, 249, 255, 36), rgba(230, 234, 240, 255))
             }
-            (Material::LiquidGlass, false) => pick(rgba(18, 24, 34, 46), rgba(34, 40, 50, 255)),
+            (Material::LiquidGlass, false) => pick(rgba(9, 31, 49, 65), rgba(34, 40, 50, 255)),
         };
         let (sheen, rim) = match (material, light) {
-            (Material::Standard, _) => (38, [150, 40, 30, 105]),
+            (Material::Standard, _) => (47, [182, 52, 28, 119]),
             (Material::Frosted, true) => (46, [190, 60, 50, 135]),
             (Material::Frosted, false) => (30, [115, 35, 28, 90]),
             // All the light is on the edge, like a lens.
@@ -215,9 +215,9 @@ impl Theme {
                 rgba(255, 255, 255, 64)
             },
             shadow: if light {
-                rgba(0, 0, 0, 56)
+                rgba(15, 45, 74, 62)
             } else {
-                rgba(0, 0, 0, 96)
+                rgba(2, 10, 26, 112)
             },
             indicator: if light {
                 rgba(0, 0, 0, 170)
