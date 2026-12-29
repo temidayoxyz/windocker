@@ -152,9 +152,11 @@ export function App() {
   useEffect(() => {
     let alive = true;
     let focusRead = 0;
+    let preferencesRead = 0;
     const readWindowsPreferences = () => {
+      const request = ++preferencesRead;
       loadWindowsPreferences()
-        .then((values) => { if (alive) setWindowsPreferences(values); })
+        .then((values) => { if (alive && request === preferencesRead) setWindowsPreferences(values); })
         .catch(logError("Windows preferences"));
     };
     const refreshOnFocus = async () => {
