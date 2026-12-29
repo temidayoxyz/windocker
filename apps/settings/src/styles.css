@@ -3044,3 +3044,25 @@ input.tint-swatch::-webkit-color-swatch {
 
 .startup strong { font-size: 24px; }
 .startup p { max-width: 54ch; max-height: 45vh; overflow: auto; overflow-wrap: anywhere; user-select: text; }
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --sidebar: light-dark(#e5f0fa, #0c1728);
+    --content: light-dark(#f2f6fc, #0f1e32);
+    --card: light-dark(white, #1c3149);
+    --line: light-dark(#728397, #91a7bd);
+    --depth: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .nav-item[aria-current="page"], .segment:has(input:checked),
+  .toggle[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .toggle-knob { background: ButtonText; }
+  .push, .toggle, .light { border: 1px solid ButtonText; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light, .push, .nav-item, .toggle, .toggle-knob { transition: none; }
+  .push:enabled:active { transform: none; }
+}
