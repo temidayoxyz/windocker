@@ -10,7 +10,7 @@ import island from "@/assets/tide/bar.png";
 <section class="harbor" aria-labelledby="intro">
   <div class="wd-wrap">
     <div class="heading">
-      <p class="wd-eyebrow">Windocker {site.version} &nbsp; / &nbsp; Windows 10 &amp; 11</p>
+      <p class="wd-eyebrow">Windocker {site.version} / Windows 10 &amp; 11</p>
       <h1 id="intro" class="wd-display">Your desktop,<br /><em>within reach.</em></h1>
       <p class="wd-lead" data-hero-lead>Pin your everyday apps to a glass dock. See what’s playing at the top of your screen. Find a file without leaving the keyboard.</p>
       <div class="actions">
@@ -42,8 +42,9 @@ import island from "@/assets/tide/bar.png";
 <style>
   .harbor { padding-block: clamp(48px,7vw,100px) 56px; background: radial-gradient(ellipse at 88% 60%,#c1f1e7,transparent 52%), var(--wd-paper); }
   .wd-wrap { display:grid; grid-template-columns: 1.12fr 1fr; align-items: center; gap: 50px 5%; }
-  h1 { font-size:clamp(56px,6.8vw,110px); line-height:.98; letter-spacing:-.068em; margin-block:22px; }
+  .heading h1 { font-size:clamp(44px, min(14vw, max(60px, 6.8vw)),110px); line-height:.98; letter-spacing:-.068em; margin-block:22px; }
   em { color:var(--wd-mint-deep); font-family:var(--wd-serif); letter-spacing:-.035em; font-weight:400; }
+  .heading .wd-eyebrow { font-size:clamp(9px,2.65vw,11.5px); letter-spacing:.09em; line-height:1.45; }
   .wd-lead { max-width: 43ch; }
   .actions { margin-top: 28px; display:flex; flex-wrap:wrap; gap:12px; }
   .samples { display:grid; gap:16px; min-width:0; }
