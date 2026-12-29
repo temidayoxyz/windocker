@@ -105,7 +105,7 @@ function fixture(section = "menubar", config = {}, save = async () => { }, galle
           case "import_settings": return galleryNative.importConfig(args.text);
           case "get_config": return galleryNative.readConfig?.() ?? { ...loaded };
           case "settings_target": { const target = settingsTarget; settingsTarget = null; return target; }
-          case "get_autostart": return false;
+          case "get_autostart": return galleryNative.autostart?.() ?? false;
           case "windows_preferences": return {
             animations: true,
             displays: typeof galleryNative.displays === "function" ? galleryNative.displays() : galleryNative.displays ?? []
@@ -2001,5 +2001,15 @@ test("failed pending writes prevent import from replacing unsaved preferences", 
   await settle();
   assert.equal(view.calls.length, 1);
   assert.equal(imports, 0);
+  cleanup();
+});
+
+test("unavailable startup registry leaves preferences usable", async () => {
+  const view = fixture("system", {}, undefined, {
+    cold: true, autostart: async () => { throw new Error("Registry unavailable"); },
+  });
+  const cleanup = await view.mount();
+  assert.equal(view.body().props.className, "content-body");
+  assert.match(renderToStaticMarkup(view.render()), /Registry unavailable/);
   cleanup();
 });

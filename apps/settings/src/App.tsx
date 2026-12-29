@@ -181,7 +181,10 @@ export function App() {
     readWindowsPreferences();
     refreshWallpaper();
     window.addEventListener("focus", onFocus);
-    Promise.all([loadConfig(), getAutostart()])
+    Promise.all([loadConfig(), getAutostart().catch((error) => {
+      if (alive) setFailed(String(error));
+      return false;
+    })])
       .then(([loaded, starts]) => {
         if (!alive) return;
         setConfig(loaded);
