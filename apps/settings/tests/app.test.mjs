@@ -73,7 +73,7 @@ function fixture(section = "menubar", config = {}, save = async () => { }, galle
     ...React,
     useState(initial) {
       const index = stateIndex++;
-      if (!(index in states)) states[index] = !gallery && !weather && index === 0 ? { ...loaded } : !gallery && !weather && initial === "dock" ? section : initial;
+      if (!(index in states)) states[index] = !gallery && !weather && index === 0 && !galleryNative.cold ? { ...loaded } : !gallery && !weather && initial === "dock" ? section : initial;
       return [states[index], (value) => { states[index] = typeof value === "function" ? value(states[index]) : value; }];
     },
     useRef(initial) { const index = refIndex++; return refs[index] ??= { current: initial }; },
@@ -102,7 +102,7 @@ function fixture(section = "menubar", config = {}, save = async () => { }, galle
           case "cancel_weather_location": weatherCalls.push("cancel"); return;
           case "open_weather_location_settings": weatherCalls.push("privacy"); return;
           case "open_weather_attribution": weatherCalls.push("source"); return;
-          case "get_config": return { ...loaded };
+          case "get_config": return galleryNative.readConfig?.() ?? { ...loaded };
           case "settings_target": { const target = settingsTarget; settingsTarget = null; return target; }
           case "get_autostart": return false;
           case "windows_preferences": return {
@@ -1971,4 +1971,17 @@ test("segmented radios and outer window clip prevent focus-scrolling the sidebar
   assert.match(css, /\.content-body\s*\{[^}]*position:\s*relative;/s);
   assert.match(css, /\.segment\s*\{[^}]*position:\s*relative;/s);
   assert.match(css, /\.sr-only,\s*\.visual-choice input\s*\{[^}]*top:\s*0;[^}]*inset-inline-start:\s*0;/s);
+});
+
+test("a failed cold start exposes the native error, close and retry", async () => {
+  const view = fixture("dock", {}, undefined, {
+    cold: true, readConfig: async () => { throw new Error("Cannot read preferences"); },
+  });
+  assert.match(renderToStaticMarkup(view.render()), /<progress/);
+  const cleanup = await view.mount();
+  const markup = renderToStaticMarkup(view.render());
+  assert.match(markup, /role="alert"/);
+  assert.match(markup, /Cannot read preferences/);
+  assert.equal([...elements(view.render())].filter(node => node.type === "button").length, 2);
+  cleanup();
 });

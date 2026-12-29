@@ -3012,3 +3012,16 @@ input.tint-swatch::-webkit-color-swatch {
   border: 0;
   opacity: 0;
 }
+.startup {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 32px;
+  background: var(--content);
+  accent-color: var(--accent);
+}
+
+.startup strong { font-size: 24px; }
+.startup p { max-width: 54ch; max-height: 45vh; overflow: auto; overflow-wrap: anywhere; user-select: text; }

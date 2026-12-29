@@ -384,7 +384,21 @@ export function App() {
     getCurrentWindow().setTheme(windowTheme(appearance)).catch(logError("window theme"));
   }, [appearance]);
 
-  if (!config) return <div className="window" />;
+  if (!config) {
+    const labels = textsFor(resolveLanguage("auto", navigator.language));
+    return (
+      <main className="startup" data-tauri-drag-region aria-busy={!failed}>
+        <strong>Windocker</strong>
+        {failed ? <>
+          <p role="alert">{failed}</p>
+          <div className="push-group">
+            <button className="push" onClick={() => void getCurrentWindow().close()}>{labels.close}</button>
+            <button className="push push-primary" onClick={() => window.location.reload()}>{labels.saveRetry}</button>
+          </div>
+        </> : <progress aria-label="Windocker" />}
+      </main>
+    );
+  }
   const language = resolveLanguage(config.language, config.language === "auto" ? navigator.language : "");
   const t = textsFor(language);
   const durationFormat = new Intl.NumberFormat(config.language === "auto" ? navigator.language : config.language);
