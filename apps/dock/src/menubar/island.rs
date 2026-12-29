@@ -80,9 +80,9 @@ impl IslandGeometry {
     }
     pub(super) fn control_fill(self) -> Color {
         if self.light {
-            rgba(0, 0, 0, 18)
+            rgba(9, 77, 115, 24)
         } else {
-            rgba(255, 255, 255, 27)
+            rgba(133, 242, 222, 33)
         }
     }
     pub(super) fn border(self) -> Color {
@@ -338,6 +338,21 @@ pub(super) fn island_shadow(
     Ok(host)
 }
 
+fn island_tint(look: &Look) -> Color {
+    let alpha = if look.glass.has_backdrop() {
+        207
+    } else if look.glass.is_translucent() {
+        242
+    } else {
+        255
+    };
+    if look.light {
+        rgba(227, 245, 253, alpha)
+    } else {
+        rgba(8, 24, 43, alpha)
+    }
+}
+
 pub(super) fn island_surface(
     gfx: &Gfx,
     look: &Look,
@@ -358,12 +373,7 @@ pub(super) fn island_surface(
     let silhouette = gfx.island_mask(island_width, island_height, scale)?;
     content.InsertAtTop(&island_shadow(c, &silhouette.cast()?, size, geometry)?)?;
 
-    let tint = match (look.light, look.glass.is_translucent()) {
-        (true, true) => rgba(247, 249, 252, 243),
-        (false, true) => rgba(7, 9, 13, 242),
-        (true, false) => rgba(247, 249, 252, 255),
-        (false, false) => rgba(10, 12, 17, 255),
-    };
+    let tint = island_tint(look);
     if look.glass.has_backdrop() {
         // The backdrop cannot be used as a mask-brush source. Inset its
         // rounded clip so it stays entirely inside the curved silhouette.
@@ -428,19 +438,14 @@ pub(super) fn bubble_surface(
     let c = &gfx.compositor;
     let inset_y = geometry.px(BUBBLE_VERTICAL_INSET);
     let pill_height = (bar_height - 2.0 * inset_y).max(1.0);
-    let radius = pill_height / 2.0;
+    let radius = (pill_height * 0.39).min(geometry.px(16.0));
     let size = Vector2::new(geometry.width, pill_height);
     let bubble = c.CreateContainerVisual()?;
     bubble.SetSize(size)?;
     bubble.SetOffset(Vector3::new(geometry.left.round(), inset_y, 0.0))?;
     let content = bubble.Children()?;
 
-    let tint = match (look.light, look.glass.is_translucent()) {
-        (true, true) => rgba(247, 249, 252, 243),
-        (false, true) => rgba(7, 9, 13, 242),
-        (true, false) => rgba(247, 249, 252, 255),
-        (false, false) => rgba(10, 12, 17, 255),
-    };
+    let tint = island_tint(look);
     if look.glass.has_backdrop() {
         let glass = c.CreateContainerVisual()?;
         glass.SetSize(size)?;
@@ -471,7 +476,7 @@ pub(super) fn bubble_surface(
         pill_height,
         radius,
         tint,
-        None,
+        Some(geometry.border()),
     )?;
 
     layers.InsertAtTop(&bubble)?;
