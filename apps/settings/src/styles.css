@@ -1,11 +1,19 @@
 :root {
   color-scheme: light dark;
-  --accent: #0a84ff;
-  --text: rgba(0, 0, 0, 0.88);
-  --text-dim: rgba(0, 0, 0, 0.55);
-  --sidebar: rgba(246, 246, 248, 0.55);
-  --content: rgba(255, 255, 255, 0.86);
-  --card: rgba(255, 255, 255, 0.8);
+  --accent: #125cbb;
+  --signal: #00755e;
+  --mist: #e2f6ff;
+  --glint: #ffffffc9;
+  --depth: 0 6px 20px #1332500a, 0 1px 3px #1332500a;
+  --curve: cubic-bezier(.2, .75, .2, 1);
+  --quick: 140ms;
+  --radius-panel: 18px;
+  --radius-control: 10px;
+  --text: #10263b;
+  --text-dim: #455c70;
+  --sidebar: #e3f2facc;
+  --content: #eff6fce8;
+  --card: #ffffffc9;
   --line: rgba(0, 0, 0, 0.08);
   --track: rgba(0, 0, 0, 0.16);
   --slider-bg: rgba(0, 0, 0, 0.045);
@@ -23,11 +31,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: rgba(255, 255, 255, 0.92);
-    --text-dim: rgba(255, 255, 255, 0.55);
-    --sidebar: rgba(40, 40, 44, 0.5);
-    --content: rgba(30, 30, 32, 0.88);
-    --card: rgba(255, 255, 255, 0.06);
+    --accent: #3267d2;
+    --signal: #7cebd1;
+    --mist: #142d42;
+    --glint: #d5f4ff1c;
+    --depth: 0 5px 20px #0002;
+    --text: #f0f7ff;
+    --text-dim: #b2c7db;
+    --sidebar: #0a172acf;
+    --content: #0e1b2def;
+    --card: #a9d4ff0c;
     --line: rgba(255, 255, 255, 0.09);
     --track: rgba(255, 255, 255, 0.2);
     --slider-bg: rgba(255, 255, 255, 0.06);
