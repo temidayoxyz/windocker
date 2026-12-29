@@ -54,19 +54,26 @@ while ($clock.ElapsedMilliseconds -lt 10000) {
 Start-Sleep -Seconds $WarmSeconds   # Let startup and memory trimming finish.
 $procs = Get-CimInstance Win32_Process -Filter "Name='windocker.exe'"
 $cpuBefore = @{}
-foreach ($p in $procs) { $cpuBefore[$p.ProcessId] = (Get-Process -Id $p.ProcessId).TotalProcessorTime }
+foreach ($p in $procs) {
+    $sample = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue
+    if ($sample) { $cpuBefore[$p.ProcessId] = $sample.TotalProcessorTime }
+}
 Start-Sleep -Seconds $IdleSeconds
 
 $rows = foreach ($p in $procs) {
-    $proc = Get-Process -Id $p.ProcessId
-    $role = if ($p.CommandLine -match '--guard') { 'guardián' } else { 'dock' }
+    $proc = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue
+    if (-not $proc -or -not $cpuBefore.ContainsKey($p.ProcessId)) { continue }
+    $role = if ($proc.Id -eq $dock.Id) { 'dock' }
+        elseif ($p.CommandLine -match '--([a-z-]+)') { $Matches[1] }
+        else { 'worker' }
+    $cpuMs = ($proc.TotalProcessorTime - $cpuBefore[$p.ProcessId]).TotalMilliseconds
     $pws = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$($p.ProcessId)").WorkingSetPrivate
     [pscustomobject]@{
         Proceso               = $role
         'Privada (MB)'        = [math]::Round($proc.PrivateMemorySize64 / 1MB, 1)
         'WS privado (MB)'     = [math]::Round($pws / 1MB, 1)
         'Working set (MB)'    = [math]::Round($proc.WorkingSet64 / 1MB, 1)
-        'CPU en reposo (ms)'  = [math]::Round(($proc.TotalProcessorTime - $cpuBefore[$p.ProcessId]).TotalMilliseconds, 1)
+        'CPU en reposo (ms)'  = [math]::Round($cpuMs, 1)
         Hilos                 = $proc.Threads.Count
         Handles               = $proc.HandleCount
         GDI                   = [WindockerMeasure]::GetGuiResources($proc.Handle, 0)
