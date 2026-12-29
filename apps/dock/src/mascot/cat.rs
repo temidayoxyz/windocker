@@ -1,40 +1,30 @@
-//! A tabby cat.
+//! Sprig — a walking greenhouse with twin shoots.
 use super::art::{Face, Mark, Pet, still};
 
-/// A tabby cat, sitting, its tail curled up on the right.
 pub(super) const CAT: Pet = Pet {
     half: &[
-        ".....kk.....",
-        "....kOnk....",
-        "....kOnnkkkk",
-        "...kOOnOSOSO",
-        "..kOOOOOSOSO",
-        "..kOOOOOOOOO",
-        "..kOOOcccccc",
-        "..kOOccccccc",
-        "..kOcccccccc",
-        "kkkOcccccccc",
-        "..kOcccccccc",
-        "kkkOcccccccc",
-        "..kOcccccccc",
-        "..kOOccccccc",
-        "..kOOccccccc",
-        "...kOOcccccc",
-        "...kOOkccckc",
-        "...kkkkccckk",
-        "......kkkk..",
+        "...kkkk.....",
+        "...k11kk....",
+        "....k211k...",
+        ".....kk2kkkk",
+        "...kk1111111",
+        "..k1ww666666",
+        ".k1w66666666",
+        ".k1666666666",
+        ".k1666666666",
+        ".k1666666666",
+        ".k1666666666",
+        ".k1666666666",
+        "..k166666666",
+        "..k216666666",
+        "...kkkkkkkkk",
+        "...k55555555",
+        "....k5555555",
+        ".....k22kkkk",
+        ".....kkkk...",
     ],
-    patches: &[
-        // The highlight on its forehead.
-        (4, 4, &["ww", "w."]),
-        // The tail.
-        (
-            12,
-            21,
-            &["..kk.", ".kOtk", ".ktOk", ".kOOk", "OOOk.", "kkk.."],
-        ),
-    ],
-    step: &[(17, 6, &["kkkk", "    "])],
+    patches: &[],
+    step: &[(17, 5, &["kkkk", "    "])],
     face: cat_face,
     pose: still,
 };
