@@ -192,17 +192,32 @@ input:focus-visible {
 .light {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 40px;
-  padding: 7px 10px 0 0;
-  border-radius: 0;
-  transition: background var(--quick) var(--curve);
+  position: relative;
+  width: 44px;
+  height: 54px;
+  padding: 18px 0 0;
 }
 
-.light:hover { background: var(--hover); }
-.light:focus-visible { outline-offset: -3px; }
-.light-close:hover { background: #bf2944; color: white; }
-.light-icon { width: 17px; height: 17px; pointer-events: none; }
+/* Extend the last hit target to the screen corner without pushing the
+   glyph or its hover surface outside the inset pane. */
+.light-close { width: 60px; padding-right: 16px; }
+.light::before {
+  content: "";
+  position: absolute;
+  top: 20px;
+  left: 2px;
+  width: 40px;
+  height: 32px;
+  border-radius: 9px;
+  transition: background var(--quick) var(--curve);
+  pointer-events: none;
+}
+.light:hover::before { background: var(--hover); }
+.light:focus-visible { outline: none; }
+.light:focus-visible::before { outline: 2px solid var(--signal); }
+.light-close:hover::before { background: #bd213c; }
+.light-close:hover { color: white; }
+.light-icon { position: relative; width: 16px; height: 16px; pointer-events: none; }
 
 .nav-item {
   display: flex;
@@ -294,7 +309,7 @@ input:focus-visible {
 
 .content-title {
   padding: 15px var(--gutter) 12px;
-  padding-right: max(150px, var(--gutter));
+  padding-right: max(162px, var(--gutter));
   font-size: 21px;
   letter-spacing: -.025em;
   line-height: 32px;
@@ -1356,7 +1371,7 @@ input:focus-visible {
 
   .content-title {
     padding-left: 18px;
-    padding-right: 152px;
+    padding-right: 162px;
   }
 
   .content-body {
@@ -3078,10 +3093,11 @@ input.tint-swatch::-webkit-color-swatch {
   .nav-item[aria-current="page"], .segment:has(input:checked),
   .toggle[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .toggle-knob { background: ButtonText; }
-  .push, .toggle, .light { border: 1px solid ButtonText; }
+  .push, .toggle, .light::before { border: 1px solid ButtonText; }
+  .light:focus-visible::before { outline-color: Highlight; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slider-handle, .light, .push, .nav-item, .toggle, .toggle-knob { transition: none; }
+  .slider-handle, .light::before, .push, .nav-item, .toggle, .toggle-knob { transition: none; }
   .push:enabled:active { transform: none; }
 }
