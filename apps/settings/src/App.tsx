@@ -538,6 +538,7 @@ export function App() {
         </button>
       </div>
       <aside className="sidebar" data-tauri-drag-region>
+        <div className="wordmark" data-tauri-drag-region>Windocker</div>
         <nav>
           {SECTIONS.map((id) => (
             <NavItem
@@ -558,7 +559,7 @@ export function App() {
             <SettingIcon name="external" size={12} />
           </button>
           {projectError ? <p className="project-error" role="alert">{t.githubError}</p> : null}
-          <div className="sidebar-version"><span>Windocker</span><span>{version ? `v${version}` : ""}</span></div>
+          <div className="sidebar-version"><span>{version ? `v${version}` : ""}</span></div>
         </footer>
       </aside>
 
