@@ -8,7 +8,7 @@ export interface FaqItem {
 export const smartScreenFaq: FaqItem = {
   question: "Why does Windows SmartScreen show a warning on the installer?",
   answer:
-    "Windows SmartScreen warns on newly released open-source executables until a production code-signing certificate builds reputation. Windocker is built publicly on GitHub Actions from MIT source code and is integrating SignPath Foundation code signing; click More info → Run anyway, or build directly from source.",
+    "A newly published installer can be unfamiliar to Windows. Check its GitHub release and build provenance before you run it. If you cannot verify the file, stop and use the source build instructions.",
   link: { label: "Read the code signing policy", href: "/code-signing-policy" },
 };
 

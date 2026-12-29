@@ -83,7 +83,7 @@ Unlike legacy docks or closed-source paid tools, Windocker is written from scrat
 ## 5. How to Install Windocker on Windows 11 or Windows 10
 
 Windocker runs natively on Windows. Resource usage depends on active features and display setup.
-2. Run `Windocker-Setup.exe`. It installs per-user with no wizard and no administrator privileges required. (If Windows SmartScreen appears for a newly published build, click **More info → Run anyway**; see https://github.com/temidayoxyz/windocker/blob/main/CODE-SIGNING.md for SignPath details.)
+2. Run `Windocker-Setup.exe`. It installs per-user with no wizard and no administrator privileges required. If Windows warns, check the installer against its GitHub release before proceeding.
 3. Windocker starts immediately, replaces the taskbar with the glass Dock, and registers itself to start with Windows. Right-click the Dock and choose **Settings** to customize size, themes, auto-hide, menu bar, and search.
 
 - **Silent install:** `Windocker-Setup.exe /S` keeps an existing configuration or uses the defaults; administrators can preconfigure `%APPDATA%\Windocker\config.json`.

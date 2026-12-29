@@ -193,7 +193,7 @@ export const download = {
     { title: "Open the installer", body: "Per user. No admin rights, no wizard." },
     {
       title: "If SmartScreen asks",
-      body: "Windocker is new, so Windows may not know it yet: More info → Run anyway.",
+      body: "Verify the installer against the GitHub release before proceeding.",
     },
     { title: "That's it", body: "The dock appears and starts with Windows from now on." },
   ],
