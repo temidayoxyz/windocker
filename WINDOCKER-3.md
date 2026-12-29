@@ -30,6 +30,16 @@ Repair measurement and failure recovery, establish shared materials and accessib
 - Added the Tide icon, native glass palette and running indicators, a shared notch path and clip geometry, more compact quota rows and a localized inactive-player state. Settings gains Windows caption placement, line art, keyboard focus treatments, a thin scrollbar and a low-profile source link. Changes apply to the shared shell. Individual native menus and existing search layouts retain much of their previous structure.
 - Seven new sprites use the established pose, workout and interaction machinery. Persisted character identifiers remain compatible. Changing those identifiers would have broken saved preferences. No user database migration.
 - Settings now handles initial read failures, stale display reads and interrupted saves before imports. Rust stores recovery copies before overwriting invalid configuration. A loopback fixture now stays available until its synchronous client finishes. A Windows-only test caught unnecessary scrolling at 768px with five providers. Corrected the row budget and reran without changing the assertion.
-- Local Windows checks: 95 Settings tests, 986 Rust tests passed with 191 ignored by the standard run, plus targeted native companion lifecycle, popup overflow and media control tests. Six isolated installer and release script checks passed. An initial packaging run encountered a loaded hook DLL. Subsequent desktop captures ran from separate binaries, outside the linker output directory.
+- Local Windows checks: 96 Settings tests, 986 Rust tests passed with 191 ignored by the standard run, plus targeted native companion lifecycle, popup overflow and media control tests. Six isolated installer and release script checks passed. An initial packaging run encountered a loaded hook DLL. Subsequent desktop captures ran from separate binaries, outside the linker output directory.
 - The corrected baseline recorded 5383 ms to a visible surface, 60.1 MiB private commit, 16.3 MiB private working set and 203.1 ms process CPU over 10 seconds across four dock processes. The first 3.0 candidate recorded 2046 ms, 62.8 MiB, 16.3 MiB and 1343.8 ms respectively. Builds were active and Settings was opened during testing. These samples are not a controlled comparison. No startup or idle savings claimed.
+
+A second pair of runs used identical isolated profiles, disabled search, updates, weather, companions and Genie, and enabled the clock and Island. After 30 seconds of warmup, each dock and guard was sampled for 30 seconds.
+
+| Candidate | Visible | Combined private commit | Process CPU over 30 s | Process count |
+|---|---:|---:|---:|---:|
+| Installed 2.0 binaries | 1,948 ms | 32.1 MiB | 78.1 ms | 2 |
+| 3.0 candidate before the empty-library adjustment | 1,389 ms | 33.4 MiB | 671.9 ms | 2 |
+
+CPU rose in these individual samples. Concurrent builds and uncontrolled desktop activity make attribution uncertain. These numbers exclude the separately launched WebView2 Settings app. Confirm with repeated quiet samples before drawing a performance conclusion.
+
 - Physical clone/extend, unplug/reconnect, Windows 10, sleep/resume, a long soak, first-install and upgrade rollback on a clean profile, and complete provider interactions require additional verification. The project has not been independently rewritten from scratch or certified free of defects.
