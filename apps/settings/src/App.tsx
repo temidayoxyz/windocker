@@ -321,7 +321,10 @@ export function App() {
   // imported a moment later.
   const runImport = useCallback(() => {
     void flushSettings()
-      .then(() => importSettings(importText))
+      .then((saved) => {
+        if (!saved) throw new Error("Pending settings could not be saved");
+        return importSettings(importText);
+      })
       .then((imported) => {
         setConfig(imported);
         setImportText("");

@@ -102,6 +102,7 @@ function fixture(section = "menubar", config = {}, save = async () => { }, galle
           case "cancel_weather_location": weatherCalls.push("cancel"); return;
           case "open_weather_location_settings": weatherCalls.push("privacy"); return;
           case "open_weather_attribution": weatherCalls.push("source"); return;
+          case "import_settings": return galleryNative.importConfig(args.text);
           case "get_config": return galleryNative.readConfig?.() ?? { ...loaded };
           case "settings_target": { const target = settingsTarget; settingsTarget = null; return target; }
           case "get_autostart": return false;
@@ -1983,5 +1984,22 @@ test("a failed cold start exposes the native error, close and retry", async () =
   assert.match(markup, /role="alert"/);
   assert.match(markup, /Cannot read preferences/);
   assert.equal([...elements(view.render())].filter(node => node.type === "button").length, 2);
+  cleanup();
+});
+
+test("failed pending writes prevent import from replacing unsaved preferences", async () => {
+  let imports = 0;
+  const view = fixture("system", {}, async () => { throw new Error("disk full"); }, {
+    importConfig: () => { imports++; return base; },
+  });
+  const cleanup = await view.mount();
+  view.change(texts.en.checkUpdates, true);
+  view.button(texts.en.importSettingsOpen);
+  const input = [...elements(view.render())].find(node => node.type === "textarea");
+  input.props.onChange({ target: { value: "{}" } });
+  view.button(texts.en.importSettingsApply);
+  await settle();
+  assert.equal(view.calls.length, 1);
+  assert.equal(imports, 0);
   cleanup();
 });
