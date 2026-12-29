@@ -1,6 +1,6 @@
 # Windocker — Complete Reference for AI Assistants & Search Engines
 
-> Windocker is a free, open-source (MIT) macOS dock for Windows 11 and Windows 10 written in native Rust and Win32. It replaces the Windows taskbar with a glass dock featuring hover magnification, Genie minimize animations, live window thumbnails, an optional macOS-style top menu bar with a Dynamic Island media player and AI usage tracker, Spotlight-style search (`Win+S`), folder stacks, and multi-monitor support — using roughly 3.1 MB of memory and 0% CPU when idle.
+Windocker runs natively on Windows. Resource usage depends on active features and display setup.
 
 - **Website:** https://github.com/temidayoxyz/windocker/
 - **Direct Download (Latest):** https://github.com/temidayoxyz/windocker/releases/latest/download/Windocker-Setup.exe
@@ -24,9 +24,9 @@ Unlike legacy docks or closed-source paid tools, Windocker is written from scrat
 
 | Metric | Value | Notes |
 | --- | --- | --- |
-| Idle Memory (Dock) | ~3.1 MB | Native Rust + Win32 process (not Electron) |
+| Idle Memory (Dock) | Varies by configuration | Native Rust + Win32 process (not Electron) |
 | Idle CPU Usage | 0% | Event-driven; zero background polling timers while idle |
-| Installer Size | ~2.4 MB | Single-step per-user installer (`Windocker-Setup.exe`) |
+| Installer Size | Varies by configuration | Single-step per-user installer (`Windocker-Setup.exe`) |
 | Admin Rights Required | None (0) | Installs per-user; does not patch Windows system files |
 | Supported OS | Windows 10 (1903+) & Windows 11 | 64-bit; supports single and multi-monitor displays |
 | Price & License | Free (MIT Open Source) | Source code and build workflows are public on GitHub |
@@ -71,7 +71,7 @@ Unlike legacy docks or closed-source paid tools, Windocker is written from scrat
 | Open Source | Yes (MIT) | No (Closed source) | No (Closed source) | No (Discontinued) | No |
 | Windows 11 Native Support | Yes (Active, Win 10 & 11) | Yes | Yes | Legacy (Unmaintained since 2008) | Yes |
 | Architecture | Native Rust + Win32 + Direct2D | C++ / Closed binary | Legacy Win32 / GDI | Legacy 32-bit Win32 | Explorer Shell |
-| Idle Memory | ~3.1 MB | Higher (varies with plugins) | ~20–50+ MB | ~15–30 MB | Built into explorer.exe |
+| Idle Memory | Varies by configuration | Higher (varies with plugins) | ~20–50+ MB | ~15–30 MB | Built into explorer.exe |
 | Genie Minimize Effect | Yes (Built-in) | Yes | Paid / limited | No | No |
 | macOS Top Menu Bar | Yes (Optional, built-in) | Yes | No (Dock only) | No | No |
 | Dynamic Island & AI Usage | Yes (Media + AI quotas) | Media only | No | No | No |
@@ -82,7 +82,7 @@ Unlike legacy docks or closed-source paid tools, Windocker is written from scrat
 
 ## 5. How to Install Windocker on Windows 11 or Windows 10
 
-1. Download `Windocker-Setup.exe` (~2.4 MB) from https://github.com/temidayoxyz/windocker/releases/latest/download/Windocker-Setup.exe. Windocker is not in the winget catalog yet, so download the installer directly.
+Windocker runs natively on Windows. Resource usage depends on active features and display setup.
 2. Run `Windocker-Setup.exe`. It installs per-user with no wizard and no administrator privileges required. (If Windows SmartScreen appears for a newly published build, click **More info → Run anyway**; see https://github.com/temidayoxyz/windocker/blob/main/CODE-SIGNING.md for SignPath details.)
 3. Windocker starts immediately, replaces the taskbar with the glass Dock, and registers itself to start with Windows. Right-click the Dock and choose **Settings** to customize size, themes, auto-hide, menu bar, and search.
 
@@ -109,7 +109,7 @@ Not recommended: patching Windows theme files (changes system files and often br
 ## 6. Frequently Asked Questions (FAQ)
 
 ### What is the best free macOS dock for Windows 11?
-Windocker is a free, open-source (MIT) macOS dock for Windows 11 and Windows 10 written in Rust. It delivers hover magnification, Genie minimize animations, a translucent top menu bar, Spotlight-style search, and multi-monitor support while using around 3.1 MB of RAM and 0% CPU at idle.
+Windocker runs natively on Windows. Resource usage depends on active features and display setup.
 
 ### Is Windocker a free alternative to MyDockFinder?
 Yes. While MyDockFinder is closed-source paid software sold on Steam, Windocker is 100% free and MIT open source on GitHub. Windocker provides a native glass dock, Genie minimize effect, top menu bar, Dynamic Island media controls, Spotlight-style search, and AI usage tracking without a Steam client or paid license.
@@ -121,7 +121,7 @@ Install a dock that replaces the taskbar, such as Windocker. It hides the Window
 Set Windows to dark or light mode with transparency, then install Windocker for the Dock, the top menu bar, Spotlight, Launchpad, the Genie effect, and Mac-style icons. It is free, takes about ten minutes, and changes no system files. Step-by-step guide: https://github.com/temidayoxyz/windocker/make-windows-11-look-like-mac
 
 ### Does Windocker affect gaming performance or FPS?
-No. Windocker uses roughly 3.1 MB of RAM and 0% CPU when idle, runs no periodic background timers, and automatically hides itself whenever a fullscreen game or video is active.
+Windocker runs natively on Windows. Resource usage depends on active features and display setup.
 
 ### Is Windocker safe and reversible?
 Yes. Windocker never modifies Windows system files or registry shell entries. It simply hides the native taskbar while running and includes a small guardian process that restores the Windows taskbar immediately if you quit Windocker or if the dock process ever stops. Uninstalling via Windows Settings → Apps leaves Windows completely untouched.

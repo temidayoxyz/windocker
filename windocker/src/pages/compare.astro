@@ -50,7 +50,7 @@ const rows = [
   },
   {
     feature: "Idle memory footprint",
-    windocker: "~3.1 MB RAM, 0% CPU",
+    windocker: "Varies by configuration",
     mydockfinder: "Higher (varies by effects)",
     nexus: "~20–50+ MB RAM",
     rocketdock: "~15–30 MB RAM",
@@ -128,7 +128,7 @@ const compareFaqs: FaqItem[] = [
   {
     question: "Which macOS dock for Windows uses the least RAM and CPU?",
     answer:
-      "Windocker is engineered in native Rust against Win32 and DirectComposition with no Electron runtime or idle timers, using roughly 3.1 MB of RAM and 0% CPU when idle while automatically hiding in fullscreen games.",
+      "Windocker uses native Windows composition and can hide during fullscreen games.",
   },
 ];
 
@@ -230,7 +230,7 @@ const schema = [
           <p>
             <strong>Windocker</strong> focuses on clean, modern Windows 11 aesthetics without upsells. Every feature —
             including multi-monitor placement, Genie animations, folder stacks, and the optional top menu bar — is
-            included free, running natively through Windows DirectComposition at ~3.1 MB idle RAM.
+            included free, running natively through Windows DirectComposition.
           </p>
         </article>
 
