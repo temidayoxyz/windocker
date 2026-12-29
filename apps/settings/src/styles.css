@@ -188,23 +188,20 @@ input:focus-visible {
 
 .traffic {
   position: absolute;
-  inset-block-start: 12px;
-  inset-inline-end: 14px;
+  top: 0;
+  right: 0;
   z-index: 20;
   display: flex;
-  gap: 2px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 2px;
 }
+
+.window[dir="rtl"] .wordmark { margin-top: 32px; }
 
 .light {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 28px;
-  border-radius: 9px;
+  width: 46px;
+  height: 32px;
+  border-radius: 0;
   transition: background var(--quick) var(--curve);
 }
 
@@ -273,12 +270,30 @@ input:focus-visible {
 
 .content-title {
   padding: 14px var(--gutter);
-  padding-inline-end: 136px;
+  padding-right: max(150px, var(--gutter));
   font-size: 21px;
   letter-spacing: -.025em;
   line-height: 32px;
   overflow-wrap: anywhere;
   font-weight: 600;
+}
+
+/* The thumb keeps a generous grab area without a permanent rail. */
+@media (forced-colors: none) {
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-thumb {
+    min-height: 36px;
+    background: color-mix(in srgb, var(--text) 29%, transparent);
+    background-clip: padding-box;
+    border: 4px solid transparent;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    border-width: 3px;
+    background-color: color-mix(in srgb, var(--text) 55%, transparent);
+  }
 }
 
 .content-body {

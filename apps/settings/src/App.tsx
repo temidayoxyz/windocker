@@ -496,7 +496,7 @@ export function App() {
         <button
           type="button"
           className="light light-minimize"
-          aria-label={t.minimize}
+          title={t.minimize} aria-label={t.minimize}
           onClick={() => appWindow.minimize()}
         >
           <svg viewBox="0 0 12 12" className="light-icon" aria-hidden="true">
@@ -511,7 +511,7 @@ export function App() {
         <button
           type="button"
           className="light light-zoom"
-          aria-label={t.zoom}
+          title={t.zoom} aria-label={t.zoom}
           onClick={() => appWindow.toggleMaximize()}
         >
           <svg viewBox="0 0 12 12" className="light-icon" aria-hidden="true">
@@ -524,12 +524,12 @@ export function App() {
         <button
           type="button"
           className="light light-close"
-          aria-label={t.close}
+          title={t.close} aria-label={t.close}
           onClick={() => appWindow.close()}
         >
           <svg viewBox="0 0 12 12" className="light-icon" aria-hidden="true">
             <path
-              d="M 3.5 3.5 L 8.5 8.5 M 8.5 3.5 L 3.5 8.5"
+              d="M 2.5 2.5 L 9.5 9.5 M 9.5 2.5 L 2.5 9.5"
               stroke="currentColor"
               strokeWidth="1.2"
               strokeLinecap="round"
