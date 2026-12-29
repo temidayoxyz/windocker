@@ -80,12 +80,29 @@ pub fn update(
         // An unreadable file made every later save fail, so no setting could
         // change again (issue #98). Keep it for repair; start from defaults.
         Err(ConfigError::Parse { .. }) => {
-            fs::rename(path, path.with_extension("json.corrupt")).map_err(|source| {
-                ConfigError::Io {
-                    path: path.to_owned(),
-                    source,
+            // Preserve earlier recovery copies. The source remains in place
+            // until the replacement has been serialized and synced.
+            let io_error = |source| ConfigError::Io {
+                path: path.to_owned(),
+                source,
+            };
+            let mut original = File::open(path).map_err(io_error)?;
+            for index in 0u64.. {
+                let backup = if index == 0 {
+                    path.with_extension("json.corrupt")
+                } else {
+                    path.with_extension(format!("json.corrupt.{index}"))
+                };
+                match File::create_new(backup) {
+                    Ok(mut copy) => {
+                        io::copy(&mut original, &mut copy).map_err(io_error)?;
+                        copy.sync_all().map_err(io_error)?;
+                        break;
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(error) => return Err(io_error(error)),
                 }
-            })?;
+            }
             None
         }
         Err(error) => return Err(error),

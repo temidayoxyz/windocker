@@ -508,3 +508,23 @@ fn dock_position_by_display_resolves_sanitizes_and_updates_via_settings() -> Res
     let _ = fs::remove_dir_all(&dir);
     Ok(())
 }
+
+#[test]
+fn repeated_corruption_preserves_each_recovery_copy() -> Result<(), Box<dyn std::error::Error>> {
+    let path = scratch("multiple-recoveries");
+    fs::create_dir_all(path.parent().ok_or("parent")?)?;
+    for bytes in ["first invalid", "second invalid"] {
+        fs::write(&path, bytes)?;
+        update_preferences(&path, serde_json::Map::new())?;
+    }
+    assert_eq!(
+        fs::read(path.with_extension("json.corrupt"))?,
+        b"first invalid"
+    );
+    assert_eq!(
+        fs::read(path.with_extension("json.corrupt.1"))?,
+        b"second invalid"
+    );
+    assert!(load(&path)?.is_some());
+    Ok(())
+}
