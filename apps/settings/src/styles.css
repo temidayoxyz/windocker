@@ -193,12 +193,14 @@ input:focus-visible {
   display: grid;
   place-items: center;
   width: 46px;
-  height: 32px;
+  height: 40px;
+  padding: 7px 10px 0 0;
   border-radius: 0;
   transition: background var(--quick) var(--curve);
 }
 
 .light:hover { background: var(--hover); }
+.light:focus-visible { outline-offset: -3px; }
 .light-close:hover { background: #bf2944; color: white; }
 .light-icon { width: 17px; height: 17px; pointer-events: none; }
 
@@ -1354,7 +1356,7 @@ input:focus-visible {
 
   .content-title {
     padding-left: 18px;
-    padding-right: 144px;
+    padding-right: 152px;
   }
 
   .content-body {
