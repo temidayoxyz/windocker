@@ -8,7 +8,6 @@ import recycleBin from "@/assets/icons/recycle-bin.webp";
 import settings from "@/assets/icons/settings.webp";
 import windowsMediaPlayer from "@/assets/icons/windows-media-player.webp";
 import windowsTerminal from "@/assets/icons/windows-terminal.webp";
-import { figures } from "@/data/stats";
 import { site } from "@/data/site";
 export { settingsText, settingsLanguages, type SettingsKey } from "@/data/settings-languages";
 
@@ -185,7 +184,7 @@ export const download = {
   meta: [
     `Version ${site.version}`,
     "Windows 10 & 11 · 64-bit",
-    `${figures.installer.value} ${figures.installer.unit}`,
+    "Per-user installer",
     `Free · ${site.license}`,
   ],
   cta: "Download for Windows",

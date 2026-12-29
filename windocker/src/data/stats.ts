@@ -1,8 +1,8 @@
-/** Figures measured on the product; keep them in sync with the dock's own plan. */
+/** Stable product capabilities shared by the download and feature strips. */
 export const figures = {
-  memory: { value: "3.1", unit: "MB", label: "dock memory at idle" },
-  cpu: { value: "0", unit: "%", label: "cpu when idle" },
-  installer: { value: "2.4", unit: "MB", label: "installer" },
+  companions: { value: "7", unit: "", label: "dock companions" },
+  systems: { value: "2", unit: "", label: "Windows versions (10 and 11)" },
+  architecture: { value: "64", unit: "bit", label: "Windows installer" },
   admin: { value: "0", unit: "", label: "admin rights needed" },
 } as const;
 
