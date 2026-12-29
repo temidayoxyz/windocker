@@ -2619,6 +2619,13 @@ fn idle_player_never_hides_an_unnamed_controllable_session() {
     let mut track = Track::default();
     assert!(island::empty_player(&track));
     assert_eq!(island::track_title(&track), strings::text().media_idle);
+    track.player = crate::media::LOCAL_PLAYER_ID;
+    track.players.push(crate::media::Player {
+        id: track.player,
+        name: strings::text().media_title.into(),
+        playing: false,
+    });
+    assert!(island::empty_player(&track));
     track.toggle = true;
     assert!(!island::empty_player(&track));
     track.toggle = false;

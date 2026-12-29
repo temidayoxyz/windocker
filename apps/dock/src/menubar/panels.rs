@@ -227,7 +227,11 @@ impl MenuBar {
             .iter()
             .position(|player| player.id == track.player);
         let source = selected.map(|index| {
-            let name = &track.players[index].name;
+            let name = if track.player == crate::media::LOCAL_PLAYER_ID {
+                "Windocker"
+            } else {
+                &track.players[index].name
+            };
             let name = if name.is_empty() {
                 strings::text().media_title
             } else {

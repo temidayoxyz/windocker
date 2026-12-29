@@ -735,7 +735,8 @@ pub(super) fn draw_bubble_usage(
 }
 
 pub(super) fn empty_player(track: &Track) -> bool {
-    track.players.is_empty()
+    // Windows keeps the local library selectable even before it has any music.
+    (track.players.is_empty() || track.player == crate::media::LOCAL_PLAYER_ID)
         && track.title.trim().is_empty()
         && track.artist.trim().is_empty()
         && !track.playing
