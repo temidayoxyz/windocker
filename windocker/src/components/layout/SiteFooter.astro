@@ -1,7 +1,7 @@
 ---
 import { Image } from "astro:assets";
 import footerBridge from "@/assets/backgrounds/footer-bridge.webp";
-import logo from "@/assets/brand/windocker-logo.png";
+import logo from "@/assets/brand/windocker-app.png";
 import Container from "@/components/layout/Container.astro";
 import Icon from "@/components/ui/Icon.astro";
 import { footerGroups } from "@/data/navigation";
@@ -21,7 +21,8 @@ import { author, site } from "@/data/site";
     <div class="grid gap-10 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
       <div>
         <a href="/" aria-label={`${site.name} home`} class="inline-flex items-center">
-          <Image src={logo} alt={site.name} class="w-54" />
+          <Image src={logo} alt="" width={42} height={42} />
+          <strong class="ms-2 text-2xl tracking-tight">{site.name}</strong>
         </a>
         <p class="mt-4 max-w-xs text-sm text-mute">{site.tagline}</p>
         <span class="mt-4 block font-mono text-[11px] tracking-[0.08em] text-mute uppercase">
