@@ -29,11 +29,13 @@ fn dock_exe() -> io::Result<PathBuf> {
 }
 
 #[tauri::command]
-fn get_config() -> Config {
-    windocker_config::load(&windocker_config::default_path())
-        .ok()
-        .flatten()
-        .unwrap_or_default()
+fn get_config() -> Result<Config, String> {
+    match windocker_config::load(&windocker_config::default_path()) {
+        Ok(config) => Ok(config.unwrap_or_default()),
+        // The store archives a malformed file on the first successful edit.
+        Err(windocker_config::ConfigError::Parse { .. }) => Ok(Config::default()),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 /// Writes a front-end failure to `windocker.log`, so problems the window
@@ -378,8 +380,9 @@ const UPDATE_ARG: &str = "--update";
 /// chose in Settings; the installer stops and restarts the dock. Exits when
 /// there is nothing to do or anything fails: the next try is tomorrow.
 async fn update_in_background(app: AppHandle) {
-    let config = get_config();
-    let allowed = config.check_updates && config.auto_update;
+    // An inaccessible or invalid preference file cannot grant update consent.
+    let allowed = windocker_config::load(&windocker_config::default_path())
+        .is_ok_and(|config| config.is_some_and(|c| c.check_updates && c.auto_update));
     let found = match app.updater_builder().timeout(Duration::from_secs(60)) {
         // The installer starts the dock again; this app need not come back.
         builder if allowed => match builder.restart_after_install(false).build() {
