@@ -834,3 +834,30 @@ impl Drop for Companion {
 #[cfg(test)]
 #[path = "companion/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod routine_tests {
+    use super::*;
+
+    #[test]
+    fn personalities_preserve_round_trips_and_bound_sleep() {
+        for character in [
+            Character::Crab, Character::Cat, Character::Fox, Character::Capybara,
+            Character::Mochi, Character::Girl, Character::Santa,
+        ] {
+            let local = dock_cycle(character, false);
+            let trip = dock_cycle(character, true);
+            assert_eq!(&trip[..local.len()], local.as_slice());
+            assert_eq!(&trip[local.len()..], &[Act::Leave, Act::Travel]);
+            assert!(!local.contains(&Act::Travel));
+            assert!(local.contains(&Act::Walk(Spot::Home)));
+            assert!(local.contains(&Act::Workout));
+            assert!((35.0..80.0).contains(&stride(character)));
+            for act in local {
+                if let Act::Nap(duration) = act {
+                    assert!((Duration::from_secs(1)..=Duration::from_secs(12)).contains(&duration));
+                }
+            }
+        }
+    }
+}
