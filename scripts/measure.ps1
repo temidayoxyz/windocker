@@ -35,11 +35,19 @@ if (-not (Test-Path $Exe)) { throw "No existe $Exe. Compila antes: cargo build -
 if (Get-Process windocker -ErrorAction SilentlyContinue) { throw 'Ya hay un dock en marcha: ciérralo con `windocker --quit`.' }
 
 $clock = [Diagnostics.Stopwatch]::StartNew()
-Start-Process $Exe -WindowStyle Hidden | Out-Null
+$dock = Start-Process $Exe -WindowStyle Hidden -PassThru
+try {
 $visibleMs = $null
 while ($clock.ElapsedMilliseconds -lt 10000) {
-    $h = [WindockerMeasure]::FindWindow('WindockerWindow', [NullString]::Value)
-    if ($h -ne [IntPtr]::Zero -and [WindockerMeasure]::IsWindowVisible($h)) { $visibleMs = $clock.ElapsedMilliseconds; break }
+    if ($dock.HasExited) { throw "Dock exited before measurement" }
+    foreach ($class in 'WindockerVisualWindow', 'WindockerWindow') {
+        $h = [WindockerMeasure]::FindWindow($class, [NullString]::Value)
+        if ($h -ne [IntPtr]::Zero -and [WindockerMeasure]::IsWindowVisible($h)) {
+            $visibleMs = $clock.ElapsedMilliseconds
+            break
+        }
+    }
+    if ($null -ne $visibleMs) { break }
     Start-Sleep -Milliseconds 5
 }
 
@@ -72,5 +80,9 @@ $rows | Format-Table -AutoSize | Out-String -Width 200
 "Privada = memoria comprometida solo por el proceso (la métrica real)."
 "WS privado = lo que muestra el Administrador de tareas en 'Memoria'."
 
-& $Exe --quit
-Start-Sleep -Seconds 2
+} finally {
+    if (-not $dock.HasExited) {
+        & $Exe --quit
+        if (-not $dock.WaitForExit(10000)) { throw 'Dock shutdown timed out' }
+    }
+}
