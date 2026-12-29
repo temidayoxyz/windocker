@@ -185,6 +185,26 @@ pub struct Gfx {
     on_error: Option<fn(&anyhow::Error)>,
 }
 
+/// Shared by the filled path, specular edge and native backdrop clips.
+pub(crate) fn island_curves(width: f32, height: f32, scale: f32) -> (f32, f32) {
+    let shoulder = (12.0 * scale).min(width / 5.0).min(height / 2.0);
+    let corner = (16.0 * scale)
+        .min(width / 2.0 - shoulder)
+        .min(height - shoulder);
+    (shoulder, corner)
+}
+
+#[test]
+fn island_curves_keep_glass_inside_the_mask() {
+    for scale in [1.0, 1.25, 1.5, 2.0] {
+        for (width, height) in [(18.0, 12.0), (180.0, 32.0), (460.0, 320.0)] {
+            let (edge, corner) = island_curves(width, height, scale);
+            assert!(edge + corner <= height && (edge + corner) * 2.0 <= width);
+            assert!(edge > 0.0 && corner > 0.0);
+        }
+    }
+}
+
 impl Gfx {
     /// Submit deferred drawing/destruction work on the owning UI thread.
     /// Use only for coalesced idle maintenance, never per frame or per surface.
@@ -395,10 +415,7 @@ impl Gfx {
             let half = line.map_or(0.0, |line| line * 0.5);
             let (width, height) = (width - 2.0 * half, height - half);
             let at = |x: f32, y: f32| Vector2 { X: x + half, Y: y };
-            let shoulder = (12.0 * scale).min(width / 5.0).min(height / 2.0);
-            let corner = (22.0 * scale)
-                .min(width / 2.0 - shoulder)
-                .min(height - shoulder);
+            let (shoulder, corner) = island_curves(width, height, scale);
             // SAFETY: The geometries, sink and brush stay alive through the drawing calls.
             unsafe {
                 let white = dc.CreateSolidColorBrush(&WHITE, None)?;
@@ -413,24 +430,24 @@ impl Gfx {
                 }
                 sink.AddBezier(&D2D1_BEZIER_SEGMENT {
                     point1: at(width - shoulder, 0.0),
-                    point2: at(width - shoulder, shoulder * 0.7),
+                    point2: at(width - shoulder, shoulder * 0.44),
                     point3: at(width - shoulder, shoulder),
                 });
                 sink.AddLine(at(width - shoulder, height - corner));
                 sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: at(width - shoulder, height - corner * 0.35),
-                    point2: at(width - shoulder - corner * 0.35, height),
+                    point1: at(width - shoulder, height - corner * 0.26),
+                    point2: at(width - shoulder - corner * 0.26, height),
                     point3: at(width - shoulder - corner, height),
                 });
                 sink.AddLine(at(shoulder + corner, height));
                 sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: at(shoulder + corner * 0.35, height),
-                    point2: at(shoulder, height - corner * 0.35),
+                    point1: at(shoulder + corner * 0.26, height),
+                    point2: at(shoulder, height - corner * 0.26),
                     point3: at(shoulder, height - corner),
                 });
                 sink.AddLine(at(shoulder, shoulder));
                 sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: at(shoulder, shoulder * 0.7),
+                    point1: at(shoulder, shoulder * 0.44),
                     point2: at(shoulder, 0.0),
                     point3: at(0.0, 0.0),
                 });

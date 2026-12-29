@@ -376,9 +376,7 @@ pub(super) fn island_surface(
     if look.glass.has_backdrop() {
         // The backdrop cannot be used as a mask-brush source. Inset its
         // rounded clip so it stays entirely inside the curved silhouette.
-        let inset = (12.0 * scale)
-            .min(island_width / 5.0)
-            .min(island_height / 2.0);
+        let (inset, lift) = crate::gfx::island_curves(island_width, island_height, scale);
         let glass_width = island_width - inset * 2.0;
         let glass = c.CreateContainerVisual()?;
         glass.SetSize(Vector2 {
@@ -391,7 +389,6 @@ pub(super) fn island_surface(
             Z: 0.0,
         })?;
         let outline = c.CreateRoundedRectangleGeometry()?;
-        let lift = px(22.0);
         outline.SetSize(Vector2 {
             X: glass_width,
             Y: island_height + lift,
@@ -417,6 +414,20 @@ pub(super) fn island_surface(
         c,
         &content,
         &masked.cast()?,
+        0.0,
+        0.0,
+        island_width,
+        island_height,
+    )?;
+
+    // A single masked edge, built only when the compact surface changes.
+    let rim = c.CreateMaskBrush()?;
+    rim.SetSource(&c.CreateColorBrushWithColor(geometry.border())?)?;
+    rim.SetMask(&gfx.island_outline(island_width, island_height, scale, px(0.8).max(1.0))?)?;
+    add_visual(
+        c,
+        &content,
+        &rim.cast()?,
         0.0,
         0.0,
         island_width,
@@ -780,9 +791,9 @@ pub(super) fn draw_music_visualizer(
     let max_h = px(12.0).max(8.0);
     let top = ((height - max_h) * 0.5).round();
     let color = if geometry.light {
-        rgba(24, 34, 48, if playing { 215 } else { 115 })
+        rgba(0, 100, 84, if playing { 255 } else { 155 })
     } else {
-        rgba(255, 255, 255, if playing { 225 } else { 110 })
+        rgba(124, 235, 209, if playing { 255 } else { 150 })
     };
     let brush = c.CreateColorBrushWithColor(color)?;
     let mut bars = Vec::with_capacity(4);

@@ -181,12 +181,8 @@ pub(super) fn merged_surface(
             add_visual(c, &content, &masked.cast()?, inset, 0.0, size.X, size.Y)?;
         }
     } else {
-        let inset = (SHOULDER * scale).min(width / 5.0).min(total / 2.0);
+        let (inset, corner) = crate::gfx::island_curves(width, total, scale);
         let glass_width = (width - inset * 2.0).max(1.0);
-        let corner = (22.0 * scale)
-            .min(width / 2.0 - inset)
-            .min(total - inset)
-            .max(1.0);
 
         if theme.has_backdrop() {
             // The backdrop cannot be used as a mask-brush source. Clip it cleanly
@@ -245,7 +241,7 @@ pub(super) fn merged_surface(
     let clip = MergedClip {
         shape,
         left: span.left.round(),
-        radius: px(22.0) + margin,
+        radius: px(16.0) + margin,
         open: Reveal {
             left: span.left.round() - margin,
             width: width + 2.0 * margin,
