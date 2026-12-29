@@ -80,6 +80,8 @@ pub(super) const TEXT: Strings = Strings {
     usage_resets: "초기화",
     usage_updated: "업데이트",
     usage_used: "사용됨",
+    media_idle: "음악",
+    media_hint: "오디오를 재생하거나 보관함을 여세요",
     media_title: "지금 재생 중",
     media_no_output: "출력 장치 없음",
     media_no_progress: "재생 위치 정보 없음",

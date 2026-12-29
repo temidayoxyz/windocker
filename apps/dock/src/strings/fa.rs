@@ -80,6 +80,8 @@ pub(super) const TEXT: Strings = Strings {
     usage_resets: "بازنشانی در",
     usage_updated: "به‌روزرسانی‌شده",
     usage_used: "مصرف‌شده",
+    media_idle: "موسیقی",
+    media_hint: "صدا پخش کنید یا کتابخانه را باز کنید",
     media_title: "در حال پخش",
     media_no_output: "دستگاه خروجی وجود ندارد",
     media_no_progress: "پیشرفت در دسترس نیست",

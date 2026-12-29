@@ -37,6 +37,8 @@ pub(super) const TEXT: Strings = Strings {
     usage_resets: "重置时间",
     usage_updated: "更新于",
     usage_used: "已使用",
+    media_idle: "音乐",
+    media_hint: "播放音频或打开媒体库",
     media_title: "正在播放",
     media_no_output: "无音频输出设备",
     media_no_progress: "进度不可用",

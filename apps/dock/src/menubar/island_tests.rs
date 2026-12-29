@@ -2613,3 +2613,15 @@ fn dark_island_popup_matches_the_tide_surface_with_and_without_blur() {
     assert!(!fallback.has_backdrop());
     assert!(!solid.has_backdrop());
 }
+
+#[test]
+fn idle_player_never_hides_an_unnamed_controllable_session() {
+    let mut track = Track::default();
+    assert!(island::empty_player(&track));
+    assert_eq!(island::track_title(&track), strings::text().media_idle);
+    track.toggle = true;
+    assert!(!island::empty_player(&track));
+    track.toggle = false;
+    track.title = "Live radio".into();
+    assert_eq!(island::track_title(&track), "Live radio");
+}

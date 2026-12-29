@@ -37,6 +37,8 @@ pub(super) const TEXT: Strings = Strings {
     usage_resets: "إعادة التعيين في",
     usage_updated: "تم التحديث منذ",
     usage_used: "مستخدم",
+    media_idle: "الموسيقى",
+    media_hint: "شغّل صوتًا أو افتح المكتبة",
     media_title: "قيد التشغيل",
     media_no_output: "لا يوجد جهاز إخراج",
     media_no_progress: "التقدم غير متاح",

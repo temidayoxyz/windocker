@@ -80,6 +80,8 @@ pub(super) const TEXT: Strings = Strings {
     usage_resets: "Sıfırlanma",
     usage_updated: "Güncellendi",
     usage_used: "kullanıldı",
+    media_idle: "Müzik",
+    media_hint: "Ses çalın veya kitaplığı açın",
     media_title: "Şimdi çalıyor",
     media_no_output: "Çıkış aygıtı yok",
     media_no_progress: "İlerleme bilgisi yok",

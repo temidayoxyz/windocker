@@ -76,6 +76,8 @@ pub(super) const TEXT: Strings = Strings {
     usage_resets: "Reinicia",
     usage_updated: "Actualizado hace",
     usage_used: "usado",
+    media_idle: "Música",
+    media_hint: "Reproduce audio o abre la biblioteca",
     media_title: "Reproducción",
     media_no_output: "Sin dispositivo de salida",
     media_no_progress: "Progreso no disponible",

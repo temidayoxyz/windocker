@@ -247,7 +247,13 @@ impl MenuBar {
             px(82.0) + lib_btn_w
         };
         let label = gfx.text_brush_fitted(
-            source.as_deref().unwrap_or(strings::text().media_title),
+            source.as_deref().unwrap_or_else(|| {
+                if super::island::empty_player(track) {
+                    strings::text().media_idle
+                } else {
+                    strings::text().media_title
+                }
+            }),
             geometry.scale,
             12.5,
             true,
@@ -324,6 +330,29 @@ impl MenuBar {
             px(32.0),
             IslandAction::Toggle(Island::Music),
         ));
+        if super::island::empty_player(track) {
+            let hint = gfx.text_brush_fitted(
+                strings::text().media_hint,
+                geometry.scale,
+                12.0,
+                false,
+                ink,
+                (geometry.width - px(48.0)).max(1.0),
+            )?;
+            add_visual(
+                c,
+                layers,
+                &hint.brush.cast()?,
+                (geometry.width - hint.width) * 0.5,
+                px(83.0),
+                hint.width,
+                hint.height,
+            )?;
+            if look.library_open {
+                self.draw_library(gfx, layers, geometry, island_height, look, track, 180.0)?;
+            }
+            return Ok(());
+        }
         let tile = px(34.0);
         if let Some(cover) = cover {
             add_visual(c, layers, &cover.cast()?, px(25.0), px(46.0), tile, tile)?;

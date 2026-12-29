@@ -734,8 +734,23 @@ pub(super) fn draw_bubble_usage(
     Ok(anchors)
 }
 
+pub(super) fn empty_player(track: &Track) -> bool {
+    track.players.is_empty()
+        && track.title.trim().is_empty()
+        && track.artist.trim().is_empty()
+        && !track.playing
+        && !track.toggle
+        && !track.next
+        && !track.previous
+        && !track.repeat_enabled
+        && !track.shuffle_enabled
+        && track.timeline.is_none()
+}
+
 pub(super) fn track_title(track: &Track) -> &str {
-    if track.title.trim().is_empty() {
+    if empty_player(track) {
+        strings::text().media_idle
+    } else if track.title.trim().is_empty() {
         strings::text().media_title
     } else {
         &track.title

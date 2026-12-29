@@ -37,6 +37,8 @@ pub(super) const TEXT: Strings = Strings {
     usage_resets: "रीसेट समय",
     usage_updated: "अपडेट हुए",
     usage_used: "इस्तेमाल हुआ",
+    media_idle: "संगीत",
+    media_hint: "ऑडियो चलाएँ या लाइब्रेरी खोलें",
     media_title: "चल रहा है",
     media_no_output: "कोई आउटपुट डिवाइस नहीं",
     media_no_progress: "प्रगति उपलब्ध नहीं",
