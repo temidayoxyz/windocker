@@ -13,14 +13,14 @@ import "@/styles/showcase.css";
 // the same download as the home page, plus what you need before and after it.
 const title = "Download Windocker: Free Mac Dock for Windows 11 & 10";
 const description =
-  "Download Windocker, the free open-source macOS dock and Mac-style taskbar for Windows 11 and 10. 2.4 MB, no admin rights, silent install and verifiable builds.";
+  "Download Windocker, the free open-source macOS dock and Mac-style taskbar for Windows 11 and 10.  no admin rights, silent install and verifiable builds.";
 const path = "/download";
 const canonical = new URL(path, site.url).href;
 const home = new URL("/", site.url).href;
 
 const requirements = [
   ["Windows", "64-bit Windows 11, or Windows 10 version 1903 or later"],
-  ["Installer", "Windocker-Setup.exe, about 2.4 MB, for your user only"],
+  ["Installer", "Windocker-Setup.exe,  for your user only"],
   ["Rights", "No administrator rights needed"],
   [
     "Settings window",
@@ -96,7 +96,7 @@ const schema = [
     name: "How to install Windocker on Windows 11 or Windows 10",
     totalTime: "PT1M",
     supply: [{ "@type": "HowToSupply", name: "A 64-bit Windows 11 or Windows 10 (1903+) PC" }],
-    tool: [{ "@type": "HowToTool", name: "Windocker-Setup.exe (~2.4 MB)" }],
+    tool: [{ "@type": "HowToTool", name: "Windocker-Setup.exe" }],
     step: download.steps.map((step, index) => ({
       "@type": "HowToStep",
       position: index + 1,
