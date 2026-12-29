@@ -3,6 +3,7 @@ import DownloadCount from "@/components/ui/DownloadCount.astro";
 import { site } from "@/data/site";
 import Dock from "./Dock.astro";
 import Icon from "./Icon.astro";
+import settings from "@/assets/tide/settings.png";
 import dock from "@/assets/tide/dock.png";
 import island from "@/assets/tide/bar.png";
 ---
@@ -20,6 +21,9 @@ import island from "@/assets/tide/bar.png";
       </div>
     </div>
     <div class="samples">
+      <a href={settings.src} aria-label="Open full-size Dock settings screenshot"><img class="settings" src={settings.src} width={settings.width} height={settings.height} alt="Dock layout, screen edge and spacing in Windocker Settings" /></a>
+    </div>
+    <div class="details">
       <figure>
         <div class="capture"><img src={dock.src} width={dock.width} height={dock.height} alt="Windocker on Windows with mint indicators below open apps" /></div>
         <figcaption><b>01 &nbsp; Dock</b> Pinned apps and open windows</figcaption>
@@ -43,6 +47,8 @@ import island from "@/assets/tide/bar.png";
   .wd-lead { max-width: 43ch; }
   .actions { margin-top: 28px; display:flex; flex-wrap:wrap; gap:12px; }
   .samples { display:grid; gap:16px; min-width:0; }
+  .details { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); align-items:center; gap:20px; }
+  .settings { border-radius:18px; box-shadow:0 24px 48px #0c244532; }
   figure { margin:0; padding:12px; border-radius:26px; box-shadow:0 24px 58px #142c451a,inset 0 1px white; background:#ffffff80; }
   .capture { background:var(--wd-night); border-radius:16px; overflow:hidden; }
   img { display:block; width:100%; height:auto; }
