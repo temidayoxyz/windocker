@@ -1,29 +1,25 @@
-//! A mochi.
+//! Comet — a violet meteor with a forked tail.
 use super::art::{Face, Mark, Patch, Pet};
 
-/// A mochi: a soft white blob with mitten hands, which it raises when happy
-/// and brings to its mouth when curious.
 pub(super) const MOCHI: Pet = Pet {
     half: &[
-        "......kkkkkk",
-        "....kkWWWWWW",
-        "...kWWWWWWWW",
-        "..kWWWWWWWWW",
-        "..kWWWWWWWWW",
-        "..kWWWWWWWWW",
-        "..kWWWWWWWWW",
-        "..kWWWWWWWWW",
-        "..kWWWWWWWWW",
-        "..kWWWWWWWWW",
-        "..kVWWWWWWWW",
-        "..kVVWWWWWWW",
-        "..kVVVVVVVVV",
-        "...kvvvvvvvv",
-        "....kkkkkkkk",
+        "..kk.....kk.",
+        "..k4kk..k34k",
+        "...k43kk3333",
+        "...k43333333",
+        "..k336666666",
+        "..k366666666",
+        "..k366666666",
+        "..k366666666",
+        "..k366666666",
+        "..k366666666",
+        "..k366666666",
+        "..k336666666",
+        "...k43333333",
+        "....k4444444",
+        ".....kkkkkkk",
     ],
-    // Its highlight, on the left only.
-    patches: &[(2, 5, &["ww"]), (3, 4, &["w"])],
-    // It has no paws: its hands move instead (`mochi_pose`).
+    patches: &[],
     step: &[],
     face: mochi_face,
     pose: mochi_pose,
