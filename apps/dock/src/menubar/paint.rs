@@ -373,7 +373,7 @@ pub(super) fn draw_usage_row(
                 layers,
                 &format!("{} · {}%", secondary.title(), secondary.used_percent),
                 left + px(14.0),
-                y + px(89.0 + index as f32 * SECONDARY_HEIGHT),
+                y + px(86.0 + index as f32 * SECONDARY_HEIGHT),
                 scale,
                 11.5,
                 true,
@@ -386,7 +386,7 @@ pub(super) fn draw_usage_row(
                     layers,
                     &format!("{} {reset}", text.usage_resets),
                     right - px(14.0),
-                    y + px(89.0 + index as f32 * SECONDARY_HEIGHT),
+                    y + px(86.0 + index as f32 * SECONDARY_HEIGHT),
                     scale,
                     11.5,
                     false,
@@ -395,7 +395,7 @@ pub(super) fn draw_usage_row(
                 )?;
             }
             // The same bar as the current limit's.
-            let top = y + px(109.0 + index as f32 * SECONDARY_HEIGHT);
+            let top = y + px(105.0 + index as f32 * SECONDARY_HEIGHT);
             let (left, width) = (left + px(14.0), width - px(28.0));
             add_rounded_box(
                 c,

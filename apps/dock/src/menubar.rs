@@ -186,7 +186,8 @@ const HIDE_FALLBACK_MS: u32 = HIDE_MS + 250;
 const HIDE_ANIMATION_DONE: u32 = WM_APP + 29;
 const ISLAND_SINGLE_WIDTH: f32 = 145.0;
 const ISLAND_EXPANDED_WIDTH: f32 = 440.0;
-const ISLAND_ROW_HEIGHT: f32 = 118.0;
+// Five providers with two limits and one extra limit fit a 768px screen at 100%.
+const ISLAND_ROW_HEIGHT: f32 = 106.0;
 const BUBBLE_VERTICAL_INSET: f32 = 2.5;
 const BUBBLE_MUSIC_WIDTH: f32 = 164.0;
 const BUBBLE_PROVIDER_WIDTH: f32 = 62.0;
