@@ -1,45 +1,32 @@
-//! A capybara, in profile.
+//! Reef — a tide pool on little stone feet.
 use super::art::{Face, Mark, Pet, still};
 
-/// A capybara, a round loaf seen three-quarters: its muzzle and far eye
-/// to the right, so its faces are not mirrored.
 pub(super) const CAPYBARA: Pet = Pet {
     half: &[
-        "......kk....",
-        ".....kuuk...",
-        "....kkuAkkkk",
-        "...kAAAAAAAA",
-        "..kAAAAAAAAA",
-        "..kAAAAAAAAA",
-        ".kAAAAAAAAAA",
-        ".kAAAAAAAAAA",
-        ".kAAAAAAAAAA",
-        ".kAAAAAAAAAA",
-        ".kAAAAAAAAAA",
-        ".kAAAAAAAAAA",
-        ".kAaaaaaaaaa",
-        ".kAAAAAAAAAA",
-        "kAAAAAAAAAAA",
-        "kAAAAAAAAAAA",
-        "kAAAAAAAAAAA",
-        "kAAAAAUUAAAA",
-        "kAAAAUUUUAAA",
-        ".kAAAUUUUAAA",
-        "..kkkkkkkkkk",
+        "...kk.......",
+        "..k11k......",
+        "..k22kkkkkkk",
+        ".k1111111111",
+        "k11ww1111111",
+        "k1w666666666",
+        "k16666666666",
+        "k16666666666",
+        "k16666666666",
+        "k16666666666",
+        "k16666666666",
+        "k16666666666",
+        "k16666666666",
+        "k21666666666",
+        ".k2111111111",
+        ".k2222111111",
+        "..k322222222",
+        "...k33333333",
+        "....kkkkkkkk",
+        "....k44k..k4",
+        "....kkkk..kk",
     ],
-    patches: &[
-        (4, 5, &["hh"]),
-        // The muzzle.
-        (
-            5,
-            13,
-            &[
-                "..MMMM..", ".MMMMMM.", "MMMMMMMM", "MMMMMMMM", "MMMMMMMM", ".MMMMMM.", "..MMMM..",
-            ],
-        ),
-    ],
-    // The near front leg lifted, inside the round body.
-    step: &[(16, 5, &[".UU.", "UUUU", "UUUU", "AAAA"])],
+    patches: &[],
+    step: &[(19, 4, &["kkkk", "    "])],
     face: capybara_face,
     pose: still,
 };
