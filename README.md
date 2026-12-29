@@ -31,6 +31,13 @@ A glass dock, menu bar and searchable launcher for Windows. Keep daily apps near
 
 ![Compact media island](windocker/src/assets/tide/bar.png)
 
+<details>
+<summary>See Island controls and optional hover expansion</summary>
+
+![Island preferences](windocker/src/assets/tide/island-settings.png)
+
+</details>
+
 ## Preferences and recovery
 
 - **Keep your setup.** Quit Windocker before manually copying `%APPDATA%\Windocker\config.json`. Prefer Settings for changes. If the file is damaged, preserve it and any recovery copies before restoring a known-good backup.
