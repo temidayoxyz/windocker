@@ -59,7 +59,17 @@ const HOP: Duration = Duration::from_millis(420);
 const APPEAR: Duration = Duration::from_millis(650);
 const LEAVE: Duration = Duration::from_millis(600);
 /// Walking speed, in logical pixels a second.
-const SPEED: f32 = 55.0;
+fn stride(character: Character) -> f32 {
+    match character {
+        Character::Crab => 58.0,
+        Character::Cat => 48.0,
+        Character::Fox => 70.0,
+        Character::Capybara => 38.0,
+        Character::Mochi => 76.0,
+        Character::Girl => 54.0,
+        Character::Santa => 44.0,
+    }
+}
 /// `WM_MOUSELEAVE`, which the bindings keep with the common controls.
 const WM_MOUSELEAVE: u32 = 0x02A3;
 /// A hover reacts at most this often.
@@ -183,6 +193,7 @@ enum Spot {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Act {
     Rest(Duration),
+    Nap(Duration),
     Blink,
     Smile,
     Hop(u8),
@@ -196,7 +207,7 @@ enum Act {
 
 /// The dock's round, about 55 seconds. With `trip`, it ends by leaving for
 /// the menu bar.
-fn dock_cycle(trip: bool) -> Vec<Act> {
+fn dock_cycle(character: Character, trip: bool) -> Vec<Act> {
     let secs = Duration::from_secs_f32;
     let mut acts = vec![
         Act::Rest(secs(3.5)),
@@ -215,6 +226,18 @@ fn dock_cycle(trip: bool) -> Vec<Act> {
         Act::Smile,
         Act::Rest(secs(5.0)),
     ];
+    // Insert between the walk home and the final rest. Keep workout,
+    // travel and pointer reactions available to every saved companion.
+    let signature = match character {
+        Character::Crab => Act::Hop(2),
+        Character::Cat => Act::Smile,
+        Character::Fox => Act::Hop(3),
+        Character::Capybara => Act::Nap(secs(12.0)),
+        Character::Mochi => Act::Hop(2),
+        Character::Girl => Act::Blink,
+        Character::Santa => Act::Nap(secs(6.0)),
+    };
+    acts.insert(acts.len() - 1, signature);
     if trip {
         acts.extend([Act::Leave, Act::Travel]);
     }
@@ -537,7 +560,7 @@ impl Companion {
             let acts = if self.on_bar() {
                 bar_cycle()
             } else {
-                dock_cycle(self.trip_due)
+                dock_cycle(self.character, self.trip_due)
             };
             self.script.extend(acts);
         }
@@ -550,6 +573,10 @@ impl Companion {
         }
         let delay = match act {
             Act::Rest(time) => time,
+            Act::Nap(time) => {
+                self.show(&self.blink)?;
+                time
+            }
             Act::Blink => {
                 self.show(&self.blink)?;
                 BLINK
@@ -746,7 +773,7 @@ impl Companion {
         if distance < 1.0 {
             return Ok(Duration::from_millis(300));
         }
-        let time = Duration::from_secs_f32((distance / (SPEED * self.scale)).clamp(1.2, 8.0));
+        let time = Duration::from_secs_f32((distance / (stride(self.character) * self.scale)).clamp(1.2, 8.0));
         let c = &gfx.compositor;
         let linear = c.CreateLinearEasingFunction()?;
         let animation = c.CreateVector3KeyFrameAnimation()?;

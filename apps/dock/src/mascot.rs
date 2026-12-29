@@ -1,6 +1,5 @@
-//! The mascot: Claude's crab, a tabby cat, a fox, a capybara, a mochi or a
-//! chibi girl or Santa, in pixel art. All share the same event acts and optional quiet
-//! companion choreography (see `companion`).
+//! Tide companions share a retained pose rig. Module and character keys
+//! follow the saved v2 identifiers so existing selections remain readable.
 //!
 //! Cost: nothing while it is away. An act creates a small click-through
 //! window, hands the whole choreography to the compositor as keyframe
