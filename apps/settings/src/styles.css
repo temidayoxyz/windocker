@@ -170,67 +170,29 @@ input:focus-visible {
 
 .traffic {
   position: absolute;
-  top: 14px;
-  left: 16px;
+  inset-block-start: 12px;
+  inset-inline-end: 14px;
   z-index: 20;
-  flex-shrink: 0;
   display: flex;
-  gap: 8px;
-  padding: 2px 6px 18px;
+  gap: 2px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 2px;
 }
 
 .light {
-  position: relative;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 0.5px solid rgba(0, 0, 0, 0.12);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  background-clip: padding-box;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 28px;
+  border-radius: 9px;
+  transition: background var(--quick) var(--curve);
 }
 
-.light-close {
-  background: #ff5f57;
-}
-
-.light-minimize {
-  background: #febc2e;
-}
-
-.light-zoom {
-  background: #28c840;
-}
-
-.light-close:active {
-  background: #d0433d;
-}
-
-.light-minimize:active {
-  background: #d69720;
-}
-
-.light-zoom:active {
-  background: #209e33;
-}
-
-.light-icon {
-  width: 12px;
-  height: 12px;
-  display: block;
-  opacity: 0;
-  transition: opacity 0.12s ease;
-  pointer-events: none;
-}
-
-.traffic:hover .light-icon,
-.light:hover .light-icon,
-.light:focus-visible .light-icon {
-  opacity: 1;
-}
+.light:hover { background: var(--hover); }
+.light-close:hover { background: #bf2944; color: white; }
+.light-icon { width: 17px; height: 17px; pointer-events: none; }
 
 .nav-item {
   display: flex;
@@ -287,8 +249,12 @@ input:focus-visible {
 }
 
 .content-title {
-  padding: 16px var(--gutter) 10px;
-  font-size: 15px;
+  padding: 14px var(--gutter);
+  padding-inline-end: 136px;
+  font-size: 21px;
+  letter-spacing: -.025em;
+  line-height: 32px;
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 
