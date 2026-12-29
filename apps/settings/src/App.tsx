@@ -553,13 +553,20 @@ export function App() {
           ))}
         </nav>
         <footer className="sidebar-footer">
-          <button type="button" className="project-link" onClick={showProject}>
-            <SettingIcon name="star" size={20} />
-            <span><strong>{t.githubTitle}</strong><span>{t.githubStar}</span></span>
-            <SettingIcon name="external" size={12} />
-          </button>
           {projectError ? <p className="project-error" role="alert">{t.githubError}</p> : null}
-          <div className="sidebar-version"><span>{version ? `v${version}` : ""}</span></div>
+          <div className="release-line">
+            <button type="button" className="project-link" onClick={showProject}
+              aria-label={t.githubTitle} title={t.githubStar}>
+              <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor"
+                strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                <circle cx="5" cy="4" r="2" /><circle cx="15" cy="5" r="2" />
+                <circle cx="5" cy="16" r="2" /><path d="M5 6v8m10-7c0 6-10 2-10 7" />
+              </svg>
+              GitHub
+              <SettingIcon name="external" size={11} />
+            </button>
+            {version ? <bdi className="sidebar-version" dir="ltr">v{version}</bdi> : null}
+          </div>
         </footer>
       </aside>
 

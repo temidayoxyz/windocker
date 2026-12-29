@@ -126,50 +126,48 @@ input:focus-visible {
   flex-shrink: 0;
 }
 
-.project-link {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 12px;
+.release-line {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 10px 8px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  text-align: start;
-  transition: background 0.16s ease;
+  padding: 12px 3px 0;
+  gap: 4px;
 }
 
-.project-link:hover {
-  background: var(--hover);
+.release-line::before {
+  content: "";
+  position: absolute;
+  inset: 0 4px auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--signal) 14%, var(--line) 55%, transparent);
+  opacity: .55;
 }
 
-.project-link>svg:first-child {
-  color: var(--accent);
-}
-
-.project-link>svg:last-child {
-  color: var(--text-dim);
-}
-
-.project-link strong {
-  display: block;
+.project-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 6px;
+  gap: 6px;
+  border-radius: var(--radius-control);
   font-size: 12px;
   font-weight: 600;
+  transition: background var(--quick) var(--curve);
 }
 
-.project-link span span {
-  display: block;
-  margin-top: 3px;
-  font-size: 10.5px;
-  color: var(--text-dim);
-}
+.project-link:hover { background: var(--hover); }
+.project-link>svg:first-child { color: var(--signal); }
+.project-link>svg:last-child { color: var(--text-dim); }
+.project-link:hover>svg:last-child { color: var(--signal); }
 
 .sidebar-version {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 8px 0;
-  font-size: 11px;
+  font: 11px/1.6 Consolas, monospace;
   color: var(--text-dim);
+  background: var(--mist);
+  padding: 2px 8px;
+  border-radius: 99px;
+  overflow-wrap: anywhere;
 }
 
 .project-error {
