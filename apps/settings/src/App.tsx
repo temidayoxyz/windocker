@@ -396,6 +396,30 @@ export function App() {
     getCurrentWindow().setTheme(windowTheme(appearance)).catch(logError("window theme"));
   }, [appearance]);
 
+  const [maximized, setMaximized] = useState(false);
+  useEffect(() => {
+    const nativeWindow = getCurrentWindow();
+    let revision = 0;
+    let timeout: number | undefined;
+    const readSize = () => {
+      const request = ++revision;
+      nativeWindow.isMaximized().then(value => {
+        if (request === revision) setMaximized(value);
+      }).catch(logError("caption state"));
+    };
+    const resize = () => {
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(readSize, 80);
+    };
+    readSize();
+    window.addEventListener("resize", resize);
+    return () => {
+      revision++;
+      window.clearTimeout(timeout);
+      window.removeEventListener("resize", resize);
+    };
+  }, []);
+
   if (!config) {
     const labels = textsFor(resolveLanguage("auto", navigator.language));
     return (
@@ -492,6 +516,7 @@ export function App() {
 
   return (
     <div className="window" lang={language} dir={language === "ar" || language === "fa" ? "rtl" : "ltr"}>
+      <div className="wordmark" data-tauri-drag-region>Windocker</div>
       <div className="traffic">
         <button
           type="button"
@@ -501,9 +526,9 @@ export function App() {
         >
           <svg viewBox="0 0 12 12" className="light-icon" aria-hidden="true">
             <path
-              d="M 2.5 6 L 9.5 6"
+              d="M 1 6 H 11"
               stroke="currentColor"
-              strokeWidth="1.3"
+              strokeWidth="1"
               strokeLinecap="round"
             />
           </svg>
@@ -511,12 +536,12 @@ export function App() {
         <button
           type="button"
           className="light light-zoom"
-          title={t.zoom} aria-label={t.zoom}
+          title={maximized ? t.restoreWindow : t.zoom} aria-label={maximized ? t.restoreWindow : t.zoom}
           onClick={() => appWindow.toggleMaximize()}
         >
           <svg viewBox="0 0 12 12" className="light-icon" aria-hidden="true">
             <path
-              d="M 2.5 2.5 H 9.5 V 9.5 H 2.5 Z"
+              d={maximized ? "M 3.5 3.5 V 1.5 H 10.5 V 8.5 H 8.5 M 1.5 3.5 H 8.5 V 10.5 H 1.5 Z" : "M 1.5 1.5 H 10.5 V 10.5 H 1.5 Z"}
               stroke="currentColor" fill="none"
             />
           </svg>
@@ -529,16 +554,15 @@ export function App() {
         >
           <svg viewBox="0 0 12 12" className="light-icon" aria-hidden="true">
             <path
-              d="M 2.5 2.5 L 9.5 9.5 M 9.5 2.5 L 2.5 9.5"
+              d="M 1.5 1.5 L 10.5 10.5 M 10.5 1.5 L 1.5 10.5"
               stroke="currentColor"
-              strokeWidth="1.2"
+              strokeWidth="1"
               strokeLinecap="round"
             />
           </svg>
         </button>
       </div>
       <aside className="sidebar" data-tauri-drag-region>
-        <div className="wordmark" data-tauri-drag-region>Windocker</div>
         <nav>
           {SECTIONS.map((id) => (
             <NavItem

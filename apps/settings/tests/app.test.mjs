@@ -82,6 +82,7 @@ function fixture(section = "menubar", config = {}, save = async () => { }, galle
   };
   const nativeWindow = {
     themes: [],
+    isMaximized: async () => galleryNative.maximized ?? false,
     onCloseRequested(callback) { close = callback; return Promise.resolve(() => { }); },
     setTheme(theme) { this.themes.push(theme); return Promise.resolve(); },
   };
@@ -168,6 +169,7 @@ function fixture(section = "menubar", config = {}, save = async () => { }, galle
   return {
     calls, timers, render, module: (name) => load(path.join(source, name)), themes: nativeWindow.themes, wallpaperCalls, wallpaperPreviews, slideshowCalls, clockPicks, mascotPreviews, iconPicks, weatherCalls,
     external(patch) { Object.assign(loaded, patch); },
+    resize() { listeners.get("resize")?.(); },
     async focus() { listeners.get("focus")?.(); await settle(); },
     async weatherTarget() { settingsTarget = "weather"; nativeEvents.get("settings-navigation")?.(); await settle(); },
     async emitNative(event, payload) { nativeEvents.get(event)?.({ payload }); await settle(); },
@@ -1362,6 +1364,19 @@ test("all translations have complete keys, wallpaper names and intact placeholde
       });
     }
   }
+});
+
+test("caption follows Windows maximize and restore, including external resize", async () => {
+  const native = { maximized: true };
+  const view = fixture("dock", { language: "en" }, undefined, native);
+  const cleanup = await view.mount();
+  const label = () => [...elements(view.render())].find(n => n.props.className === "light light-zoom").props["aria-label"];
+  assert.equal(label(), texts.en.restoreWindow);
+  native.maximized = false;
+  view.resize();
+  await view.advance(80);
+  assert.equal(label(), texts.en.zoom);
+  cleanup();
 });
 
 test("localized source link stays accessible and captions follow Windows order", () => {

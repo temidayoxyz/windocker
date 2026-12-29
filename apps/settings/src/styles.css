@@ -82,9 +82,8 @@ input:focus-visible {
   grid-template-columns: 200px minmax(0, 1fr);
   background: var(--sidebar);
   box-shadow: inset 0 1px var(--glint), inset 0 -2px 4px #02091926;
-  /* One row exactly as tall as the window, so the content scrolls inside it
-     instead of growing past the bottom edge. */
-  grid-template-rows: minmax(0, 1fr);
+  /* Keep caption hit targets above the independently scrolling pane. */
+  grid-template-rows: 36px minmax(0, 1fr);
   height: 100%;
   overflow: clip;
 }
@@ -95,24 +94,26 @@ input:focus-visible {
   flex-direction: column;
   min-height: 0;
   background: transparent;
-  padding: 0 12px 14px;
+  padding: 12px 12px 14px;
 }
 
 .wordmark {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 62px;
-  padding-inline: 8px;
-  font-size: 17px;
+  grid-column: 1 / -1;
+  direction: ltr;
+  padding: 0 146px 0 16px;
+  font-size: 13px;
   font-weight: 650;
   letter-spacing: -.035em;
 }
 
 .wordmark::before {
   content: "";
-  width: 25px;
-  height: 25px;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
   border-radius: 23%;
   background: url("./assets/tide.png") center / contain no-repeat;
 }
@@ -186,38 +187,18 @@ input:focus-visible {
   display: flex;
 }
 
-.window[dir="rtl"] .wordmark { margin-top: 32px; }
-.window[dir="rtl"] .content-title { padding-right: var(--gutter); }
-
 .light {
   display: grid;
   place-items: center;
-  position: relative;
-  width: 44px;
-  height: 54px;
-  padding: 18px 0 0;
-}
-
-/* Extend the last hit target to the screen corner without pushing the
-   glyph or its hover surface outside the inset pane. */
-.light-close { width: 60px; padding-right: 16px; }
-.light::before {
-  content: "";
-  position: absolute;
-  top: 20px;
-  left: 2px;
-  width: 40px;
-  height: 32px;
-  border-radius: 9px;
+  width: 46px;
+  height: 36px;
+  border-radius: 0;
   transition: background var(--quick) var(--curve);
-  pointer-events: none;
 }
-.light:hover::before { background: var(--hover); }
-.light:focus-visible { outline: none; }
-.light:focus-visible::before { outline: 2px solid var(--signal); }
-.light-close:hover::before { background: #bd213c; }
-.light-close:hover { color: white; }
-.light-icon { position: relative; width: 16px; height: 16px; pointer-events: none; }
+.light:hover { background: var(--hover); }
+.light:focus-visible { outline: 2px solid var(--signal); outline-offset: -3px; }
+.light-close:hover { background: #c42b1c; color: white; }
+.light-icon { width: 12px; height: 12px; pointer-events: none; }
 
 .nav-item {
   display: flex;
@@ -268,7 +249,7 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   position: relative;
-  margin-block: 7px 10px;
+  margin-block: 0 9px;
   margin-inline-end: 8px;
   border-radius: 22px;
   background: var(--content);
@@ -309,7 +290,6 @@ input:focus-visible {
 
 .content-title {
   padding: 15px var(--gutter) 12px;
-  padding-right: max(162px, var(--gutter));
   font-size: 21px;
   letter-spacing: -.025em;
   line-height: 32px;
@@ -1371,7 +1351,7 @@ input:focus-visible {
 
   .content-title {
     padding-left: 18px;
-    padding-right: 162px;
+    padding-right: 18px;
   }
 
   .content-body {
@@ -3093,11 +3073,11 @@ input.tint-swatch::-webkit-color-swatch {
   .nav-item[aria-current="page"], .segment:has(input:checked),
   .toggle[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .toggle-knob { background: ButtonText; }
-  .push, .toggle, .light::before { border: 1px solid ButtonText; }
+  .push, .toggle, .light { border: 1px solid ButtonText; }
   .light:focus-visible::before { outline-color: Highlight; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slider-handle, .light::before, .push, .nav-item, .toggle, .toggle-knob { transition: none; }
+  .slider-handle, .light, .push, .nav-item, .toggle, .toggle-knob { transition: none; }
   .push:enabled:active { transform: none; }
 }

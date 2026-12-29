@@ -299,6 +299,7 @@
   "groupBehavior": "Comportement",
   "groupMinimize": "Réduction",
   "zoom": "Agrandir",
+  "restoreWindow": "Restaurer",
   "updatesNow": "Cette version",
   "shortcutsFolder": "Dossier de raccourcis",
   "shortcutsFolderHint": "Ouvrez le contenu d'un dossier depuis le Dock.",
