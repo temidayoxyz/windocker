@@ -120,8 +120,7 @@ input:focus-visible {
   content: "";
   width: 25px;
   height: 25px;
-  background: var(--signal);
-  clip-path: polygon(0 16%, 24% 16%, 38% 61%, 52% 16%, 73% 16%, 51% 85%, 28% 85%, 0 16%, 79% 16%, 100% 16%, 78% 85%, 57% 85%, 79% 16%);
+  background: url("./assets/tide.png") center / contain no-repeat;
 }
 
 .sidebar nav {
