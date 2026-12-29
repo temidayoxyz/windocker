@@ -16,7 +16,15 @@ use windocker_shell::icons::IconImage;
 /// Sprite cells. `.` is transparent.
 pub(super) fn color(cell: u8) -> Option<[u8; 3]> {
     Some(match cell {
-        b'k' | b'e' => [43, 20, 18],
+        b'k' | b'e' => [14, 31, 55],
+        // Tide companions: seafoam, reef, lagoon, twilight, apricot and pearl.
+        b'1' => [101, 242, 208],
+        b'2' => [21, 157, 157],
+        b'3' => [78, 159, 245],
+        b'4' => [108, 94, 203],
+        b'5' => [255, 172, 98],
+        b'6' => [221, 248, 255],
+        b'7' => [255, 117, 145],
         b'o' => [232, 116, 64],
         b'h' => [255, 214, 160],
         b'd' => [204, 84, 44],

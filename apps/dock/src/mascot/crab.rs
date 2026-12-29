@@ -1,4 +1,4 @@
-//! Claude's crab: drawn on its own grid, not as a `Pet`.
+//! Pip, a miniature diving bell with side thrusters.
 use super::art::{Face, paint};
 use windocker_shell::icons::IconImage;
 
@@ -6,31 +6,30 @@ pub(super) const WIDTH: usize = 22;
 
 /// The body, 22 cells wide, without a face.
 pub(super) const BODY: [&str; 12] = [
-    "....kkkkkkkkkkkkkk....",
-    "...khhooooooooooook...",
-    "...khoooooooooooook...",
-    "...kooooooooooooook...",
-    "...kooooooooooooook...",
-    "kkkkooooooooooooookkkk",
-    "kooooooooooooooooooook",
-    "kooooooooooooooooooook",
-    "kkkkooooooooooooookkkk",
-    "...kooooooooooooook...",
-    "...kooooooooooooook...",
-    "...kddddddddddddddk...",
+    ".........kkkk.........",
+    "........k1ww1k........",
+    "......kkk2222kkk......",
+    "....kk1166666611kk....",
+    "...k11666666666611k...",
+    ".kk2166666666666612kk.",
+    "k32k16666666666661k23k",
+    "k32k16666666666661k23k",
+    ".kk2166666666666612kk.",
+    "...k21666666666612k...",
+    "....k211111111112k....",
+    ".....kk22222222kk.....",
 ];
 
-/// The legs standing, and mid-step (the first and third lifted).
 pub(super) const LEGS: [[&str; 3]; 2] = [
     [
-        "...kddkkddkkddkkddk...",
-        "...kddkkddkkddkkddk...",
-        "...kkkkkkkkkkkkkkkk...",
+        "......kkkkkkkkkk......",
+        ".....k333k..k333k.....",
+        ".....kkkkk..kkkkk.....",
     ],
     [
-        "...kddkkddkkddkkddk...",
-        "...kkkkkddkkkkkkddk...",
-        ".......kkkk....kkkk...",
+        "....k333kkkkkkkk......",
+        "....kkkkk....k333k....",
+        ".............kkkkk....",
     ],
 ];
 
