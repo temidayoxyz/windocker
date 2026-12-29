@@ -1616,7 +1616,7 @@ impl Scene {
             shimmer_enabled,
             ..
         } = *input;
-        let radius = layout.height * 0.36;
+        let radius = (layout.height * 0.32).min(24.0 * scale);
 
         let root = c.CreateContainerVisual()?;
         root.SetRelativeSizeAdjustment(v2(1.0, 1.0))?;
@@ -1627,8 +1627,14 @@ impl Scene {
         mask.SetSource(&gfx.rounded_mask(radius)?)?;
         mask.SetInsets(radius.ceil() + 1.0)?;
         shadow.SetMask(&mask)?;
-        shadow.SetBlurRadius(22.0 * scale)?;
-        shadow.SetOffset(v3(0.0, 8.0 * scale))?;
+        shadow.SetBlurRadius(17.0 * scale)?;
+        // Cast the shadow into the desktop even on vertical monitors.
+        let lift = 4.0 * scale;
+        shadow.SetOffset(match frame.edge {
+            DockEdge::Bottom => v3(0.0, lift),
+            DockEdge::Left => v3(lift, 0.0),
+            DockEdge::Right => v3(-lift, 0.0),
+        })?;
         shadow.SetColor(theme.shadow)?;
         let shadow_host = c.CreateSpriteVisual()?;
         shadow_host.SetShadow(&shadow)?;
