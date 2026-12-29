@@ -104,7 +104,6 @@ export function mascotKeyframes(character: MascotCharacter, frames: number) {
 export function startMascotPreview(root: HTMLElement, actor: HTMLElement, sprite: HTMLElement, character: MascotCharacter, frames: number, workout: HTMLElement) {
   if (typeof actor.animate !== "function") return () => {};
   const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const sequence = mascotKeyframes(character, frames);
   let visible = false;
   let animations: Animation[] = [];
   const updatePlayback = () => {
@@ -117,13 +116,16 @@ export function startMascotPreview(root: HTMLElement, actor: HTMLElement, sprite
     animations.forEach((animation) => animation.cancel());
     animations = [];
     if (!preference.matches) {
+      const sequence = mascotKeyframes(character, frames);
       const timing = { duration: sequence.duration, delay: sequence.delay, iterations: Infinity, fill: "both" as const };
       animations = [actor.animate(sequence.motion, timing), sprite.animate(sequence.poses, timing), workout.animate(sequence.workout, timing)];
     }
     updatePlayback();
   };
   const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
-    visible = entries.some((entry) => entry.target === root && entry.isIntersecting && entry.intersectionRatio > 0);
+    for (const entry of entries) {
+      if (entry.target === root) visible = entry.isIntersecting && entry.intersectionRatio > 0;
+    }
     updatePlayback();
   }) : null;
   if (observer) observer.observe(root);

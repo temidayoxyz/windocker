@@ -40,7 +40,7 @@ function fixture(reduced = false) {
   const root = {}, actor = element(), sprite = element(), workout = element();
   return { ...module.exports, root, actor, sprite, workout, animations, listeners, mediaListeners,
     get disconnected() { return disconnected; },
-    intersect(visible) { intersection([{ target: root, isIntersecting: visible, intersectionRatio: visible ? 1 : 0 }]); },
+    intersect(...changes) { intersection(changes.map(visible => ({ target: root, isIntersecting: visible, intersectionRatio: visible ? 1 : 0 }))); },
     hide(hidden) { document.hidden = hidden; listeners.get("visibilitychange")(); },
     reduce(matches) { preference.matches = matches; mediaListeners.get("change")(); },
   };
@@ -86,7 +86,7 @@ test("preview animation pauses offscreen and in hidden Settings, and cleans up o
   assert.deepEqual(states(), ["paused", "paused", "paused"]);
   view.hide(false);
   assert.deepEqual(states(), ["running", "running", "running"]);
-  view.intersect(false);
+  view.intersect(true, false);
   assert.deepEqual(states(), ["paused", "paused", "paused"]);
   stop();
   assert.deepEqual(states(), ["cancelled", "cancelled", "cancelled"]);
