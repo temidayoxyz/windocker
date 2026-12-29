@@ -220,9 +220,9 @@ impl Theme {
                 rgba(2, 10, 26, 112)
             },
             indicator: if light {
-                rgba(0, 0, 0, 170)
+                rgba(6, 69, 110, 245)
             } else {
-                rgba(255, 255, 255, 215)
+                rgba(123, 249, 220, 245)
             },
         }
     }
@@ -1659,9 +1659,15 @@ impl Scene {
         let content = c.CreateContainerVisual()?;
         let children = content.Children()?;
         let indicator_size = indicator_size(scale);
-        let dot = c.CreateEllipseGeometry()?;
-        dot.SetCenter(v2(indicator_size / 2.0, indicator_size / 2.0))?;
-        dot.SetRadius(v2(indicator_size / 2.0, indicator_size / 2.0))?;
+        let dot = c.CreateRoundedRectangleGeometry()?;
+        let length = indicator_size * 2.4;
+        let marker = if frame.edge == DockEdge::Bottom {
+            v2(length, indicator_size)
+        } else {
+            v2(indicator_size, length)
+        };
+        dot.SetSize(marker)?;
+        dot.SetCornerRadius(v2(indicator_size / 2.0, indicator_size / 2.0))?;
         let dot_brush = c.CreateColorBrushWithColor(theme.indicator)?;
 
         // Below the icons: it frames the one under the dragged app.
@@ -1706,7 +1712,7 @@ impl Scene {
                 let shape = c.CreateSpriteShapeWithGeometry(&dot)?;
                 shape.SetFillBrush(&dot_brush)?;
                 let visual = c.CreateShapeVisual()?;
-                visual.SetSize(v2(indicator_size, indicator_size))?;
+                visual.SetSize(marker)?;
                 visual.Shapes()?.Append(&shape)?;
                 children.InsertAtTop(&visual)?;
                 Some(visual)
@@ -1969,9 +1975,9 @@ impl Scene {
             };
             // In dock coordinates up to here; from here on, in the window.
             let dot = place(Rect {
-                x: x + (width - self.indicator_size) / 2.0,
+                x: x + (width - self.indicator_size * 2.4) / 2.0,
                 y: self.indicator_y,
-                width: self.indicator_size,
+                width: self.indicator_size * 2.4,
                 height: self.indicator_size,
             });
             let Rect {
