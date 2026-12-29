@@ -2598,15 +2598,18 @@ fn native_menu_bar_hwnd_height_matches_visible_strip_when_idle() -> Result<()> {
 }
 
 #[test]
-fn dark_island_popup_theme_matches_island_obsidian_surface_in_glass_and_solid() {
+fn dark_island_popup_matches_the_tide_surface_with_and_without_blur() {
     let glass = Theme::for_island_dark(appearance::Glass::Blurred);
     assert!(!glass.light);
-    assert_eq!(glass.popup_fill(), rgba(7, 9, 13, 242));
-    assert_eq!(glass.popup_border(), rgba(255, 255, 255, 36));
+    assert_eq!(glass.popup_fill(), rgba(8, 24, 43, 217));
+    assert_eq!(glass.popup_border(), rgba(255, 255, 255, 39));
     assert!(glass.has_backdrop());
 
     let solid = Theme::for_island_dark(appearance::Glass::Solid);
     assert!(!solid.light);
-    assert_eq!(solid.popup_fill(), rgba(10, 12, 17, 255));
+    assert_eq!(solid.popup_fill(), rgba(8, 24, 43, 255));
+    let fallback = Theme::for_island_dark(appearance::Glass::Translucent);
+    assert_eq!(fallback.popup_fill(), rgba(8, 24, 43, 242));
+    assert!(!fallback.has_backdrop());
     assert!(!solid.has_backdrop());
 }

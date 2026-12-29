@@ -339,6 +339,9 @@ pub(super) fn island_shadow(
 }
 
 fn island_tint(look: &Look) -> Color {
+    if !look.light {
+        return Theme::for_island_dark(look.glass).popup_fill();
+    }
     let alpha = if look.glass.has_backdrop() {
         207
     } else if look.glass.is_translucent() {
@@ -346,11 +349,7 @@ fn island_tint(look: &Look) -> Color {
     } else {
         255
     };
-    if look.light {
-        rgba(227, 245, 253, alpha)
-    } else {
-        rgba(8, 24, 43, alpha)
-    }
+    rgba(227, 245, 253, alpha)
 }
 
 pub(super) fn island_surface(
