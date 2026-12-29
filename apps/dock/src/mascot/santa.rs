@@ -136,18 +136,16 @@ mod tests {
     #[test]
     fn the_signal_pennant_connects_to_its_light_and_stays_identical_in_every_pose() {
         let reference = SANTA.body(Face::Neutral, false);
-        let connected = (6..10).any(|y| {
-            (20..25).any(|x| {
+        // Search only the pennant region, excluding the body and feet.
+        let connected = (6..8).any(|y| {
+            (18..22).any(|x| {
                 matches!(reference[y][x], b'C' | b'D' | b'E')
                     && [(y + 1, x), (y, x + 1)]
                         .into_iter()
                         .any(|(y, x)| matches!(reference[y][x], b'j' | b's'))
             })
         });
-        assert!(
-            connected,
-            "the beacon lamp must connect to its pennant"
-        );
+        assert!(connected, "the beacon lamp must connect to its pennant");
         for face in Face::ALL {
             for step in [false, true] {
                 assert_eq!(&SANTA.grid(face, step)[..11], &reference[..11]);
