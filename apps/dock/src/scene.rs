@@ -129,7 +129,7 @@ impl Theme {
             sheen: rgba(255, 255, 255, self.sheen),
             rim_top: rgba(255, 255, 255, self.rim[0]),
             rim_bottom: if self.light {
-                rgba(0, 0, 0, 38)
+                rgba(5, 17, 35, 102)
             } else {
                 rgba(255, 255, 255, self.rim[2])
             },
@@ -238,15 +238,15 @@ impl Theme {
             }
         };
         let tint = match (look.material, look.light) {
-            (Material::Standard, true) => pick(rgba(255, 255, 255, 110), rgba(236, 236, 238, 255)),
-            (Material::Standard, false) => pick(rgba(24, 24, 26, 120), rgba(36, 36, 38, 255)),
-            (Material::Frosted, true) => pick(rgba(250, 251, 253, 136), rgba(238, 240, 244, 255)),
-            (Material::Frosted, false) => pick(rgba(28, 32, 40, 184), rgba(38, 42, 50, 255)),
+            (Material::Standard, true) => pick(rgba(222, 242, 253, 145), rgba(236, 236, 238, 255)),
+            (Material::Standard, false) => pick(rgba(11, 26, 45, 165), rgba(36, 36, 38, 255)),
+            (Material::Frosted, true) => pick(rgba(225, 244, 253, 166), rgba(238, 240, 244, 255)),
+            (Material::Frosted, false) => pick(rgba(13, 31, 52, 184), rgba(38, 42, 50, 255)),
             (Material::Clear, _) => pick(rgba(0, 0, 0, 38), rgba(30, 32, 38, 255)),
             (Material::LiquidGlass, true) => {
-                pick(rgba(246, 250, 255, 102), rgba(236, 240, 246, 255))
+                pick(rgba(224, 244, 253, 132), rgba(236, 240, 246, 255))
             }
-            (Material::LiquidGlass, false) => pick(rgba(20, 26, 36, 122), rgba(30, 36, 46, 255)),
+            (Material::LiquidGlass, false) => pick(rgba(12, 30, 49, 154), rgba(30, 36, 46, 255)),
         };
         Self {
             tint,
