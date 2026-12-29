@@ -11,7 +11,7 @@ use std::{
     path::Path,
     sync::atomic::{AtomicUsize, Ordering},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 struct Credentials(PathBuf);
@@ -35,6 +35,7 @@ impl Drop for Credentials {
 
 struct Server {
     endpoint: String,
+    done: std::sync::mpsc::Sender<()>,
     thread: Option<thread::JoinHandle<anyhow::Result<Vec<String>>>>,
 }
 impl Server {
@@ -42,15 +43,16 @@ impl Server {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         listener.set_nonblocking(true)?;
         let endpoint = format!("http://{}", listener.local_addr()?);
+        let (done, stop) = std::sync::mpsc::channel();
         let thread = thread::spawn(move || {
             let mut requests = Vec::new();
             for (status, value) in replies {
-                let deadline = Instant::now() + Duration::from_secs(2);
                 let mut stream = loop {
                     match listener.accept() {
                         Ok((stream, _)) => break stream,
                         Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                            if Instant::now() >= deadline {
+                            // Only stop once the synchronous client has finished.
+                            if stop.try_recv().is_ok() {
                                 return Ok(requests);
                             }
                             thread::sleep(Duration::from_millis(5));
@@ -71,11 +73,13 @@ impl Server {
         });
         Ok(Self {
             endpoint,
+            done,
             thread: Some(thread),
         })
     }
 
     fn requests(mut self) -> anyhow::Result<Vec<String>> {
+        let _ = self.done.send(());
         self.thread
             .take()
             .ok_or_else(|| anyhow::anyhow!("missing test server"))?
@@ -85,6 +89,7 @@ impl Server {
 }
 impl Drop for Server {
     fn drop(&mut self) {
+        let _ = self.done.send(());
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
