@@ -21,7 +21,7 @@ pub(super) const SANTA: Pet = Pet {
         ".....k166666",
         ".....k166666",
         ".....k166666",
-        "....kkkkkkkk",
+        "....k1666666",
         "....k6666666",
         "....k6666666",
         "....k7777777",
@@ -134,7 +134,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_folded_red_tip_touches_the_pompom_and_stays_identical_in_every_pose() {
+    fn the_signal_pennant_connects_to_its_light_and_stays_identical_in_every_pose() {
         let reference = SANTA.body(Face::Neutral, false);
         let connected = (6..10).any(|y| {
             (20..25).any(|x| {
@@ -146,7 +146,7 @@ mod tests {
         });
         assert!(
             connected,
-            "the pompom must hang from red fabric, not float beside it"
+            "the beacon lamp must connect to its pennant"
         );
         for face in Face::ALL {
             for step in [false, true] {
