@@ -112,6 +112,7 @@ input:focus-visible {
   content: "";
   width: 25px;
   height: 25px;
+  border-radius: 23%;
   background: url("./assets/tide.png") center / contain no-repeat;
 }
 

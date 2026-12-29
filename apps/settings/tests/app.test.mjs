@@ -1364,6 +1364,19 @@ test("all translations have complete keys, wallpaper names and intact placeholde
   }
 });
 
+test("localized source link stays accessible and captions follow Windows order", () => {
+  for (const language of Object.keys(texts)) {
+    const root = fixture("dock", { language }).render();
+    const controls = root.props.children.find(child => child?.props?.className === "traffic");
+    assert.deepEqual(Array.from(controls.props.children, child => child.props["aria-label"]),
+      [texts[language].minimize, texts[language].zoom, texts[language].close]);
+    const link = [...elements(root)].find(node => node.props.className === "project-link");
+    assert.ok(link.props["aria-label"]);
+    assert.equal(link.props["aria-label"], texts[language].githubTitle);
+    assert.equal(typeof link.props.onClick, "function");
+  }
+});
+
 test("language uses one dropdown and changing it preserves other preferences", async () => {
   for (const language of Object.keys(texts)) {
     const view = fixture("system", { language });
