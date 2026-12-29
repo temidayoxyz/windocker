@@ -107,6 +107,7 @@ export function App() {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [projectError, setProjectError] = useState(false);
   const [diagnosticsState, setDiagnosticsState] = useState<"" | "copied" | "error">("");
+  const [importing, setImporting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [importState, setImportState] = useState<"" | "done" | "empty" | "invalid" | "error">("");
@@ -320,6 +321,8 @@ export function App() {
   // Saves any change still waiting first, so it cannot overwrite what was
   // imported a moment later.
   const runImport = useCallback(() => {
+    if (importing || !importText.trim()) return;
+    setImporting(true);
     void flushSettings()
       .then((saved) => {
         if (!saved) throw new Error("Pending settings could not be saved");
@@ -335,8 +338,9 @@ export function App() {
         const code = String(error);
         setImportState(code === "empty" || code === "invalid" ? code : "error");
         if (code !== "empty" && code !== "invalid") logError("import settings")(error);
-      });
-  }, [flushSettings, importText]);
+      })
+      .finally(() => setImporting(false));
+  }, [flushSettings, importText, importing]);
 
   const showProject = useCallback(() => {
     openRepository().then(() => setProjectError(false)).catch(() => setProjectError(true));
@@ -569,7 +573,7 @@ export function App() {
             onNotes={() => showNotes(waiting)}
           />
         ) : null}
-        <div className="content-body" key={section}>
+        <div className="content-body" key={section} inert={importing} aria-busy={importing}>
           {section === "appearance" ? (
             <>
               <Card>
@@ -1516,7 +1520,7 @@ export function App() {
                       value={importText}
                       onChange={(event) => setImportText(event.target.value)}
                     />
-                    <button type="button" className="push push-primary" disabled={!importText.trim()} onClick={runImport}>
+                    <button type="button" className="push push-primary" disabled={importing || !importText.trim()} onClick={runImport}>
                       {t.importSettingsApply}
                     </button>
                   </div>
