@@ -1,10 +1,24 @@
 //! The companion's rounds, and its native windows offscreen.
 use super::*;
 
+fn rounds() -> impl Iterator<Item = (Character, bool)> {
+    [
+        Character::Crab,
+        Character::Cat,
+        Character::Fox,
+        Character::Capybara,
+        Character::Mochi,
+        Character::Girl,
+        Character::Santa,
+    ]
+    .into_iter()
+    .flat_map(|character| [(character, false), (character, true)])
+}
+
 #[test]
 fn every_dock_round_is_mostly_rest_and_returns_home() {
-    for trip in [false, true] {
-        let acts = dock_cycle(trip);
+    for (character, trip) in rounds() {
+        let acts = dock_cycle(character, trip);
         let walks: Vec<_> = acts
             .iter()
             .filter_map(|act| match act {
@@ -39,9 +53,9 @@ fn a_bar_visit_crosses_and_comes_back_then_travels() {
 
 #[test]
 fn each_dock_cycle_includes_one_complete_workout() {
-    for trip in [false, true] {
+    for (character, trip) in rounds() {
         assert_eq!(
-            dock_cycle(trip)
+            dock_cycle(character, trip)
                 .iter()
                 .filter(|act| **act == Act::Workout)
                 .count(),
@@ -52,8 +66,8 @@ fn each_dock_cycle_includes_one_complete_workout() {
 
 #[test]
 fn each_dock_cycle_puts_its_sunglasses_on_once_and_the_bar_never() {
-    for trip in [false, true] {
-        let acts = dock_cycle(trip);
+    for (character, trip) in rounds() {
+        let acts = dock_cycle(character, trip);
         assert_eq!(acts.iter().filter(|act| **act == Act::Groove).count(), 1);
         // Never straight after the workout: a rest in between.
         for pair in acts.windows(2) {
@@ -68,7 +82,10 @@ fn each_dock_cycle_puts_its_sunglasses_on_once_and_the_bar_never() {
 
 #[test]
 fn no_rest_leaves_it_still_more_than_five_seconds() {
-    for act in dock_cycle(true).into_iter().chain(bar_cycle()) {
+    for act in rounds()
+        .flat_map(|(character, trip)| dock_cycle(character, trip))
+        .chain(bar_cycle())
+    {
         if let Act::Rest(time) = act {
             assert!(time <= Duration::from_secs(5), "{time:?}");
         }

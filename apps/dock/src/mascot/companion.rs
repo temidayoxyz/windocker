@@ -773,7 +773,9 @@ impl Companion {
         if distance < 1.0 {
             return Ok(Duration::from_millis(300));
         }
-        let time = Duration::from_secs_f32((distance / (stride(self.character) * self.scale)).clamp(1.2, 8.0));
+        let time = Duration::from_secs_f32(
+            (distance / (stride(self.character) * self.scale)).clamp(1.2, 8.0),
+        );
         let c = &gfx.compositor;
         let linear = c.CreateLinearEasingFunction()?;
         let animation = c.CreateVector3KeyFrameAnimation()?;
@@ -842,8 +844,13 @@ mod routine_tests {
     #[test]
     fn personalities_preserve_round_trips_and_bound_sleep() {
         for character in [
-            Character::Crab, Character::Cat, Character::Fox, Character::Capybara,
-            Character::Mochi, Character::Girl, Character::Santa,
+            Character::Crab,
+            Character::Cat,
+            Character::Fox,
+            Character::Capybara,
+            Character::Mochi,
+            Character::Girl,
+            Character::Santa,
         ] {
             let local = dock_cycle(character, false);
             let trip = dock_cycle(character, true);
