@@ -1,0 +1,14 @@
+.wd-wallpaper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--wd-night);
+}
+
+.wd-wallpaper svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}

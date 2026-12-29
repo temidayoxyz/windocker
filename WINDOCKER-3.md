@@ -13,7 +13,7 @@ Recovery point: 745eaf8. Work on codex/windocker-3. Release requires a validated
 | Search and tray | search_worker, windocker-search, tray/native, windocker-shell | Preserve hotkeys, indexing, Explorer interactions and IPC. Check focus and shutdown. |
 | Companions | mascot/script, art, workout, groove, placement and app/companion | Keep saved character keys, motion state machine, placement and click-through. Export Settings previews from native render poses. |
 | Preferences and updates | apps/settings/src/App.tsx, controls, settings Tauri commands, windocker-config | Keep patch queue, localized controls, display overrides and updater identity. Initial failure currently leaves a blank window. Test rejection and retry. |
-| Distribution | scripts/build-installer.ps1, packaging, .github/workflows, windocker Astro site | Build Settings before embedding. Keep release links and signing checks. Capture real native windows before updating promotions. |
+| Distribution | scripts/build-installer.ps1, packaging, .github/workflows, windocker Next.js site | Build Settings before embedding. Keep release links and signing checks. Capture real native windows before updating promotions. |
 
 ## Baseline
 

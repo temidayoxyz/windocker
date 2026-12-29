@@ -7,8 +7,7 @@ let cachedBuildCount: Promise<number | null> | null = null;
 
 /**
  * Fetches the total `.exe` installer download count across GitHub Releases once
- * per build. Used to seed static HTML (zero CLS + SEO/GEO visibility) before
- * the client cache refreshes from `/api/downloads`.
+ * per build worker. Static pages refresh when the site is rebuilt.
  *
  * Returns `null` offline or when rate-limited so builds never fail.
  */
@@ -42,7 +41,7 @@ async function fetchTotalInstallerDownloads(): Promise<number | null> {
       if (!Array.isArray(releases)) return null;
 
       for (const release of releases) {
-        if (!release || typeof release !== "object" || !Array.isArray(release.assets)) {
+        if (!release || typeof release !== "object" || release.draft || !Array.isArray(release.assets)) {
           continue;
         }
         for (const asset of release.assets) {

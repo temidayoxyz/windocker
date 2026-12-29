@@ -1,4 +1,4 @@
-import type { ImageMetadata } from "astro";
+import type { StaticImageData as ImageMetadata } from "next/image";
 import downloads from "@/assets/icons/downloads.webp";
 import fileExplorer from "@/assets/icons/file-explorer.webp";
 import microsoftPhotos from "@/assets/icons/microsoft-photos.webp";
@@ -9,7 +9,6 @@ import settings from "@/assets/icons/settings.webp";
 import windowsMediaPlayer from "@/assets/icons/windows-media-player.webp";
 import windowsTerminal from "@/assets/icons/windows-terminal.webp";
 import { site } from "@/data/site";
-export { settingsText, settingsLanguages, type SettingsKey } from "@/data/settings-languages";
 
 /* ---------------------------------------------------------------- Anatomy */
 
@@ -89,62 +88,8 @@ export const anatomy: AnatomyGroup[] = [
 export const customizeIntro = {
   eyebrow: "Settings",
   title: "Make it yours.",
-  lead: "Adjust your Dock’s size, spacing and animation speed. Available in 8 languages; try them in the preview.",
+  lead: "Try a different finish, move the dock to a screen edge, or adjust icon size and magnification.",
 } as const;
-
-/** The preview dock in the Customize scene. */
-export const previewDockItems: {
-  icon: ImageMetadata;
-  fixed?: "pinExplorer" | "showDownloads" | "showTrash";
-}[] = [
-  { icon: fileExplorer, fixed: "pinExplorer" },
-  { icon: microsoftStore },
-  { icon: windowsTerminal },
-  { icon: microsoftPhotos },
-  { icon: settings },
-  { icon: downloads, fixed: "showDownloads" },
-  { icon: recycleBin, fixed: "showTrash" },
-];
-
-/** Shared decorative docks keep their existing icon list. */
-export const previewIcons: ImageMetadata[] = previewDockItems.map(({ icon }) => icon);
-
-/** The reversible scene stays readable in small mockups, especially on phones. */
-export const reversibleIcons: ImageMetadata[] = [
-  previewDockItems[0].icon,
-  previewDockItems[2].icon,
-  previewDockItems[4].icon,
-  previewDockItems[5].icon,
-  previewDockItems[6].icon,
-];
-
-/** Same defaults as the app (`crates/windocker-config`). */
-export const settingsDefaults = {
-  iconSize: 48,
-  iconSizeMin: 32,
-  iconSizeMax: 96,
-  magnification: true,
-  magnifiedSize: 77,
-  magnifiedSizeMax: 160,
-  autoHide: false,
-  dockDensity: "normal",
-  dockAutoHideSpeed: "fast",
-  showStart: true,
-  showDownloads: true,
-  showTrash: true,
-  pinExplorer: true,
-  menuBar: true,
-  menuBarAutoHide: false,
-  aiUsage: true,
-  accessoryBattery: false,
-  genie: true,
-  showMinimized: false,
-  autostart: true,
-  mascot: true,
-  autoUpdate: true,
-} as const;
-
-/* ----------------------------------------------------------------- Safety */
 
 export const safetyIntro = {
   eyebrow: "Reversible",
@@ -190,12 +135,12 @@ export const download = {
   cta: "Download for Windows",
   releases: "All versions on GitHub",
   steps: [
-    { title: "Open the installer", body: "Per user. No admin rights, no wizard." },
+    { title: "Open the installer", body: "Install for your Windows user account." },
     {
       title: "If SmartScreen asks",
       body: "Verify the installer against the GitHub release before proceeding.",
     },
-    { title: "That's it", body: "The dock appears and starts with Windows from now on." },
+    { title: "That's it", body: "Open Windocker from Start. You can change startup behavior in Settings." },
   ],
   source: {
     summary: "Build it from source",

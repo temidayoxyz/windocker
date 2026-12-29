@@ -57,3 +57,5 @@ Allow: /
 
 # The Sitemap directive needs the deployed site's absolute URL, which is not
 # configured in this repository. Submit /sitemap-index.xml once the domain exists.
+
+Sitemap: https://temidayoxyz.github.io/windocker/sitemap.xml

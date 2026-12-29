@@ -360,7 +360,7 @@ windock/                               # repository root (product name: Windocke
 │                                      # Test-TaskbarRestore.ps1, Get-Dictionary.ps1, signing & winget checks
 ├─ packaging/winget/                   # winget manifests and templates
 ├─ assets/                             # brand (ico/png), usage provider logos, screenshots
-├─ windocker/                             # website (Astro): pages, components, data, Vercel api/downloads.ts
+├─ windocker/                             # website (Next.js): static GitHub Pages export
 ├─ ejemplos/                           # reference CSS docks + battery monitor (git-ignored)
 └─ output/ · target/                   # local build outputs (not versioned)
 ```

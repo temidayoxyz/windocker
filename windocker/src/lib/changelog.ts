@@ -14,7 +14,7 @@ const escapeHtml = (text: string) =>
 
 /** Release notes only use inline code and links, so those are the markup rendered. */
 const renderInline = (text: string) =>
-  escapeHtml(text)
+  escapeHtml(text).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" rel="noopener noreferrer">$1</a>');
 
@@ -38,7 +38,7 @@ export async function getReleases(): Promise<Release[]> {
     const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
     if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
     const api = site.repository.replace("https://github.com/", "https://api.github.com/repos/");
-    const response = await fetch(`${api}/releases?per_page=100`, { headers });
+    const response = await fetch(`${api}/releases?per_page=100`, { headers, signal: AbortSignal.timeout(8000) });
     if (!response.ok) return [];
     const releases = (await response.json()) as {
       tag_name: string;

@@ -6,7 +6,7 @@ A glass dock, menu bar and searchable launcher for Windows. Keep daily apps near
 
 [Download for Windows x64](https://github.com/temidayoxyz/windocker/releases/latest/download/Windocker-Setup.exe) · [Release history](https://github.com/temidayoxyz/windocker/releases) · [Report an issue](https://github.com/temidayoxyz/windocker/issues)
 
-![Detail of the Windocker dock showing running applications](windocker/src/assets/tide/dock.png)
+[Explore the interactive dock, notch and pets](https://temidayoxyz.github.io/windocker/)
 
 ## Get started
 
@@ -29,12 +29,11 @@ A glass dock, menu bar and searchable launcher for Windows. Keep daily apps near
 | Search | In Spotlight or Both mode use **Win+S**. Launchpad-only mode retains the Windows Search shortcut. Try a calculation, an app or an indexed filename. |
 | System | Manage startup, language and whether Windocker checks for or installs updates. |
 
-![Compact media island](windocker/src/assets/tide/bar.png)
+![Windocker Island settings](windocker/src/assets/tide/island-settings.png)
 
 <details>
 <summary>See Island controls and optional hover expansion</summary>
 
-![Island preferences](windocker/src/assets/tide/island-settings.png)
 
 </details>
 
@@ -64,7 +63,7 @@ Run `cargo run -p windocker` for the native dock or `pnpm --dir apps/settings ta
 pwsh -NoProfile -File scripts/build-installer.ps1
 ```
 
-The installer is under Cargo’s target directory in `release/bundle/nsis`. A local build without an updater signing key is for testing. For the Astro website, run `pnpm --dir windocker install --frozen-lockfile`, then `pnpm --dir windocker check` and `pnpm --dir windocker build`.
+The installer is under Cargo’s target directory in `release/bundle/nsis`. A local build without an updater signing key is for testing. For the static Next.js website, run `pnpm --dir windocker install --frozen-lockfile`, then `pnpm --dir windocker check` and `pnpm --dir windocker build`.
 
 ## Contribute
 

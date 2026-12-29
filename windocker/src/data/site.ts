@@ -3,10 +3,7 @@ export const site = {
   tagline: "A glass dock for your Windows desktop.",
   description:
     "A native glass dock for Windows 10 and 11. Organize apps, search files and control music from the menu bar. Choose a desktop companion or keep it quiet.",
-  // The deployment domain is not configured in this repository: set the
-  // WINDOCKER_SITE_URL environment variable when building the site. Astro
-  // falls back to its local dev URL so canonical links never invent a domain.
-  url: import.meta.env.SITE ?? "http://localhost:4321",
+  url: "https://temidayoxyz.github.io/windocker/",
   ogImage: "/og-image.png",
   ogImageWidth: 1200,
   ogImageHeight: 630,
@@ -19,7 +16,7 @@ export const site = {
   download: "https://github.com/temidayoxyz/windocker/releases/latest/download/Windocker-Setup.exe",
   issues: "https://github.com/temidayoxyz/windocker/issues",
   // App/previews version; public download links resolve GitHub's published release.
-  version: import.meta.env.PUBLIC_APP_VERSION,
+  version: process.env.NEXT_PUBLIC_VERSION!,
   license: "MIT",
   keywords: [
     "macOS dock for Windows",

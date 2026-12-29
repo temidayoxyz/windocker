@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const PORT = 9333;
-const [, , url = "http://localhost:4321/", out = ".shots/shot.png", w = "1440", h = "1000", target = "0"] =
+const [, , url = "http://localhost:3000/windocker/", out = ".shots/shot.png", w = "1440", h = "1000", target = "0"] =
   process.argv;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

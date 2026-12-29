@@ -1,7 +1,7 @@
 """Builds Windocker's Windows hybrid .ico and web favicons from assets/brand/windocker-1024.png.
 
 Writes assets/brand/windocker.ico, copies it to apps/settings/src-tauri/icons/icon.ico,
-and updates Astro's public/brand raster icons. Run scripts/icon_preview.py afterwards
+and updates the website's public/brand raster icons. Run scripts/icon_preview.py afterwards
 to refresh assets/brand/windocker-preview.png.
 
 Usage: python scripts/make_icon.py
@@ -19,8 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / "assets" / "brand"
 MASTER = BRAND / "windocker-1024.png"
 SETTINGS_ICON = ROOT / "apps" / "settings" / "src-tauri" / "icons" / "icon.ico"
-ASTRO_PUBLIC = ROOT / "windocker" / "public"
-ASTRO_BRAND = ROOT / "windocker" / "src" / "assets" / "brand"
+SITE_PUBLIC = ROOT / "windocker" / "public"
+SITE_BRAND = ROOT / "windocker" / "src" / "assets" / "brand"
 
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 FAVICON_ICO_SIZES = (16, 32, 48)
@@ -134,14 +134,14 @@ def main() -> None:
     write_ico(BRAND / "windocker.ico", frames)
     shutil.copyfile(BRAND / "windocker.ico", SETTINGS_ICON)
 
-    shrink(master, 16).save(ASTRO_PUBLIC / "favicon-16x16.png", optimize=True)
-    shrink(master, 32).save(ASTRO_PUBLIC / "favicon-32x32.png", optimize=True)
-    shrink(master, 180).save(ASTRO_PUBLIC / "apple-touch-icon.png", optimize=True)
-    shrink(master, 192).save(ASTRO_PUBLIC / "android-chrome-192x192.png", optimize=True)
-    shrink(master, 512).save(ASTRO_PUBLIC / "android-chrome-512x512.png", optimize=True)
-    write_ico(ASTRO_PUBLIC / "favicon.ico", [shrink(master, s) for s in FAVICON_ICO_SIZES])
-    shrink(master, 512).save(ASTRO_BRAND / "windocker-app.png", optimize=True)
-    shrink(master, 100).save(ASTRO_BRAND / "windocker-icon.png", optimize=True)
+    shrink(master, 16).save(SITE_PUBLIC / "favicon-16x16.png", optimize=True)
+    shrink(master, 32).save(SITE_PUBLIC / "favicon-32x32.png", optimize=True)
+    shrink(master, 180).save(SITE_PUBLIC / "apple-touch-icon.png", optimize=True)
+    shrink(master, 192).save(SITE_PUBLIC / "android-chrome-192x192.png", optimize=True)
+    shrink(master, 512).save(SITE_PUBLIC / "android-chrome-512x512.png", optimize=True)
+    write_ico(SITE_PUBLIC / "favicon.ico", [shrink(master, s) for s in FAVICON_ICO_SIZES])
+    shrink(master, 512).save(SITE_BRAND / "windocker-app.png", optimize=True)
+    shrink(master, 100).save(SITE_BRAND / "windocker-icon.png", optimize=True)
     print(f"wrote windocker.ico ({len(frames)} frames), Settings icon, and Astro icons from {MASTER.name}")
 
 

@@ -1,6 +1,6 @@
 import { site } from "@/data/site";
 
-export const signingCredit = "Free code signing provided by SignPath.io, certificate by SignPath Foundation.";
+export const signingCredit = "Version 3.0.0 has a signed updater and GitHub attestation. The Windows installer has no publisher certificate.";
 
 // SignPath roles are granted to project maintainers; the account below owns
 // the Windocker repository. Adjust if the SignPath project names others.

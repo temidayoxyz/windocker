@@ -9,7 +9,7 @@ export const smartScreenFaq: FaqItem = {
   question: "Why does Windows SmartScreen show a warning on the installer?",
   answer:
     "A newly published installer can be unfamiliar to Windows. Check its GitHub release and build provenance before you run it. If you cannot verify the file, stop and use the source build instructions.",
-  link: { label: "Read the code signing policy", href: "/code-signing-policy" },
+  link: { label: "Read the code signing policy", href: "/windocker/code-signing-policy" },
 };
 
 export const homeFaqs: FaqItem[] = [
@@ -17,13 +17,13 @@ export const homeFaqs: FaqItem[] = [
     question: "What is Windocker?",
     answer:
       "Windocker is a free, MIT open-source macOS dock for Windows 11 and Windows 10 written in native Rust and Win32. It replaces the Windows taskbar with a translucent glass dock featuring hover magnification, Genie minimize animations, an optional top menu bar, Dynamic Island media controls, Spotlight-style search (Win+S, replacing Windows Search while Spotlight is active), and AI quota indicators.",
-    link: { label: "Explore all features", href: "/features" },
+    link: { label: "Explore all features", href: "/windocker/features" },
   },
   {
     question: "How does Windocker compare to MyDockFinder, Winstep Nexus, and RocketDock?",
     answer:
       "Windocker is MIT licensed. You can use the dock, search and menu bar for free and inspect their source on GitHub.",
-    link: { label: "Read the full comparison", href: "/compare" },
+    link: { label: "Read the full comparison", href: "/windocker/compare" },
   },
   {
     question: "Does Windocker slow down Windows or affect gaming FPS?",
@@ -44,20 +44,20 @@ export const homeFaqs: FaqItem[] = [
     question: "How do I make Windows 11 look like a Mac?",
     answer:
       "Install Windocker for the parts you use all day: a Mac-style Dock in place of the Windows taskbar, the top menu bar, Spotlight-style search, Launchpad, the Genie effect and Mac-style icons. Then set Windows to dark or light mode with transparency. It takes about ten minutes, costs nothing and changes no system files.",
-    link: { label: "Follow the step-by-step guide", href: "/make-windows-11-look-like-mac" },
+    link: { label: "Follow the step-by-step guide", href: "/windocker/make-windows-11-look-like-mac" },
   },
   {
     question: "What macOS features are included besides the Dock?",
     answer:
       "Beyond the glass Dock and Genie minimize effect, Windocker includes an optional macOS-style top menu bar, a Dynamic Island with music playback controls and a real-time audio visualizer, Spotlight-style search via Win+S (replacing Windows Search while Spotlight is active), pinned folder stacks, Liquid Glass themes, weather and clock widgets, and AI usage tracking for Claude Code, Codex, Gemini CLI, OpenCode Go, and Antigravity.",
-    link: { label: "See the complete feature list", href: "/features" },
+    link: { label: "See the complete feature list", href: "/windocker/features" },
   },
   smartScreenFaq,
   {
     question: "Does Windocker collect telemetry or send personal data?",
     answer:
       "No. Windocker has no user accounts, analytics, or telemetry servers. Optional network features such as GitHub update checks, Open-Meteo weather forecasts, wallpaper downloads, and direct AI provider quota checks go straight from your PC to each service and can be turned off in Settings.",
-    link: { label: "Read the privacy policy", href: "/privacy" },
+    link: { label: "Read the privacy policy", href: "/windocker/privacy" },
   },
 ];
 

@@ -1,8 +1,6 @@
 # build output
 dist/
 
-# generated types
-.astro/
 
 # dependencies
 node_modules/
@@ -24,3 +22,7 @@ pnpm-debug.log*
 .idea/
 
 plan.md
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
