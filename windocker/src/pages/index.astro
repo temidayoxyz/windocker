@@ -22,7 +22,7 @@ const schema = [
     "@type": "WebPage",
     "@id": `${homeUrl}#webpage`,
     url: homeUrl,
-    name: "Windocker — Free macOS Dock for Windows 11 & 10 (Open Source)",
+    name: "Windocker 3 — A glass dock for Windows 10 and 11",
     description: site.description,
     isPartOf: { "@id": `${homeUrl}#website` },
     about: { "@id": `${homeUrl}#app` },
@@ -35,12 +35,11 @@ const schema = [
   {
     "@type": "HowTo",
     "@id": `${homeUrl}#install`,
-    name: "How to install a macOS dock on Windows 11 or Windows 10 with Windocker",
+    name: "How to install Windocker on Windows 10 or 11",
     description:
-      "Install Windocker in three quick steps without administrator rights to get a native macOS-style dock on Windows 11 and 10.",
-    totalTime: "PT1M",
+      "Install the dock for your Windows account.",
     supply: [{ "@type": "HowToSupply", name: "64-bit Windows 10 (1903+) or Windows 11 PC" }],
-    tool: [{ "@type": "HowToTool", name: "Windocker-Setup.exe (~2.4 MB)" }],
+    tool: [{ "@type": "HowToTool", name: "Windocker-Setup.exe" }],
     step: download.steps.map((step, index) => ({
       "@type": "HowToStep",
       position: index + 1,
@@ -55,7 +54,7 @@ const schema = [
 
 <BaseLayout
   landing
-  title="Windocker — Free macOS Dock for Windows 11 & 10 (Open Source)"
+  title="Windocker 3 — A glass dock for Windows 10 and 11"
   description={site.description}
   {schema}
 >

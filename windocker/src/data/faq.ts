@@ -22,13 +22,13 @@ export const homeFaqs: FaqItem[] = [
   {
     question: "How does Windocker compare to MyDockFinder, Winstep Nexus, and RocketDock?",
     answer:
-      "Unlike MyDockFinder (paid closed-source on Steam), Winstep Nexus (freemium closed-source), or RocketDock (discontinued since 2008), Windocker is 100% free, MIT open source, and actively built in Rust for modern Windows 11 and 10. It uses roughly 3.1 MB of memory and 0% CPU at idle, requires no admin rights, and includes a top menu bar and Spotlight-style search built in.",
+      "Windocker is MIT licensed. You can use the dock, search and menu bar for free and inspect their source on GitHub.",
     link: { label: "Read the full comparison", href: "/compare" },
   },
   {
     question: "Does Windocker slow down Windows or affect gaming FPS?",
     answer:
-      "No. Windocker is a native Win32 and DirectComposition executable rather than an Electron app, using about 3.1 MB of RAM and 0% CPU while idle with no background polling timers. When you open a fullscreen game or video, Windocker automatically hides itself so it never interferes with frame rate or input.",
+      "The dock runs as a native Windows process. Memory and CPU usage depend on the displays, apps, animations and optional services in use. Fullscreen detection can hide the dock during games and videos.",
   },
   {
     question: "Is Windocker safe and reversible? What happens to my Windows taskbar?",

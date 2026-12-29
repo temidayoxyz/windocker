@@ -1,8 +1,8 @@
 export const site = {
   name: "Windocker",
-  tagline: "The macOS Dock, made for Windows.",
+  tagline: "A glass dock for your Windows desktop.",
   description:
-    "Free, open-source macOS dock and Mac-style taskbar for Windows 11 and 10. Genie effect, menu bar, Spotlight and Launchpad, at 3.1 MB RAM and 0% CPU idle.",
+    "A native glass dock for Windows 10 and 11. Organize apps, search files and control music from the menu bar. Choose a desktop companion or keep it quiet.",
   // The deployment domain is not configured in this repository: set the
   // WINDOCKER_SITE_URL environment variable when building the site. Astro
   // falls back to its local dev URL so canonical links never invent a domain.
