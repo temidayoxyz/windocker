@@ -1,0 +1,41 @@
+---
+const crew = [
+  ["crab", "Pip", "Dives into a double hop"],
+  ["cat", "Sprig", "Stops to smile"],
+  ["fox", "Kite", "Bounces three times"],
+  ["capybara", "Reef", "Takes long naps"],
+  ["mochi", "Comet", "Moves fastest"],
+  ["girl", "Echo", "Blinks between walks"],
+  ["santa", "Beacon", "Dozes by the dock"],
+];
+const strips = import.meta.glob("../../../../apps/settings/src/assets/mascots/*.png", {
+  eager: true, query: "?url", import: "default",
+}) as Record<string, string>;
+---
+<section class="crew" id="companions" aria-labelledby="crew-title">
+  <div class="wd-wrap">
+    <h2 class="wd-display" id="crew-title">Meet the dock crew.</h2>
+    <p>Pick a companion in Settings. Keep it around for walks and workouts, or let it visit for a battery alert or a break.</p>
+    <ul>
+      {crew.map(([key, name, habit]) => (
+        <li>
+          <span aria-hidden="true">
+            <img loading="lazy" alt="" src={strips["../../../../apps/settings/src/assets/mascots/" + key + ".png"]} />
+          </span>
+          <b>{name}</b><small>{habit}</small>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+<style>
+  .crew { padding-block: var(--wd-section-y); background: var(--wd-night); color: var(--wd-night-ink); }
+  h2 { font-size: clamp(38px, 5vw, 72px); }
+  p { max-width: 54ch; color: var(--wd-night-body); margin-block: 16px 42px; }
+  ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 12px; list-style: none; padding: 0; }
+  li { display: grid; align-content: start; gap: 8px; padding: 20px 8px; border-radius: 20px; text-align: center; border: 1px solid var(--wd-night-line); background: var(--wd-glass-dark); }
+  span { display: flex; align-items: end; width: 78px; height: 88px; overflow: hidden; margin: auto; }
+  span img { flex: none; width: 700%; max-width: none; height: auto; image-rendering: pixelated; }
+  li:hover img { transform: translateX(calc(-200% / 7)); }
+  small { color: var(--wd-night-body); line-height: 1.35; }
+</style>
