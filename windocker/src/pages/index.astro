@@ -1,18 +1,19 @@
 ---
-import SiteFooter from "@/components/layout/SiteFooter.astro";
-import SiteHeader from "@/components/layout/SiteHeader.astro";
-import Hero from "@/components/sections/Hero.astro";
-import AiUsage from "@/components/showcase/AiUsage.astro";
-import Customize from "@/components/showcase/Customize.astro";
-import DockAnatomy from "@/components/showcase/DockAnatomy.astro";
-import Download from "@/components/showcase/Download.astro";
-import Faq from "@/components/showcase/Faq.astro";
-import Mascot from "@/components/showcase/Mascot.astro";
-import Reversible from "@/components/showcase/Reversible.astro";
+import Anatomy from "@/components/landing/Anatomy.astro";
+import Beyond from "@/components/landing/Beyond.astro";
+import Download from "@/components/landing/Download.astro";
+import Faq from "@/components/landing/Faq.astro";
+import Genie from "@/components/landing/Genie.astro";
+import Hero from "@/components/landing/Hero.astro";
+import LandingFooter from "@/components/landing/LandingFooter.astro";
+import LandingHeader from "@/components/landing/LandingHeader.astro";
+import Safety from "@/components/landing/Safety.astro";
+import Studio from "@/components/landing/Studio.astro";
 import { buildFaqSchema, homeFaqs } from "@/data/faq";
 import { download } from "@/data/showcase";
 import { site } from "@/data/site";
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import "@/styles/landing.css";
 
 const homeUrl = new URL("/", site.url).href;
 
@@ -53,22 +54,49 @@ const schema = [
 ---
 
 <BaseLayout
+  landing
   title="Windocker — Free macOS Dock for Windows 11 & 10 (Open Source)"
   description={site.description}
   {schema}
 >
-  <SiteHeader />
+  <div class="wd-landing" id="top">
+    <LandingHeader />
 
-  <main id="main">
-    <Hero />
-    <DockAnatomy />
-    <AiUsage />
-    <Mascot />
-    <Customize />
-    <Reversible />
-    <Faq />
-    <Download />
-  </main>
+    <main id="main">
+      <Hero />
+      <Anatomy />
+      <Genie />
+      <Beyond />
+      <Studio />
+      <Safety />
+      <Faq />
+      <Download />
+    </main>
 
-  <SiteFooter />
+    <LandingFooter />
+  </div>
 </BaseLayout>
+
+<script>
+  import { initClock } from "@/scripts/clock";
+  import { initDownloadCounts } from "@/scripts/downloads";
+  import { initAnatomy } from "@/scripts/landing/anatomy";
+  import { initCustomize } from "@/scripts/landing/customize";
+  import { initDockFx } from "@/scripts/landing/dock-fx";
+  import { initGenie } from "@/scripts/landing/genie";
+  import { initLandingHeader } from "@/scripts/landing/header";
+  import { initLandingReveal } from "@/scripts/landing/reveal";
+  import { initSafety } from "@/scripts/landing/safety";
+  import { initTabs } from "@/scripts/landing/tabs";
+
+  initClock();
+  initDownloadCounts();
+  initLandingReveal();
+  initLandingHeader();
+  initDockFx();
+  initAnatomy();
+  initGenie();
+  initTabs();
+  initCustomize();
+  initSafety();
+</script>

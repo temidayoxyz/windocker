@@ -1,0 +1,306 @@
+---
+import DownloadCount from "@/components/ui/DownloadCount.astro";
+import { site } from "@/data/site";
+import Brand from "./Brand.astro";
+import Icon from "./Icon.astro";
+
+const links = [
+  { label: "The dock", href: "#dock" },
+  { label: "Genie", href: "#genie" },
+  { label: "Beyond", href: "#beyond" },
+  { label: "Customize", href: "#customize" },
+  { label: "Safety", href: "#safety" },
+  { label: "FAQ", href: "#faq" },
+];
+---
+
+<header class="wd-head" data-wd-head>
+  <div class="wd-wrap wd-wrap--wide wd-head__inner">
+    <Brand class="wd-head__brand" />
+
+    <nav class="wd-head__nav" aria-label="On this page">
+      {links.map((link) => <a href={link.href}>{link.label}</a>)}
+    </nav>
+
+    <div class="wd-head__actions">
+      <a
+        class="wd-head__gh"
+        href={site.repository}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Windocker on GitHub (opens in a new tab)"
+      >
+        <Icon name="github" size={17} />
+      </a>
+      <a class="wd-btn wd-btn--primary wd-btn--sm wd-head__cta" href="#download">
+        Download
+        <Icon name="arrow-down" size={14} />
+      </a>
+      <button
+        type="button"
+        class="wd-head__burger"
+        aria-expanded="false"
+        aria-controls="wd-mnav"
+        aria-label="Open menu"
+        data-wd-burger
+      >
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="wd-mnav" id="wd-mnav" data-wd-mnav hidden>
+    <nav class="wd-mnav__links" aria-label="On this page">
+      {
+        links.map((link, index) => (
+          <a href={link.href}>
+            <span>{link.label}</span>
+            <small class="wd-mono">{String(index + 1).padStart(2, "0")}</small>
+          </a>
+        ))
+      }
+    </nav>
+    <a class="wd-btn wd-btn--primary wd-mnav__cta" href="#download">
+      Download for Windows
+      <DownloadCount class="wd-btn__count" />
+      <Icon name="arrow-down" size={15} />
+    </a>
+  </div>
+</header>
+
+<style>
+  .wd-head {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: rgb(242 244 241 / 0.7);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(170%);
+    border-bottom: 1px solid transparent;
+    transition:
+      background-color 0.4s var(--wd-ease-soft),
+      border-color 0.4s var(--wd-ease-soft),
+      box-shadow 0.4s var(--wd-ease-soft);
+  }
+
+  .wd-head.is-stuck {
+    background: rgb(245 247 245 / 0.86);
+    border-bottom-color: var(--wd-line-soft);
+    box-shadow: 0 18px 40px -30px rgb(8 30 34 / 0.45);
+  }
+
+  .wd-head__inner {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 20px;
+    height: 72px;
+  }
+
+  .wd-head__brand {
+    justify-self: start;
+    color: var(--wd-ink);
+  }
+
+  .wd-head__nav {
+    justify-self: center;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .wd-head__nav a {
+    position: relative;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    color: var(--wd-ink-soft);
+    transition: color 0.25s var(--wd-ease);
+  }
+
+  .wd-head__nav a::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 1px;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: var(--wd-cobalt);
+    opacity: 0;
+    transform: scale(0.3);
+    transition:
+      opacity 0.25s var(--wd-ease),
+      transform 0.35s var(--wd-spring);
+  }
+
+  .wd-head__nav a:hover {
+    color: var(--wd-ink);
+  }
+
+  .wd-head__nav a:hover::after,
+  .wd-head__nav a:focus-visible::after {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .wd-head__actions {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .wd-head__gh {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: var(--wd-ink-soft);
+    transition:
+      background-color 0.25s var(--wd-ease),
+      color 0.25s var(--wd-ease);
+  }
+
+  .wd-head__gh:hover {
+    background: rgb(10 26 28 / 0.06);
+    color: var(--wd-ink);
+  }
+
+  .wd-head__cta {
+    height: 40px;
+    padding: 0 15px 0 16px;
+    gap: 8px;
+    font-size: 14px;
+    border-radius: 12px;
+  }
+
+  .wd-head__burger {
+    display: none;
+    place-items: center;
+    align-content: center;
+    gap: 5px;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid var(--wd-line-soft);
+    border-radius: 12px;
+    background: rgb(255 255 255 / 0.5);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9);
+    color: var(--wd-ink);
+  }
+
+  .wd-head__burger span {
+    display: block;
+    width: 16px;
+    height: 1.5px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform 0.35s var(--wd-ease);
+  }
+
+  .wd-head.is-open .wd-head__burger span:first-child {
+    transform: translateY(3.25px) rotate(45deg);
+  }
+
+  .wd-head.is-open .wd-head__burger span:last-child {
+    transform: translateY(-3.25px) rotate(-45deg);
+  }
+
+  /* Mobile sheet */
+  .wd-mnav {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    padding: 6px var(--wd-gutter) 24px;
+    background: rgb(244 246 244 / 0.97);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    border-bottom: 1px solid var(--wd-line);
+    box-shadow: 0 36px 60px -34px rgb(6 26 30 / 0.55);
+    transform-origin: 50% 0;
+    animation: wd-mnav-in 0.42s var(--wd-ease) both;
+  }
+
+  .wd-mnav[hidden] {
+    display: none;
+  }
+
+  @keyframes wd-mnav-in {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+
+  .wd-mnav__links {
+    display: grid;
+  }
+
+  .wd-mnav__links a {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 15px 2px 14px;
+    border-bottom: 1px solid var(--wd-line-soft);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--wd-ink);
+  }
+
+  .wd-mnav__links small {
+    font-size: 10.5px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    color: var(--wd-mute);
+  }
+
+  .wd-mnav__cta {
+    width: 100%;
+    margin-top: 18px;
+  }
+
+  @media (max-width: 1000px) {
+    .wd-head__nav {
+      display: none;
+    }
+
+    .wd-head__inner {
+      grid-template-columns: auto 1fr;
+    }
+
+    .wd-head__burger {
+      display: grid;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .wd-head__inner {
+      height: 64px;
+      gap: 12px;
+    }
+
+    .wd-head__gh {
+      display: none;
+    }
+
+    .wd-head__cta {
+      height: 38px;
+      padding: 0 12px 0 13px;
+      font-size: 13.5px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wd-mnav {
+      animation: none;
+    }
+  }
+</style>

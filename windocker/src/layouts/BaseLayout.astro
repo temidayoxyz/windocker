@@ -17,6 +17,8 @@ interface Props {
   noindex?: boolean;
   /** The product schema describes the app, so only the home page carries it. */
   product?: boolean;
+  /** The redesigned landing page: light theme + its own type and meta colours. */
+  landing?: boolean;
   /** Optional breadcrumb trail emitted as `BreadcrumbList` JSON-LD. */
   breadcrumbs?: BreadcrumbItem[];
   /** Extra JSON-LD nodes for this page, joined into the site graph. */
@@ -28,6 +30,7 @@ const {
   description,
   noindex = false,
   product = true,
+  landing = false,
   breadcrumbs = [],
   schema: pageSchema = [],
 } = Astro.props;
@@ -175,7 +178,7 @@ const schema = noindex
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content={landing ? "light" : "dark"} />
     <meta name="google-site-verification" content="MNGdMnCWivH5Bkg6WwcT-K_uSRLYkw1-dVJltkWgFPc" />
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -237,15 +240,25 @@ const schema = noindex
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
 
-    <meta name="theme-color" content="#0c0e0f" />
+    <meta name="theme-color" content={landing ? "#f2f4f1" : "#0c0e0f"} />
 
     <meta name="generator" content={Astro.generator} />
     {schema && <script type="application/ld+json" set:html={JSON.stringify(schema)} />}
 
-    <Font cssVariable="--font-jakarta" preload />
+    <Font cssVariable="--font-jakarta" preload={!landing} />
     <Font cssVariable="--font-jetbrains" />
+    {
+      landing && (
+        <>
+          <Font cssVariable="--font-instrument" preload />
+          <Font cssVariable="--font-instrument-serif" />
+          <Font cssVariable="--font-geist-mono" />
+        </>
+      )
+    }
   </head>
-  <body>
+  <body class:list={[landing && "wd-landing-body"]}>
+    {landing && <script is:inline>document.documentElement.classList.add("wd-js");</script>}
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:squircle-pill focus:bg-primary-gradient focus:px-4 focus:py-2 focus:font-bold focus:text-ink"

@@ -1,0 +1,202 @@
+---
+import { footerGroups } from "@/data/navigation";
+import { site } from "@/data/site";
+import Brand from "./Brand.astro";
+import Icon from "./Icon.astro";
+---
+
+<footer class="wd-foot">
+  <span class="wd-foot__aura" aria-hidden="true"></span>
+  <div class="wd-wrap wd-wrap--wide">
+    <div class="wd-foot__top">
+      <div class="wd-foot__brand">
+        <Brand class="wd-foot__logo" />
+        <p>{site.tagline} Built in native Rust, free for everyone.</p>
+        <p class="wd-foot__meta wd-mono">
+          Version {site.version} <i>·</i> {site.license} License <i>·</i> 64-bit Windows 10 & 11
+        </p>
+      </div>
+
+      <div class="wd-foot__nav">
+        {
+          footerGroups.map((group) => (
+            <nav aria-label={group.title}>
+              <h2 class="wd-mono">{group.title}</h2>
+              <ul>
+                {group.links.map((link) => (
+                  <li>
+                    <a
+                      href={link.href}
+                      target={link.external ? "_blank" : undefined}
+                      rel={link.external ? "noopener noreferrer" : undefined}
+                    >
+                      {link.label}
+                      {link.external && <Icon name="arrow-up-right" size={11} />}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="wd-foot__bottom">
+      <p>
+        © 2026 {site.name}. Independent project; not affiliated with Apple, Microsoft or the listed AI
+        providers.
+      </p>
+      <p class="wd-foot__end">
+        <span>Made by the Windocker contributors.</span>
+        <a href="#top" class="wd-foot__top-link">
+          Back to top
+          <span aria-hidden="true">↑</span>
+        </a>
+      </p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .wd-foot {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: #041013;
+    color: var(--wd-night-body);
+    border-top: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  .wd-foot__aura {
+    position: absolute;
+    left: 50%;
+    bottom: -420px;
+    z-index: -1;
+    width: min(1100px, 110vw);
+    height: 560px;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(60 245 184 / 0.16), rgb(43 68 255 / 0.06) 48%, transparent 74%);
+    pointer-events: none;
+  }
+
+  .wd-foot__top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+    gap: clamp(36px, 6vw, 96px);
+    padding-block: clamp(48px, 6vw, 76px) clamp(36px, 4.4vw, 56px);
+  }
+
+  .wd-foot__logo {
+    color: var(--wd-night-ink);
+  }
+
+  .wd-foot__brand p {
+    margin-top: 18px;
+    max-width: 34ch;
+    font-size: 14.5px;
+    line-height: 1.62;
+    color: var(--wd-night-body);
+  }
+
+  .wd-foot__brand .wd-foot__meta {
+    margin-top: 20px;
+    max-width: none;
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--wd-night-mute);
+  }
+
+  .wd-foot__meta i {
+    margin: 0 4px;
+    font-style: normal;
+    opacity: 0.55;
+  }
+
+  .wd-foot__nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .wd-foot__nav h2 {
+    margin: 0 0 16px;
+    font-family: var(--wd-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--wd-mint);
+  }
+
+  .wd-foot__nav ul {
+    display: grid;
+    gap: 9px;
+  }
+
+  .wd-foot__nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #b9cdca;
+    transition: color 0.25s var(--wd-ease);
+  }
+
+  .wd-foot__nav a:hover {
+    color: #fff;
+  }
+
+  .wd-foot__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 32px;
+    padding-block: 22px 26px;
+    border-top: 1px solid rgb(255 255 255 / 0.08);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--wd-night-mute);
+  }
+
+  .wd-foot__bottom p {
+    max-width: 66ch;
+  }
+
+  .wd-foot__end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+  }
+
+  .wd-foot__top-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #d6e6e3;
+    transition: color 0.25s var(--wd-ease);
+  }
+
+  .wd-foot__top-link:hover {
+    color: var(--wd-mint);
+  }
+
+  @media (max-width: 860px) {
+    .wd-foot__top {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 520px) {
+    .wd-foot__nav {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: 30px;
+    }
+  }
+</style>

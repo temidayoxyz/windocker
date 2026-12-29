@@ -1,0 +1,54 @@
+---
+import { Image } from "astro:assets";
+import appIcon from "@/assets/brand/windocker-app.png";
+
+interface Props {
+  class?: string;
+  href?: string;
+  label?: string;
+}
+
+const { class: className, href = "/", label = "Windocker home" } = Astro.props;
+---
+
+<a href={href} class:list={["wd-brand", className]} aria-label={label}>
+  <Image
+    src={appIcon}
+    alt=""
+    width={72}
+    height={72}
+    class="wd-brand__mark"
+    loading="eager"
+    decoding="async"
+  />
+  <span class="wd-brand__word">Windocker</span>
+</a>
+
+<style>
+  .wd-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: inherit;
+    line-height: 1;
+    border-radius: 12px;
+  }
+
+  .wd-brand__mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.4) inset,
+      0 6px 14px -4px rgb(12 31 224 / 0.5);
+  }
+
+  .wd-brand__word {
+    font-family: var(--wd-sans);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    color: currentColor;
+  }
+</style>
