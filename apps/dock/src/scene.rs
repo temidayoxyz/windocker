@@ -268,9 +268,9 @@ impl Theme {
     /// media and AI usage popups when `menu_bar_island_dark_popups` is enabled.
     pub(crate) fn for_island_dark(glass: Glass) -> Self {
         let tint = if glass.is_translucent() {
-            rgba(7, 9, 13, 242)
+            rgba(8, 24, 43, if glass.has_backdrop() { 217 } else { 242 })
         } else {
-            rgba(10, 12, 17, 255)
+            rgba(8, 24, 43, 255)
         };
         Self {
             light: false,
@@ -278,9 +278,9 @@ impl Theme {
             tint,
             lens: false,
             panel_tint: tint,
-            sheen: 0,
-            rim: [52, 32, 24, 36],
-            separator: rgba(255, 255, 255, 48),
+            sheen: 20,
+            rim: [87, 39, 24, 60],
+            separator: rgba(166, 228, 250, 58),
             shadow: rgba(0, 0, 0, 112),
             indicator: rgba(255, 255, 255, 215),
         }
